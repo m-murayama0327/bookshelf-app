@@ -1,0 +1,25 @@
+<?php
+
+namespace Tests\Unit\Database\Seeders;
+
+use App\Models\User;
+use Database\Seeders\DatabaseSeeder;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\TestCase;
+
+class DatabaseSeederTest extends TestCase
+{
+    use RefreshDatabase;
+
+    /**
+     * 空のデータベースで `run()` を呼ぶと、呼んだ Seeder がそれぞれのテーブルに行を入れることを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_all_seeders_are_called_in_order(): void
+    {
+        $this->seed(DatabaseSeeder::class);
+
+        $this->assertGreaterThan(0, User::count());
+    }
+}

@@ -6,6 +6,7 @@ use App\Models\Book;
 use App\Models\Review;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
 class ReviewTest extends TestCase
@@ -78,5 +79,43 @@ class ReviewTest extends TestCase
         $book = $review->book;
 
         $this->assertSame($reviewedBook->id, $book?->id);
+    }
+
+    /**
+     * 会員がいいねしたレビューの `likedByUsers` を読むと、いいねした会員が返ることを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_liked_by_users_returns_liking_users(): void
+    {
+        // いいねした会員をレビューを書いた会員と別にするのは、`likedByUsers()` がいいねした会員の代わりに書いた会員を返す誤りを見分けるため。
+        [$reviewer, $liker] = User::factory()->count(2)->create();
+        $book = Book::factory()->create(['user_id' => $reviewer->id]);
+        // レビューの番号を会員の番号と違う値にするのは、`likedByUsers()` が会員の番号とレビューの番号を取り違えて探す誤りを見分けるため。
+        $review = Review::factory()->create(['user_id' => $reviewer->id, 'book_id' => $book->id, 'id' => $liker->id + 1]);
+        DB::table('review_likes')->insert(['user_id' => $liker->id, 'review_id' => $review->id]);
+
+        $likedByUsers = $review->likedByUsers;
+
+        $this->assertContainsOnlyInstancesOf(User::class, $likedByUsers);
+        $this->assertSame([$liker->id], $likedByUsers->pluck('id')->all());
+    }
+
+    /**
+     * 会員がほかのレビューにだけいいねしているとき、いいねのないレビューの `likedByUsers` を読むと、会員が返らないことを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_liked_by_users_excludes_other_reviews_likes(): void
+    {
+        [$reviewer, $liker] = User::factory()->count(2)->create();
+        $book = Book::factory()->create(['user_id' => $reviewer->id]);
+        $likedReview = Review::factory()->create(['user_id' => $reviewer->id, 'book_id' => $book->id]);
+        $review = Review::factory()->create(['user_id' => $liker->id, 'book_id' => $book->id]);
+        DB::table('review_likes')->insert(['user_id' => $liker->id, 'review_id' => $likedReview->id]);
+
+        $likedByUsers = $review->likedByUsers;
+
+        $this->assertSame([], $likedByUsers->pluck('id')->all());
     }
 }

@@ -30,5 +30,6 @@ class DatabaseSeederTest extends TestCase
         $this->assertGreaterThan(0, DB::table('book_genre')->count());
         $this->assertGreaterThan(0, Review::count());
         $this->assertGreaterThan(0, DB::table('favorites')->count());
+        $this->assertGreaterThan(0, DB::table('review_likes')->count());
     }
 }

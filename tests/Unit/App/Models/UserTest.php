@@ -117,4 +117,41 @@ class UserTest extends TestCase
 
         $this->assertSame([], $favoriteBooks->pluck('id')->all());
     }
+
+    /**
+     * レビューにいいねした会員の `likedReviews` を読むと、いいねしたレビューが返ることを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_liked_reviews_returns_liked_reviews(): void
+    {
+        // レビューを書いた会員をいいねした会員と別にするのは、`likedReviews()` がいいねしたレビューの代わりに書いたレビューを返す誤りを見分けるため。
+        [$user, $reviewer] = User::factory()->count(2)->create();
+        $book = Book::factory()->create(['user_id' => $reviewer->id]);
+        // レビューの番号を会員の番号と違う値にするのは、`likedReviews()` が会員の番号とレビューの番号を取り違えて探す誤りを見分けるため。
+        $review = Review::factory()->create(['user_id' => $reviewer->id, 'book_id' => $book->id, 'id' => $reviewer->id + 1]);
+        DB::table('review_likes')->insert(['user_id' => $user->id, 'review_id' => $review->id]);
+
+        $likedReviews = $user->likedReviews;
+
+        $this->assertContainsOnlyInstancesOf(Review::class, $likedReviews);
+        $this->assertSame([$review->id], $likedReviews->pluck('id')->all());
+    }
+
+    /**
+     * ほかの会員だけがレビューにいいねしているとき、いいねのない会員の `likedReviews` を読むと、レビューが返らないことを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_liked_reviews_excludes_other_users_likes(): void
+    {
+        [$user, $liker] = User::factory()->count(2)->create();
+        $book = Book::factory()->create(['user_id' => $user->id]);
+        $review = Review::factory()->create(['user_id' => $user->id, 'book_id' => $book->id]);
+        DB::table('review_likes')->insert(['user_id' => $liker->id, 'review_id' => $review->id]);
+
+        $likedReviews = $user->likedReviews;
+
+        $this->assertSame([], $likedReviews->pluck('id')->all());
+    }
 }

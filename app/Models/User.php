@@ -76,4 +76,16 @@ class User extends Authenticatable
     {
         return $this->belongsToMany(Book::class, 'favorites')->withTimestamps();
     }
+
+    /**
+     * 会員がいいねしたレビューを返す。
+     *
+     * 中間のテーブルの名前を `review_likes` と渡すのは、Laravel が名前から決める `review_user` ではなく、要件で決まったテーブルを使うため。
+     *
+     * @return BelongsToMany 会員がいいねしたレビューの一覧
+     */
+    public function likedReviews(): BelongsToMany
+    {
+        return $this->belongsToMany(Review::class, 'review_likes');
+    }
 }

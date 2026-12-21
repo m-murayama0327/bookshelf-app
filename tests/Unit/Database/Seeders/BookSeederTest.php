@@ -1,0 +1,73 @@
+<?php
+
+namespace Tests\Unit\Database\Seeders;
+
+use App\Models\Book;
+use App\Models\User;
+use Database\Seeders\BookSeeder;
+use Database\Seeders\UserSeeder;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\TestCase;
+use Throwable;
+
+class BookSeederTest extends TestCase
+{
+    use RefreshDatabase;
+
+    /**
+     * 会員の初期データを入れた後に `run()` を呼ぶと、要件で決まった11冊の書籍が、最初の会員が登録した書籍として入ることを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_books_and_genres_are_seeded(): void
+    {
+        $this->seed(UserSeeder::class);
+        $firstUser = User::orderBy('id')->first();
+
+        $this->seed(BookSeeder::class);
+
+        $this->assertSame(
+            [
+                ['title' => '吾輩は猫である', 'author' => '夏目漱石', 'isbn' => '9784101010014', 'published_date' => '1905-01-01'],
+                ['title' => '人を動かす', 'author' => 'D・カーネギー', 'isbn' => '9784422100524', 'published_date' => '1936-10-01'],
+                ['title' => 'リーダブルコード', 'author' => 'Dustin Boswell', 'isbn' => '9784873115658', 'published_date' => '2012-06-23'],
+                ['title' => '7つの習慣', 'author' => 'スティーブン・R・コヴィー', 'isbn' => '9784863940246', 'published_date' => '2013-08-30'],
+                ['title' => '坊っちゃん', 'author' => '夏目漱石', 'isbn' => '9784101010021', 'published_date' => '1906-04-01'],
+                ['title' => 'サピエンス全史', 'author' => 'ユヴァル・ノア・ハラリ', 'isbn' => '9784309226712', 'published_date' => '2016-09-08'],
+                ['title' => 'Clean Code', 'author' => 'Robert C. Martin', 'isbn' => '9784048930598', 'published_date' => '2017-12-18'],
+                ['title' => '嫌われる勇気', 'author' => '岸見一郎・古賀史健', 'isbn' => '9784478025819', 'published_date' => '2013-12-13'],
+                ['title' => '火花', 'author' => '又吉直樹', 'isbn' => '9784163902302', 'published_date' => '2015-03-11'],
+                ['title' => 'FACTFULNESS', 'author' => 'ハンス・ロスリング', 'isbn' => '9784822289607', 'published_date' => '2019-01-11'],
+                ['title' => 'コンテナ物語', 'author' => 'マルク・レビンソン', 'isbn' => '9784822251468', 'published_date' => '2007-01-18'],
+            ],
+            Book::orderBy('id')->get(['title', 'author', 'isbn', 'published_date'])->toArray()
+        );
+        $this->assertSame([$firstUser->id], Book::distinct()->pluck('user_id')->all());
+        $this->assertSame(0, Book::whereNull('description')->orWhere('description', '')->count());
+        $this->assertSame(
+            array_map(fn (int $number) => 'https://placehold.co/200x300/e2e8f0/475569?text='.$number, range(1, 11)),
+            Book::orderBy('id')->pluck('image_url')->all()
+        );
+    }
+
+    /**
+     * `run()` を2回呼んでも、同じ ISBN の書籍が増えず、`books` が11件のままになることを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_books_are_not_duplicated_on_second_run(): void
+    {
+        $this->seed(UserSeeder::class);
+        $this->seed(BookSeeder::class);
+        $error = null;
+
+        try {
+            $this->seed(BookSeeder::class);
+        } catch (Throwable $caught) {
+            $error = $caught->getMessage();
+        }
+
+        $this->assertNull($error);
+        $this->assertSame(11, Book::count());
+    }
+}

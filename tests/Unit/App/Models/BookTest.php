@@ -1,0 +1,69 @@
+<?php
+
+namespace Tests\Unit\App\Models;
+
+use App\Models\Book;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\TestCase;
+
+class BookTest extends TestCase
+{
+    use RefreshDatabase;
+
+    /**
+     * `new Book()` に `$fillable` の全部のキーの配列を渡すと、どのキーにも渡した値が入ることを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_fillable_keys_are_mass_assigned(): void
+    {
+        $values = [
+            'title' => '吾輩は猫である',
+            'author' => '夏目漱石',
+            'isbn' => '9784101010014',
+            'published_date' => '1905-01-01',
+            'description' => '名前のない猫が、人間たちの暮らしを語る小説。',
+            'image_url' => 'https://placehold.co/200x300/e2e8f0/475569?text=1',
+        ];
+
+        $book = new Book($values);
+
+        $this->assertSame('吾輩は猫である', $book->title);
+        $this->assertSame('夏目漱石', $book->author);
+        $this->assertSame('9784101010014', $book->isbn);
+        $this->assertSame('1905-01-01', $book->published_date);
+        $this->assertSame('名前のない猫が、人間たちの暮らしを語る小説。', $book->description);
+        $this->assertSame('https://placehold.co/200x300/e2e8f0/475569?text=1', $book->image_url);
+    }
+
+    /**
+     * `new Book()` に `user_id` のキーの配列を渡しても、`user_id` に値が入らないことを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_user_id_is_not_mass_assigned(): void
+    {
+        $values = ['user_id' => 2];
+
+        $book = new Book($values);
+
+        $this->assertNull($book->user_id);
+    }
+
+    /**
+     * 登録者でない会員もいるとき、書籍の `user` を読むと、書籍を登録した会員が返ることを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_user_returns_registering_user(): void
+    {
+        // 登録者でない1人目の会員も作るのは、`user()` が登録した会員と違う会員を返す誤りを見分けるため。
+        $owner = User::factory()->count(2)->create()->last();
+        $book = Book::factory()->create(['user_id' => $owner->id]);
+
+        $registeringUser = $book->user;
+
+        $this->assertSame($owner->id, $registeringUser?->id);
+    }
+}

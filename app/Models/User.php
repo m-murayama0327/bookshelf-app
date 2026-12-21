@@ -53,4 +53,14 @@ class User extends Authenticatable
     {
         return $this->hasMany(Book::class);
     }
+
+    /**
+     * 会員が書いたレビューを返す。
+     *
+     * @return HasMany 会員が書いたレビューの一覧
+     */
+    public function reviews(): HasMany
+    {
+        return $this->hasMany(Review::class);
+    }
 }

@@ -3,10 +3,13 @@
 namespace Tests\Unit\Database\Seeders;
 
 use App\Models\Book;
+use App\Models\Genre;
 use App\Models\User;
 use Database\Seeders\BookSeeder;
+use Database\Seeders\GenreSeeder;
 use Database\Seeders\UserSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 use Throwable;
 
@@ -15,13 +18,13 @@ class BookSeederTest extends TestCase
     use RefreshDatabase;
 
     /**
-     * 会員の初期データを入れた後に `run()` を呼ぶと、要件で決まった11冊の書籍が、最初の会員が登録した書籍として入ることを確かめる。
+     * 会員とジャンルの初期データを入れた後に `run()` を呼ぶと、要件で決まった11冊の書籍が、最初の会員が登録した書籍として入り、書籍ごとに要件で決まったジャンルが紐付くことを確かめる。
      *
      * @return void 返す値はない
      */
     public function test_books_and_genres_are_seeded(): void
     {
-        $this->seed(UserSeeder::class);
+        $this->seed([UserSeeder::class, GenreSeeder::class]);
         $firstUser = User::orderBy('id')->first();
 
         $this->seed(BookSeeder::class);
@@ -48,17 +51,42 @@ class BookSeederTest extends TestCase
             array_map(fn (int $number) => 'https://placehold.co/200x300/e2e8f0/475569?text='.$number, range(1, 11)),
             Book::orderBy('id')->pluck('image_url')->all()
         );
+        $this->assertSame(
+            [
+                ['吾輩は猫である', '小説'],
+                ['人を動かす', 'ビジネス'],
+                ['人を動かす', '自己啓発'],
+                ['リーダブルコード', '技術書'],
+                ['7つの習慣', 'ビジネス'],
+                ['7つの習慣', '自己啓発'],
+                ['坊っちゃん', '小説'],
+                ['サピエンス全史', '歴史'],
+                ['サピエンス全史', '科学'],
+                ['Clean Code', '技術書'],
+                ['嫌われる勇気', '自己啓発'],
+                ['火花', '小説'],
+                ['FACTFULNESS', 'ビジネス'],
+                ['FACTFULNESS', '科学'],
+                ['コンテナ物語', 'ビジネス'],
+                ['コンテナ物語', '歴史'],
+            ],
+            Book::with('genres')->orderBy('id')->get()
+                ->flatMap(fn (Book $book) => $book->genres->sortBy('id')->map(fn (Genre $genre) => [$book->title, $genre->name]))
+                ->values()
+                ->all()
+        );
     }
 
     /**
-     * `run()` を2回呼んでも、同じ ISBN の書籍が増えず、`books` が11件のままになることを確かめる。
+     * `run()` を2回呼んでも、同じ ISBN の書籍が増えず、`books` が1回目の後の件数のままになり、`book_genre` の紐付けも1回目の後のままになることを確かめる。
      *
      * @return void 返す値はない
      */
     public function test_books_are_not_duplicated_on_second_run(): void
     {
-        $this->seed(UserSeeder::class);
+        $this->seed([UserSeeder::class, GenreSeeder::class]);
         $this->seed(BookSeeder::class);
+        $bookGenreCountAfterFirstRun = DB::table('book_genre')->count();
         $error = null;
 
         try {
@@ -69,5 +97,6 @@ class BookSeederTest extends TestCase
 
         $this->assertNull($error);
         $this->assertSame(11, Book::count());
+        $this->assertSame($bookGenreCountAfterFirstRun, DB::table('book_genre')->count());
     }
 }

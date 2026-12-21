@@ -7,6 +7,7 @@ use App\Models\Genre;
 use App\Models\User;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
 class DatabaseSeederTest extends TestCase
@@ -25,5 +26,6 @@ class DatabaseSeederTest extends TestCase
         $this->assertGreaterThan(0, User::count());
         $this->assertGreaterThan(0, Genre::count());
         $this->assertGreaterThan(0, Book::count());
+        $this->assertGreaterThan(0, DB::table('book_genre')->count());
     }
 }

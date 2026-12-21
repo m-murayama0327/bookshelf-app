@@ -3,8 +3,10 @@
 namespace Tests\Unit\App\Models;
 
 use App\Models\Book;
+use App\Models\Genre;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
 class BookTest extends TestCase
@@ -65,5 +67,41 @@ class BookTest extends TestCase
         $registeringUser = $book->user;
 
         $this->assertSame($owner->id, $registeringUser?->id);
+    }
+
+    /**
+     * ジャンルを結んだ書籍の `genres` を読むと、結んだジャンルが返ることを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_genres_returns_attached_genres(): void
+    {
+        $owner = User::factory()->create();
+        $book = Book::factory()->create(['user_id' => $owner->id]);
+        // ジャンルの番号を書籍の番号と違う値にするのは、`genres()` が `book_genre` の `book_id` と `genre_id` を取り違える誤りを見分けるため。
+        $genre = Genre::factory()->create(['id' => $book->id + 1]);
+        DB::table('book_genre')->insert(['book_id' => $book->id, 'genre_id' => $genre->id]);
+
+        $genres = $book->genres;
+
+        $this->assertContainsOnlyInstancesOf(Genre::class, $genres);
+        $this->assertSame([$genre->id], $genres->pluck('id')->all());
+    }
+
+    /**
+     * ジャンルを他の書籍にだけ結んだとき、ジャンルを結んでいない書籍の `genres` を読むと、ジャンルが返らないことを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_genres_excludes_other_books_genres(): void
+    {
+        $owner = User::factory()->create();
+        [$book, $otherBook] = Book::factory()->count(2)->create(['user_id' => $owner->id]);
+        $genre = Genre::factory()->create();
+        DB::table('book_genre')->insert(['book_id' => $otherBook->id, 'genre_id' => $genre->id]);
+
+        $genres = $book->genres;
+
+        $this->assertSame([], $genres->pluck('id')->all());
     }
 }

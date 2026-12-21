@@ -4,6 +4,7 @@ namespace Tests\Unit\App\Models;
 
 use App\Models\Book;
 use App\Models\Genre;
+use App\Models\Review;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -103,5 +104,39 @@ class BookTest extends TestCase
         $genres = $book->genres;
 
         $this->assertSame([], $genres->pluck('id')->all());
+    }
+
+    /**
+     * レビューを書いた書籍の `reviews` を読むと、書いたレビューが返ることを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_reviews_returns_book_reviews(): void
+    {
+        $owner = User::factory()->create();
+        // 書籍の番号を会員の番号と違う値にするのは、`reviews()` が書籍の番号と会員の番号を取り違えて探す誤りを見分けるため。
+        $book = Book::factory()->create(['user_id' => $owner->id, 'id' => $owner->id + 1]);
+        $review = Review::factory()->create(['user_id' => $owner->id, 'book_id' => $book->id]);
+
+        $reviews = $book->reviews;
+
+        $this->assertContainsOnlyInstancesOf(Review::class, $reviews);
+        $this->assertSame([$review->id], $reviews->pluck('id')->all());
+    }
+
+    /**
+     * レビューを他の書籍にだけ書いたとき、レビューのない書籍の `reviews` を読むと、レビューが返らないことを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_reviews_excludes_other_books_reviews(): void
+    {
+        $owner = User::factory()->create();
+        [$book, $otherBook] = Book::factory()->count(2)->create(['user_id' => $owner->id]);
+        Review::factory()->create(['user_id' => $owner->id, 'book_id' => $otherBook->id]);
+
+        $reviews = $book->reviews;
+
+        $this->assertSame([], $reviews->pluck('id')->all());
     }
 }

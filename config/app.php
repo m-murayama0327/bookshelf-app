@@ -68,26 +68,24 @@ return [
     | Application Timezone
     |--------------------------------------------------------------------------
     |
-    | Here you may specify the default timezone for your application, which
-    | will be used by the PHP date and date-time functions. We have gone
-    | ahead and set this to a sensible default for you out of the box.
+    | アプリの時間帯を決め、PHP の日付と時刻の関数がこの時間帯を使う。
+    | 毎日 0:00 に動かす処理と期日の日付の判定を日本の時刻で行うため、Asia/Tokyo にする。
     |
     */
 
-    'timezone' => 'UTC',
+    'timezone' => 'Asia/Tokyo',
 
     /*
     |--------------------------------------------------------------------------
     | Application Locale Configuration
     |--------------------------------------------------------------------------
     |
-    | The application locale determines the default locale that will be used
-    | by the translation service provider. You are free to set this value
-    | to any of the locales which will be supported by the application.
+    | アプリの言語を決め、翻訳の仕組みがこの言語の lang のファイルを使う。
+    | バリデーションと認証の文言を lang/ja の日本語で出すため、ja にする。
     |
     */
 
-    'locale' => 'en',
+    'locale' => 'ja',
 
     /*
     |--------------------------------------------------------------------------

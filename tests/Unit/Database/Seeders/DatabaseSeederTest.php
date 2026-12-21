@@ -3,6 +3,7 @@
 namespace Tests\Unit\Database\Seeders;
 
 use App\Models\Book;
+use App\Models\Genre;
 use App\Models\User;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -22,6 +23,7 @@ class DatabaseSeederTest extends TestCase
         $this->seed(DatabaseSeeder::class);
 
         $this->assertGreaterThan(0, User::count());
+        $this->assertGreaterThan(0, Genre::count());
         $this->assertGreaterThan(0, Book::count());
     }
 }

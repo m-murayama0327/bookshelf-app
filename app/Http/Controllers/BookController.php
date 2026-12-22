@@ -2,8 +2,13 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\StoreBookRequest;
 use App\Models\Book;
 use App\Models\Genre;
+use App\Services\BookService;
+use Illuminate\Database\UniqueConstraintViolationException;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
 class BookController extends Controller
@@ -34,6 +39,27 @@ class BookController extends Controller
     public function create(): View
     {
         return view('books.create', ['genres' => Genre::all()]);
+    }
+
+    /**
+     * 確かめた入力で、ログインしている会員を登録者にして書籍を作り、作った書籍の詳細の画面に移す。
+     *
+     * @param  StoreBookRequest  $request  確かめた書籍の登録の入力
+     * @param  BookService  $bookService  書籍を作る処理
+     * @return RedirectResponse 作った書籍の詳細の画面に移す応答
+     *
+     * @throws ValidationException 同じ ISBN の書籍が同時に登録され、データベースの一意の制約に止められたとき
+     */
+    public function store(StoreBookRequest $request, BookService $bookService): RedirectResponse
+    {
+        try {
+            $book = $bookService->create($request->user(), $request->validated());
+        } catch (UniqueConstraintViolationException) {
+            // 確かめの後に同じ ISBN が先に登録されたときも 500 のエラーの画面にせず、確かめの `unique` と同じ文言で入力の画面に戻す。
+            throw ValidationException::withMessages(['isbn' => $request->messages()['isbn.unique']]);
+        }
+
+        return redirect()->route('books.show', $book)->with('success', '書籍を登録しました。');
     }
 
     /**

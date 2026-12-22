@@ -1,5 +1,6 @@
 <?php
 
+use App\Providers\RouteServiceProvider;
 use Laravel\Fortify\Features;
 
 return [
@@ -73,7 +74,8 @@ return [
     |
     */
 
-    'home' => '/home',
+    // 会員登録とログインの後に移る先を `RouteServiceProvider` の `HOME` の1か所で決めるため、`HOME` を読む。
+    'home' => RouteServiceProvider::HOME,
 
     /*
     |--------------------------------------------------------------------------

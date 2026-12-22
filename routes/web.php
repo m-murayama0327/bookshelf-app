@@ -4,6 +4,8 @@ use App\Http\Controllers\BookController;
 use App\Http\Controllers\FavoriteController;
 use App\Http\Controllers\GenreController;
 use App\Http\Controllers\RankingController;
+use App\Http\Controllers\ReviewController;
+use App\Http\Controllers\ReviewLikeController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -21,6 +23,13 @@ Route::get('/', [BookController::class, 'index']);
 Route::get('/books', [BookController::class, 'index'])->name('books.index');
 Route::get('/books/create', [BookController::class, 'create'])->name('books.create')->middleware('auth');
 Route::get('/books/{book}', [BookController::class, 'show'])->name('books.show');
+Route::delete('/books/{book}', [BookController::class, 'destroy'])->name('books.destroy')->middleware('auth');
+Route::get('/books/{book}/edit', [BookController::class, 'edit'])->name('books.edit')->middleware('auth');
+Route::post('/books/{book}/favorites', [FavoriteController::class, 'toggle'])->name('favorites.toggle')->middleware('auth');
+Route::post('/books/{book}/reviews', [ReviewController::class, 'store'])->name('reviews.store')->middleware('auth');
 Route::get('/favorites', [FavoriteController::class, 'index'])->name('favorites.index')->middleware('auth');
 Route::get('/genres', [GenreController::class, 'index'])->name('genres.index')->middleware('auth');
 Route::get('/ranking', [RankingController::class, 'index'])->name('ranking.index');
+Route::delete('/reviews/{review}', [ReviewController::class, 'destroy'])->name('reviews.destroy')->middleware('auth');
+Route::get('/reviews/{review}/edit', [ReviewController::class, 'edit'])->name('reviews.edit')->middleware('auth');
+Route::post('/reviews/{review}/like', [ReviewLikeController::class, 'toggle'])->name('reviews.like')->middleware('auth');

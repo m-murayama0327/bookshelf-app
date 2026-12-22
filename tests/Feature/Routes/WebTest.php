@@ -2,6 +2,8 @@
 
 namespace Tests\Feature\Routes;
 
+use App\Models\Book;
+use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -33,5 +35,21 @@ class WebTest extends TestCase
 
         $response->assertOk();
         $response->assertViewIs('books.index');
+    }
+
+    /**
+     * ログインしていない人が書籍詳細の画面を開くと、`show()` に届くことを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_guest_reaches_books_show(): void
+    {
+        $owner = User::factory()->create();
+        $book = Book::factory()->create(['user_id' => $owner->id]);
+
+        $response = $this->get("/books/{$book->id}");
+
+        $response->assertOk();
+        $response->assertViewIs('books.show');
     }
 }

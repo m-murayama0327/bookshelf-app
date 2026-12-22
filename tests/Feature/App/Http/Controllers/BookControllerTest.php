@@ -3,6 +3,7 @@
 namespace Tests\Feature\App\Http\Controllers;
 
 use App\Models\Book;
+use App\Models\Genre;
 use App\Models\Review;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -59,5 +60,31 @@ class BookControllerTest extends TestCase
         $shownBooks = $response->viewData('books');
         $this->assertCount(10, $shownBooks);
         $this->assertNotContains($oldestBook->id, $shownBooks->pluck('id')->all());
+    }
+
+    /**
+     * 書籍詳細の画面を開くと、`show()` が書籍をジャンル、レビュー、いいねと一緒に渡すことを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_show_passes_book_with_genres_reviews_and_likes(): void
+    {
+        $owner = User::factory()->create();
+        $book = Book::factory()->create(['user_id' => $owner->id]);
+        $genre = Genre::factory()->create();
+        $book->genres()->attach($genre);
+        // レビューを2件にするのは、2件以上をまとめて読んだときだけ止まる遅延読み込みで、レビューの会員といいねの読み忘れを見つけるため。
+        [$likedReview, $otherReview] = Review::factory()->count(2)->create(['book_id' => $book->id]);
+        $likedReview->likedByUsers()->attach(User::factory()->create());
+
+        $response = $this->get("/books/{$book->id}");
+
+        $response->assertOk();
+        $response->assertViewIs('books.show');
+        $shownBook = $response->viewData('book');
+        $this->assertSame($book->id, $shownBook->id);
+        $this->assertSame([$genre->id], $shownBook->genres->pluck('id')->all());
+        $this->assertSame([$likedReview->id, $otherReview->id], $shownBook->reviews->pluck('id')->all());
+        $this->assertSame(1, $shownBook->reviews->firstWhere('id', $likedReview->id)->likedByUsers->count());
     }
 }

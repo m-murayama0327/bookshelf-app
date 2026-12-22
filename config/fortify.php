@@ -77,6 +77,11 @@ return [
     // 会員登録とログインの後に移る先を `RouteServiceProvider` の `HOME` の1か所で決めるため、`HOME` を読む。
     'home' => RouteServiceProvider::HOME,
 
+    // 要件ではログアウトした後にログインの画面へ移すので、Fortify が初めに移す `/` ではなく `/login` にする。
+    'redirects' => [
+        'logout' => '/login',
+    ],
+
     /*
     |--------------------------------------------------------------------------
     | Fortify Routes Prefix / Subdomain

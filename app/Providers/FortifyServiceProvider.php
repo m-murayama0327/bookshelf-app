@@ -25,10 +25,13 @@ class FortifyServiceProvider extends ServiceProvider
     }
 
     /**
-     * Bootstrap any application services.
+     * Fortify に、画面、処理、ログインの回数の制限を結び付ける。
+     *
+     * @return void 返す値はない
      */
     public function boot(): void
     {
+        Fortify::registerView(fn () => view('auth.register'));
         Fortify::createUsersUsing(CreateNewUser::class);
         Fortify::updateUserProfileInformationUsing(UpdateUserProfileInformation::class);
         Fortify::updateUserPasswordsUsing(UpdateUserPassword::class);

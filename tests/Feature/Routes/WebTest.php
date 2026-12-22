@@ -38,6 +38,33 @@ class WebTest extends TestCase
     }
 
     /**
+     * 会員が書籍登録の画面を開くと、`create()` に届くことを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_member_reaches_books_create(): void
+    {
+        $member = User::factory()->create();
+
+        $response = $this->actingAs($member)->get('/books/create');
+
+        $response->assertOk();
+        $response->assertViewIs('books.create');
+    }
+
+    /**
+     * ログインしていない人が書籍登録の画面を開こうとすると、`create()` に届かないまま、ログインの画面に移ることを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_guest_cannot_reach_books_create(): void
+    {
+        $response = $this->get('/books/create');
+
+        $response->assertRedirect('/login');
+    }
+
+    /**
      * ログインしていない人が書籍詳細の画面を開くと、`show()` に届くことを確かめる。
      *
      * @return void 返す値はない

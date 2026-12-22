@@ -63,6 +63,23 @@ class BookControllerTest extends TestCase
     }
 
     /**
+     * 会員が書籍登録の画面を開くと、`create()` が全部のジャンルを画面に渡すことを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_create_shows_form_with_genres(): void
+    {
+        $member = User::factory()->create();
+        $genres = Genre::factory()->count(2)->create();
+
+        $response = $this->actingAs($member)->get('/books/create');
+
+        $response->assertOk();
+        $response->assertViewIs('books.create');
+        $this->assertSame($genres->pluck('id')->all(), $response->viewData('genres')->pluck('id')->all());
+    }
+
+    /**
      * 書籍詳細の画面を開くと、`show()` が書籍をジャンル、レビュー、いいねと一緒に渡すことを確かめる。
      *
      * @return void 返す値はない

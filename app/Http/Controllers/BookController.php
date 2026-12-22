@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Book;
+use App\Models\Genre;
 use Illuminate\View\View;
 
 class BookController extends Controller
@@ -23,6 +24,16 @@ class BookController extends Controller
             ->paginate(self::PER_PAGE);
 
         return view('books.index', ['books' => $books]);
+    }
+
+    /**
+     * 全部のジャンルを読んで、書籍登録の画面を返す。
+     *
+     * @return View 書籍登録の画面
+     */
+    public function create(): View
+    {
+        return view('books.create', ['genres' => Genre::all()]);
     }
 
     /**

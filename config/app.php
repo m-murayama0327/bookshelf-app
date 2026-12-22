@@ -3,6 +3,7 @@
 use App\Providers\AppServiceProvider;
 use App\Providers\AuthServiceProvider;
 use App\Providers\EventServiceProvider;
+use App\Providers\FortifyServiceProvider;
 use App\Providers\RouteServiceProvider;
 use Illuminate\Support\Facades\Facade;
 use Illuminate\Support\ServiceProvider;
@@ -167,8 +168,9 @@ return [
          */
         AppServiceProvider::class,
         AuthServiceProvider::class,
-        // App\Providers\BroadcastServiceProvider::class,
         EventServiceProvider::class,
+        // 会員登録、ログイン、ログアウトを Fortify で行うため、Fortify のルートと処理を登録するクラスを読み込む。
+        FortifyServiceProvider::class,
         RouteServiceProvider::class,
     ])->toArray(),
 

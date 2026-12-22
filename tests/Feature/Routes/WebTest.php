@@ -1,0 +1,37 @@
+<?php
+
+namespace Tests\Feature\Routes;
+
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\TestCase;
+
+class WebTest extends TestCase
+{
+    use RefreshDatabase;
+
+    /**
+     * ログインしていない人がトップを開くと、`index()` に届くことを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_guest_reaches_home(): void
+    {
+        $response = $this->get('/');
+
+        $response->assertOk();
+        $response->assertViewIs('books.index');
+    }
+
+    /**
+     * ログインしていない人が書籍一覧を開くと、`index()` に届くことを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_guest_reaches_books_index(): void
+    {
+        $response = $this->get('/books');
+
+        $response->assertOk();
+        $response->assertViewIs('books.index');
+    }
+}

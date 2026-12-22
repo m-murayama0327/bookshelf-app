@@ -68,6 +68,18 @@ class FortifyTest extends TestCase
     }
 
     /**
+     * アプリを起動したときに、`config/fortify.php` の `redirects` の設定で、ログアウトの後に移る先がログインの画面のパスになることを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_logout_redirect_is_login(): void
+    {
+        $logoutRedirect = config('fortify.redirects.logout');
+
+        $this->assertSame('/login', $logoutRedirect);
+    }
+
+    /**
      * アプリを起動したときに、`config/fortify.php` の `home` の設定で、会員登録とログインの後に移る先が書籍一覧のパスになることを確かめる。
      *
      * @return void 返す値はない

@@ -66,4 +66,16 @@ class FortifyTest extends TestCase
 
         $this->assertFalse($isEnabled);
     }
+
+    /**
+     * アプリを起動したときに、`config/fortify.php` の `home` の設定で、会員登録とログインの後に移る先が書籍一覧のパスになることを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_home_is_book_index(): void
+    {
+        $home = config('fortify.home');
+
+        $this->assertSame('/', $home);
+    }
 }

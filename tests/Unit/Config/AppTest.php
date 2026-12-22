@@ -2,6 +2,7 @@
 
 namespace Tests\Unit\Config;
 
+use App\Providers\FortifyServiceProvider;
 use Illuminate\Support\Facades\App;
 use Tests\TestCase;
 
@@ -29,5 +30,17 @@ class AppTest extends TestCase
         $locale = App::getLocale();
 
         $this->assertSame('ja', $locale);
+    }
+
+    /**
+     * アプリを起動したときに、`config/app.php` の `providers` の設定で、`FortifyServiceProvider` が読み込まれることを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_fortify_service_provider_is_loaded(): void
+    {
+        $isLoaded = $this->app->providerIsLoaded(FortifyServiceProvider::class);
+
+        $this->assertTrue($isLoaded);
     }
 }

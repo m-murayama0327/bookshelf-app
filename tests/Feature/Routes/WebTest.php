@@ -198,6 +198,33 @@ class WebTest extends TestCase
     }
 
     /**
+     * 会員がジャンル一覧を開くと、`index()` に届くことを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_member_reaches_genres_index(): void
+    {
+        $member = User::factory()->create();
+
+        $response = $this->actingAs($member)->get('/genres');
+
+        $response->assertOk();
+        $response->assertViewIs('genres.index');
+    }
+
+    /**
+     * ログインしていない人がジャンル一覧を開こうとすると、`index()` に届かないまま、ログインの画面に移ることを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_guest_cannot_reach_genres_index(): void
+    {
+        $response = $this->get('/genres');
+
+        $response->assertRedirect('/login');
+    }
+
+    /**
      * 送る値が選ぶジャンルを作り、書籍の入力の規則を全部守った値に、渡した値を上書きして返す。
      *
      * @param  array<string, mixed>  $overrides  規則を全部守った値から変える入力項目と値の組

@@ -1,0 +1,324 @@
+<?php
+
+namespace Tests\Feature\App\Http\Controllers;
+
+use App\Models\Book;
+use App\Models\Genre;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Collection;
+use Tests\TestCase;
+
+class GenreControllerTest extends TestCase
+{
+    use RefreshDatabase;
+
+    /**
+     * 書籍が紐付いたジャンルと書籍が紐付いていないジャンルがあるときに、会員がジャンル一覧を開くと、`index()` が全部のジャンルを紐付く書籍の数と一緒に番号の小さい順に渡すことを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_index_shows_genres_with_books_count(): void
+    {
+        $member = User::factory()->create();
+        [$genreWithBook, $genreWithoutBook] = Genre::factory()->count(2)->create();
+        // 紐付く書籍のないジャンルも作るのは、ジャンルごとに数えずに全部のジャンルに同じ数を付ける誤りを見分けるため。
+        Book::factory()->hasAttached($genreWithBook)->create();
+
+        $response = $this->actingAs($member)->get('/genres');
+
+        $response->assertOk();
+        $response->assertViewIs('genres.index');
+        $shownGenres = $response->viewData('genres');
+        $this->assertCount(2, $shownGenres);
+        $this->assertSame(1, $shownGenres->firstWhere('id', $genreWithBook->id)->books_count);
+        $this->assertSame(0, $shownGenres->firstWhere('id', $genreWithoutBook->id)->books_count);
+        $this->assertSame([$genreWithBook->id, $genreWithoutBook->id], $shownGenres->pluck('id')->all());
+    }
+
+    /**
+     * 会員がジャンル登録の画面を開くと、`create()` が登録の画面を返すことを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_create_shows_form(): void
+    {
+        $member = User::factory()->create();
+
+        $response = $this->actingAs($member)->get('/genres/create');
+
+        $response->assertOk();
+        $response->assertViewIs('genres.create');
+    }
+
+    /**
+     * 会員がジャンルを登録すると、`store()` がジャンルを作り、成功の文言と一緒にジャンル一覧の画面に移すことを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_store_creates_genre(): void
+    {
+        $member = User::factory()->create();
+        $values = $this->prepareValues();
+
+        $response = $this->actingAs($member)->post('/genres', $values);
+
+        $response->assertStatus(302);
+        $response->assertRedirect('/genres');
+        $this->assertDatabaseHas('genres', ['name' => '小説']);
+        $response->assertSessionHas('success', 'ジャンルを登録しました。');
+    }
+
+    /**
+     * 会員が名前を空にして登録すると、`store()` がジャンルを作らないままジャンル登録の画面に戻すことを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_store_rejects_invalid_values(): void
+    {
+        $member = User::factory()->create();
+        $values = $this->prepareValues(['name' => '']);
+
+        $response = $this->actingAs($member)->from('/genres/create')->post('/genres', $values);
+
+        $response->assertStatus(302);
+        $response->assertRedirect('/genres/create');
+        $this->assertDatabaseCount('genres', 0);
+    }
+
+    /**
+     * 確かめの後に同じ名前のジャンルが先に登録されたときに、会員がジャンルを登録すると、`store()` が名前の欄の誤りにしてジャンル登録の画面に戻すことを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_store_returns_name_error_on_unique_violation(): void
+    {
+        $member = User::factory()->create();
+        $values = $this->prepareValues();
+        // 同時に送られた2回目の登録をテストで起こせないので、確かめの後でジャンルを書き込む直前に同じ名前のジャンルを入れる。
+        Genre::creating(fn (Genre $genre) => Genre::withoutEvents(fn () => Genre::factory()->create(['name' => $genre->name])));
+
+        $response = $this->actingAs($member)->from('/genres/create')->post('/genres', $values);
+
+        $response->assertRedirect('/genres/create');
+        $response->assertSessionHasErrors(['name' => 'このジャンル名はすでに登録されているため、別のジャンル名を入力してください。']);
+    }
+
+    /**
+     * 開くジャンルに1ページの件数ちょうどの書籍が紐付いているときに、会員がジャンル詳細を開くと、`show()` が全部の書籍を新しい順にしてジャンルと一緒に渡すことを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_show_passes_all_books_when_ten_exist(): void
+    {
+        $member = User::factory()->create();
+        [$openedGenre, $booksByDay] = $this->prepareGenreAndBooks();
+
+        $response = $this->actingAs($member)->get("/genres/{$openedGenre->id}");
+
+        $response->assertOk();
+        $response->assertViewIs('genres.show');
+        $this->assertTrue($response->viewData('genre')->is($openedGenre));
+        $this->assertSame($booksByDay->sortKeysDesc()->pluck('id')->all(), $response->viewData('books')->pluck('id')->all());
+    }
+
+    /**
+     * 開くジャンルに1ページの件数より1冊多い書籍が紐付いているときに、会員がジャンル詳細を開くと、`show()` がいちばん古い書籍を1ページ目から外すことを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_show_passes_ten_books_when_eleven_exist(): void
+    {
+        $member = User::factory()->create();
+        [$openedGenre, $booksByDay] = $this->prepareGenreAndBooks(11);
+        $oldestBook = $booksByDay[1];
+
+        $response = $this->actingAs($member)->get("/genres/{$openedGenre->id}");
+
+        $response->assertOk();
+        $response->assertViewIs('genres.show');
+        $shownBooks = $response->viewData('books');
+        $this->assertCount(10, $shownBooks);
+        $this->assertNotContains($oldestBook->id, $shownBooks->pluck('id')->all());
+    }
+
+    /**
+     * ほかのジャンルにだけ書籍が紐付いているときに、会員がジャンル詳細を開くと、`show()` がほかのジャンルの書籍を渡さないことを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_show_excludes_books_of_other_genres(): void
+    {
+        $member = User::factory()->create();
+        [$openedGenre] = $this->prepareGenreAndBooks(isLinkedToOpenedGenre: false);
+
+        $response = $this->actingAs($member)->get("/genres/{$openedGenre->id}");
+
+        $response->assertOk();
+        $response->assertViewIs('genres.show');
+        $this->assertCount(0, $response->viewData('books'));
+    }
+
+    /**
+     * ジャンルが1つあるときに、会員がそのジャンルのジャンル編集の画面を開くと、`edit()` がそのジャンルを渡してジャンル編集の画面を返すことを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_edit_passes_genre(): void
+    {
+        $member = User::factory()->create();
+        $genre = Genre::factory()->create();
+
+        $response = $this->actingAs($member)->get("/genres/{$genre->id}/edit");
+
+        $response->assertOk();
+        $response->assertViewIs('genres.edit');
+        $this->assertSame($genre->id, $response->viewData('genre')->id);
+    }
+
+    /**
+     * 名前が「小説」のジャンルがあるときに、会員がそのジャンルの名前を「文学」に変えると、`update()` がジャンルの名前を変え、成功の文言と一緒にジャンル一覧の画面に移すことを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_update_renames_genre(): void
+    {
+        $member = User::factory()->create();
+        $genre = Genre::factory()->create(['name' => '小説']);
+        $values = $this->prepareValues(['name' => '文学']);
+
+        $response = $this->actingAs($member)->put("/genres/{$genre->id}", $values);
+
+        $response->assertStatus(302);
+        $response->assertRedirect('/genres');
+        $this->assertDatabaseHas('genres', ['id' => $genre->id, 'name' => '文学']);
+        $response->assertSessionHas('success', 'ジャンルを更新しました。');
+    }
+
+    /**
+     * 名前が「小説」のジャンルがあるときに、会員がそのジャンルの名前を空にして更新すると、`update()` が名前を変えないままジャンル編集の画面に戻すことを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_update_rejects_invalid_values(): void
+    {
+        $member = User::factory()->create();
+        $genre = Genre::factory()->create(['name' => '小説']);
+        $values = $this->prepareValues(['name' => '']);
+
+        $response = $this->actingAs($member)->from("/genres/{$genre->id}/edit")->put("/genres/{$genre->id}", $values);
+
+        $response->assertStatus(302);
+        $response->assertRedirect("/genres/{$genre->id}/edit");
+        $this->assertDatabaseHas('genres', ['id' => $genre->id, 'name' => '小説']);
+    }
+
+    /**
+     * 確かめの後にほかのジャンルが同じ名前になったときに、会員がジャンルの名前を変えると、`update()` が名前の欄の誤りにしてジャンル編集の画面に戻すことを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_update_returns_name_error_on_unique_violation(): void
+    {
+        $member = User::factory()->create();
+        $genre = Genre::factory()->create(['name' => '小説']);
+        $values = $this->prepareValues(['name' => '文学']);
+        // ほかのジャンルの名前を同時に変える操作をテストで起こせないので、確かめの後でジャンルを書き込む直前に同じ名前のほかのジャンルを入れる。
+        Genre::updating(fn (Genre $updatingGenre) => Genre::withoutEvents(fn () => Genre::factory()->create(['name' => $updatingGenre->name])));
+
+        $response = $this->actingAs($member)->from("/genres/{$genre->id}/edit")->put("/genres/{$genre->id}", $values);
+
+        $response->assertRedirect("/genres/{$genre->id}/edit");
+        $response->assertSessionHasErrors(['name' => 'このジャンル名はすでに登録されているため、別のジャンル名を入力してください。']);
+    }
+
+    /**
+     * 書籍が紐付いていないジャンルがあるときに、会員がそのジャンルを削除すると、`destroy()` がジャンルを消し、成功の文言と一緒にジャンル一覧の画面に移すことを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_destroy_deletes_genre_without_books(): void
+    {
+        $member = User::factory()->create();
+        $genre = Genre::factory()->create();
+
+        $response = $this->actingAs($member)->delete("/genres/{$genre->id}");
+
+        $response->assertStatus(302);
+        $response->assertRedirect('/genres');
+        $this->assertDatabaseMissing('genres', ['id' => $genre->id]);
+        $response->assertSessionHas('success', 'ジャンルを削除しました。');
+    }
+
+    /**
+     * 書籍が1冊紐付いたジャンルがあるときに、会員がそのジャンルを削除すると、`destroy()` がジャンルを残し、消せない文言と一緒にジャンル一覧の画面に移すことを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_destroy_keeps_genre_with_books(): void
+    {
+        $member = User::factory()->create();
+        $genre = Genre::factory()->create();
+        Book::factory()->hasAttached($genre)->create();
+
+        $response = $this->actingAs($member)->delete("/genres/{$genre->id}");
+
+        $response->assertStatus(302);
+        $response->assertRedirect('/genres');
+        $this->assertDatabaseHas('genres', ['id' => $genre->id]);
+        $response->assertSessionHas('error', '書籍が紐付いているジャンルは削除できません。');
+    }
+
+    /**
+     * 確かめの後に書籍が紐付いたときに、会員が書籍の紐付いていないジャンルを削除すると、`destroy()` がジャンルを残し、消せない文言と一緒にジャンル一覧の画面に移すことを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_destroy_keeps_genre_on_foreign_key_violation(): void
+    {
+        $member = User::factory()->create();
+        $genre = Genre::factory()->create();
+        $book = Book::factory()->create();
+        // 同時に送られた書籍の紐付けをテストで起こせないので、確かめの後でジャンルを消す直前に書籍を紐付ける。
+        Genre::deleting(fn (Genre $deletingGenre) => $book->genres()->attach($deletingGenre->id));
+
+        $response = $this->actingAs($member)->delete("/genres/{$genre->id}");
+
+        $response->assertRedirect('/genres');
+        $this->assertDatabaseHas('genres', ['id' => $genre->id]);
+        $response->assertSessionHas('error', '書籍が紐付いているジャンルは削除できません。');
+    }
+
+    /**
+     * ジャンルの入力の規則を全部守った値を作り、渡した値で上書きして返す。
+     *
+     * @param  array<string, mixed>  $overrides  規則を全部守った値から変える入力項目と値の組
+     * @return array<string, mixed> ジャンルの登録と更新で送る値
+     */
+    private function prepareValues(array $overrides = []): array
+    {
+        return array_merge([
+            'name' => '小説',
+        ], $overrides);
+    }
+
+    /**
+     * ジャンルを2つ作り、どちらかのジャンルに紐付いた書籍を作って、開くジャンルと書籍を返す。
+     *
+     * @param  int  $bookCount  作る書籍の件数
+     * @param  bool  $isLinkedToOpenedGenre  書籍を開くジャンルに紐付けるか（偽ならほかのジャンルに紐付ける）
+     * @return array{0: Genre, 1: Collection<int, Book>} 開くジャンルと作った書籍の組（書籍は登録した日を鍵にする）
+     */
+    private function prepareGenreAndBooks(int $bookCount = 10, bool $isLinkedToOpenedGenre = true): array
+    {
+        [$openedGenre, $otherGenre] = Genre::factory()->count(2)->create();
+        $linkedGenre = $isLinkedToOpenedGenre ? $openedGenre : $otherGenre;
+        // 登録日の順を番号の順と関係のない順にするのは、`show()` が番号の順に並べたときに、登録の新しい順と違う並びになるようにするため。
+        // いちばん古い12月1日を途中に置くのは、`show()` が番号の大きい順か小さい順に並べたときに、どちらでも12月1日の書籍が1ページ目に入るようにするため。
+        $booksByDay = collect([3, 10, 11, 7, 5, 9, 1, 2, 8, 4, 6])->take($bookCount)->mapWithKeys(fn (int $day) => [$day => Book::factory()->hasAttached($linkedGenre)->create([
+            'created_at' => sprintf('2026-12-%02d 10:00:00', $day),
+        ])]);
+
+        return [$openedGenre, $booksByDay];
+    }
+}

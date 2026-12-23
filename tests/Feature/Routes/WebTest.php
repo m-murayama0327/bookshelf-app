@@ -198,6 +198,207 @@ class WebTest extends TestCase
     }
 
     /**
+     * 会員がジャンル一覧を開くと、`index()` に届くことを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_member_reaches_genres_index(): void
+    {
+        $member = User::factory()->create();
+
+        $response = $this->actingAs($member)->get('/genres');
+
+        $response->assertOk();
+        $response->assertViewIs('genres.index');
+    }
+
+    /**
+     * ログインしていない人がジャンル一覧を開こうとすると、`index()` に届かないまま、ログインの画面に移ることを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_guest_cannot_reach_genres_index(): void
+    {
+        $response = $this->get('/genres');
+
+        $response->assertRedirect('/login');
+    }
+
+    /**
+     * 会員がジャンルを登録すると、`store()` に届くことを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_member_reaches_genres_store(): void
+    {
+        $member = User::factory()->create();
+
+        $response = $this->actingAs($member)->post('/genres', ['name' => '小説']);
+
+        $response->assertRedirect('/genres');
+    }
+
+    /**
+     * ログインしていない人がジャンルを登録しようとすると、`store()` に届かないまま、ログインの画面に移ることを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_guest_cannot_reach_genres_store(): void
+    {
+        $response = $this->post('/genres', ['name' => '小説']);
+
+        $response->assertRedirect('/login');
+        $this->assertDatabaseCount('genres', 0);
+    }
+
+    /**
+     * 会員がジャンル登録の画面を開くと、`create()` に届くことを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_member_reaches_genres_create(): void
+    {
+        $member = User::factory()->create();
+
+        $response = $this->actingAs($member)->get('/genres/create');
+
+        $response->assertOk();
+        $response->assertViewIs('genres.create');
+    }
+
+    /**
+     * ログインしていない人がジャンル登録の画面を開こうとすると、`create()` に届かないまま、ログインの画面に移ることを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_guest_cannot_reach_genres_create(): void
+    {
+        $response = $this->get('/genres/create');
+
+        $response->assertRedirect('/login');
+    }
+
+    /**
+     * 会員がジャンル詳細を開くと、`show()` に届くことを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_member_reaches_genres_show(): void
+    {
+        $member = User::factory()->create();
+        $genre = Genre::factory()->create();
+
+        $response = $this->actingAs($member)->get("/genres/{$genre->id}");
+
+        $response->assertOk();
+        $response->assertViewIs('genres.show');
+    }
+
+    /**
+     * ログインしていない人がジャンル詳細を開こうとすると、`show()` に届かないまま、ログインの画面に移ることを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_guest_cannot_reach_genres_show(): void
+    {
+        $genre = Genre::factory()->create();
+
+        $response = $this->get("/genres/{$genre->id}");
+
+        $response->assertRedirect('/login');
+    }
+
+    /**
+     * 会員がジャンルの名前を変えると、`update()` に届くことを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_member_reaches_genres_update(): void
+    {
+        $member = User::factory()->create();
+        $genre = Genre::factory()->create(['name' => '小説']);
+
+        $response = $this->actingAs($member)->put("/genres/{$genre->id}", ['name' => '文学']);
+
+        $response->assertRedirect('/genres');
+    }
+
+    /**
+     * ログインしていない人がジャンルの名前を変えようとすると、`update()` に届かないまま、ログインの画面に移ることを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_guest_cannot_reach_genres_update(): void
+    {
+        $genre = Genre::factory()->create(['name' => '小説']);
+
+        $response = $this->put("/genres/{$genre->id}", ['name' => '文学']);
+
+        $response->assertRedirect('/login');
+        $this->assertDatabaseHas('genres', ['id' => $genre->id, 'name' => '小説']);
+    }
+
+    /**
+     * 会員が書籍の紐付いていないジャンルを削除すると、`destroy()` に届くことを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_member_reaches_genres_destroy(): void
+    {
+        $member = User::factory()->create();
+        $genre = Genre::factory()->create();
+
+        $response = $this->actingAs($member)->delete("/genres/{$genre->id}");
+
+        $response->assertRedirect('/genres');
+    }
+
+    /**
+     * ログインしていない人が書籍の紐付いていないジャンルを削除しようとすると、`destroy()` に届かないまま、ログインの画面に移ることを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_guest_cannot_reach_genres_destroy(): void
+    {
+        $genre = Genre::factory()->create();
+
+        $response = $this->delete("/genres/{$genre->id}");
+
+        $response->assertRedirect('/login');
+        $this->assertDatabaseHas('genres', ['id' => $genre->id]);
+    }
+
+    /**
+     * 会員がジャンル編集の画面を開くと、`edit()` に届くことを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_member_reaches_genres_edit(): void
+    {
+        $member = User::factory()->create();
+        $genre = Genre::factory()->create();
+
+        $response = $this->actingAs($member)->get("/genres/{$genre->id}/edit");
+
+        $response->assertOk();
+        $response->assertViewIs('genres.edit');
+    }
+
+    /**
+     * ログインしていない人がジャンル編集の画面を開こうとすると、`edit()` に届かないまま、ログインの画面に移ることを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_guest_cannot_reach_genres_edit(): void
+    {
+        $genre = Genre::factory()->create();
+
+        $response = $this->get("/genres/{$genre->id}/edit");
+
+        $response->assertRedirect('/login');
+    }
+
+    /**
      * 送る値が選ぶジャンルを作り、書籍の入力の規則を全部守った値に、渡した値を上書きして返す。
      *
      * @param  array<string, mixed>  $overrides  規則を全部守った値から変える入力項目と値の組

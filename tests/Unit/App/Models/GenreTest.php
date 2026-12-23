@@ -62,4 +62,38 @@ class GenreTest extends TestCase
 
         $this->assertSame([], $books->pluck('id')->all());
     }
+
+    /**
+     * 書籍を1冊結んだジャンルがあるときに、そのジャンルの `hasBooks()` を呼ぶと、`true` を返すことを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_has_books_returns_true_with_one_book(): void
+    {
+        $owner = User::factory()->create();
+        $genre = Genre::factory()->create();
+        $book = Book::factory()->create(['user_id' => $owner->id]);
+        DB::table('book_genre')->insert(['book_id' => $book->id, 'genre_id' => $genre->id]);
+
+        $hasBooks = $genre->hasBooks();
+
+        $this->assertTrue($hasBooks);
+    }
+
+    /**
+     * 書籍を他のジャンルにだけ結んだときに、書籍を結んでいないジャンルの `hasBooks()` を呼ぶと、`false` を返すことを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_has_books_returns_false_without_books(): void
+    {
+        $owner = User::factory()->create();
+        $book = Book::factory()->create(['user_id' => $owner->id]);
+        [$genre, $otherGenre] = Genre::factory()->count(2)->create();
+        DB::table('book_genre')->insert(['book_id' => $book->id, 'genre_id' => $otherGenre->id]);
+
+        $hasBooks = $genre->hasBooks();
+
+        $this->assertFalse($hasBooks);
+    }
 }

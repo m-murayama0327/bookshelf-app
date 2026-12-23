@@ -23,4 +23,14 @@ class Genre extends Model
     {
         return $this->belongsToMany(Book::class);
     }
+
+    /**
+     * ジャンルに紐付く書籍が1冊でもあるかを返す。
+     *
+     * @return bool 紐付く書籍が1冊でもあれば `true`
+     */
+    public function hasBooks(): bool
+    {
+        return $this->books()->exists();
+    }
 }

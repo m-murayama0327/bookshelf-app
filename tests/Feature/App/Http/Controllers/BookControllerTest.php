@@ -265,6 +265,39 @@ class BookControllerTest extends TestCase
     }
 
     /**
+     * 登録者が書籍詳細の画面から書籍を削除すると、`destroy()` が書籍を消して、成功の文言と一緒に書籍一覧に移すことを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_destroy_redirects_owner_to_index(): void
+    {
+        $book = $this->prepareBookWithGenre();
+
+        $response = $this->actingAs($book->user)->from("/books/{$book->id}")->delete("/books/{$book->id}");
+
+        $response->assertStatus(302);
+        $response->assertRedirect('/books');
+        $this->assertDatabaseMissing('books', ['id' => $book->id]);
+        $response->assertSessionHas('success', '書籍を削除しました。');
+    }
+
+    /**
+     * 登録者でない会員が書籍を削除しようとすると、`destroy()` が書籍を残したまま削除を拒むことを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_destroy_forbids_non_owner(): void
+    {
+        $book = $this->prepareBookWithGenre();
+        $otherUser = User::factory()->create();
+
+        $response = $this->actingAs($otherUser)->delete("/books/{$book->id}");
+
+        $response->assertForbidden();
+        $this->assertDatabaseHas('books', ['id' => $book->id]);
+    }
+
+    /**
      * 送る値が選ぶジャンルを作り、書籍の入力の規則を全部守った値に、渡した値を上書きして返す。
      *
      * @param  array<string, mixed>  $overrides  規則を全部守った値から変える入力項目と値の組
@@ -310,5 +343,19 @@ class BookControllerTest extends TestCase
         $book = $this->prepareOwnedBook();
 
         return [$book, $this->prepareValues($overrides + ['isbn' => $book->isbn])];
+    }
+
+    /**
+     * 会員が登録し、ジャンルを1つ紐付けた書籍を作って返す。
+     *
+     * @return Book 作った書籍
+     */
+    private function prepareBookWithGenre(): Book
+    {
+        $book = $this->prepareOwnedBook();
+        // 紐付いた行があっても書籍を消せるかを試すため、ジャンルを1つ紐付ける。
+        $book->genres()->attach(Genre::factory()->create());
+
+        return $book;
     }
 }

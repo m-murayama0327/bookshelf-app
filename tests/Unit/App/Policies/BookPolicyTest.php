@@ -44,6 +44,37 @@ class BookPolicyTest extends TestCase
     }
 
     /**
+     * 登録者には、`delete()` が削除を許すことを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_delete_allows_owner(): void
+    {
+        $book = $this->prepareOwnedBook();
+        $policy = new BookPolicy;
+
+        $isAllowed = $policy->delete($book->user, $book);
+
+        $this->assertTrue($isAllowed);
+    }
+
+    /**
+     * 登録者でない会員には、`delete()` が削除を許さないことを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_delete_denies_other_user(): void
+    {
+        $book = $this->prepareOwnedBook();
+        $otherUser = User::factory()->create();
+        $policy = new BookPolicy;
+
+        $isAllowed = $policy->delete($otherUser, $book);
+
+        $this->assertFalse($isAllowed);
+    }
+
+    /**
      * 会員を1人作り、その会員が登録した書籍を作って返す。
      *
      * @return Book 作った書籍

@@ -140,6 +140,35 @@ class WebTest extends TestCase
     }
 
     /**
+     * 登録者が書籍を削除すると、`destroy()` に届くことを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_member_reaches_books_destroy(): void
+    {
+        $book = $this->prepareOwnedBook();
+
+        $response = $this->actingAs($book->user)->delete("/books/{$book->id}");
+
+        $response->assertRedirect('/books');
+    }
+
+    /**
+     * ログインしていない人が書籍を削除しようとすると、`destroy()` に届かないまま、ログインの画面に移ることを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_guest_cannot_reach_books_destroy(): void
+    {
+        $book = $this->prepareOwnedBook();
+
+        $response = $this->delete("/books/{$book->id}");
+
+        $response->assertRedirect('/login');
+        $this->assertDatabaseHas('books', ['id' => $book->id]);
+    }
+
+    /**
      * 登録者が書籍編集の画面を開くと、`edit()` に届くことを確かめる。
      *
      * @return void 返す値はない

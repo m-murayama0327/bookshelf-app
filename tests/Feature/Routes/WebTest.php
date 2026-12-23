@@ -225,6 +225,36 @@ class WebTest extends TestCase
     }
 
     /**
+     * 会員がジャンル詳細を開くと、`show()` に届くことを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_member_reaches_genres_show(): void
+    {
+        $member = User::factory()->create();
+        $genre = Genre::factory()->create();
+
+        $response = $this->actingAs($member)->get("/genres/{$genre->id}");
+
+        $response->assertOk();
+        $response->assertViewIs('genres.show');
+    }
+
+    /**
+     * ログインしていない人がジャンル詳細を開こうとすると、`show()` に届かないまま、ログインの画面に移ることを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_guest_cannot_reach_genres_show(): void
+    {
+        $genre = Genre::factory()->create();
+
+        $response = $this->get("/genres/{$genre->id}");
+
+        $response->assertRedirect('/login');
+    }
+
+    /**
      * 送る値が選ぶジャンルを作り、書籍の入力の規則を全部守った値に、渡した値を上書きして返す。
      *
      * @param  array<string, mixed>  $overrides  規則を全部守った値から変える入力項目と値の組

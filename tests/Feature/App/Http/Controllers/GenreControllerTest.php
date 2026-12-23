@@ -6,6 +6,7 @@ use App\Models\Book;
 use App\Models\Genre;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Collection;
 use Tests\TestCase;
 
 class GenreControllerTest extends TestCase
@@ -33,5 +34,80 @@ class GenreControllerTest extends TestCase
         $this->assertSame(1, $shownGenres->firstWhere('id', $genreWithBook->id)->books_count);
         $this->assertSame(0, $shownGenres->firstWhere('id', $genreWithoutBook->id)->books_count);
         $this->assertSame([$genreWithBook->id, $genreWithoutBook->id], $shownGenres->pluck('id')->all());
+    }
+
+    /**
+     * 開くジャンルに1ページの件数ちょうどの書籍が紐付いているときに、会員がジャンル詳細を開くと、`show()` が全部の書籍を新しい順にしてジャンルと一緒に渡すことを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_show_passes_all_books_when_ten_exist(): void
+    {
+        $member = User::factory()->create();
+        [$openedGenre, $booksByDay] = $this->prepareGenreAndBooks();
+
+        $response = $this->actingAs($member)->get("/genres/{$openedGenre->id}");
+
+        $response->assertOk();
+        $response->assertViewIs('genres.show');
+        $this->assertTrue($response->viewData('genre')->is($openedGenre));
+        $this->assertSame($booksByDay->sortKeysDesc()->pluck('id')->all(), $response->viewData('books')->pluck('id')->all());
+    }
+
+    /**
+     * 開くジャンルに1ページの件数より1冊多い書籍が紐付いているときに、会員がジャンル詳細を開くと、`show()` がいちばん古い書籍を1ページ目から外すことを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_show_passes_ten_books_when_eleven_exist(): void
+    {
+        $member = User::factory()->create();
+        [$openedGenre, $booksByDay] = $this->prepareGenreAndBooks(11);
+        $oldestBook = $booksByDay[1];
+
+        $response = $this->actingAs($member)->get("/genres/{$openedGenre->id}");
+
+        $response->assertOk();
+        $response->assertViewIs('genres.show');
+        $shownBooks = $response->viewData('books');
+        $this->assertCount(10, $shownBooks);
+        $this->assertNotContains($oldestBook->id, $shownBooks->pluck('id')->all());
+    }
+
+    /**
+     * ほかのジャンルにだけ書籍が紐付いているときに、会員がジャンル詳細を開くと、`show()` がほかのジャンルの書籍を渡さないことを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_show_excludes_books_of_other_genres(): void
+    {
+        $member = User::factory()->create();
+        [$openedGenre] = $this->prepareGenreAndBooks(isLinkedToOpenedGenre: false);
+
+        $response = $this->actingAs($member)->get("/genres/{$openedGenre->id}");
+
+        $response->assertOk();
+        $response->assertViewIs('genres.show');
+        $this->assertCount(0, $response->viewData('books'));
+    }
+
+    /**
+     * ジャンルを2つ作り、どちらかのジャンルに紐付いた書籍を作って、開くジャンルと書籍を返す。
+     *
+     * @param  int  $bookCount  作る書籍の件数
+     * @param  bool  $isLinkedToOpenedGenre  書籍を開くジャンルに紐付けるか（偽ならほかのジャンルに紐付ける）
+     * @return array{0: Genre, 1: Collection<int, Book>} 開くジャンルと作った書籍の組（書籍は登録した日を鍵にする）
+     */
+    private function prepareGenreAndBooks(int $bookCount = 10, bool $isLinkedToOpenedGenre = true): array
+    {
+        [$openedGenre, $otherGenre] = Genre::factory()->count(2)->create();
+        $linkedGenre = $isLinkedToOpenedGenre ? $openedGenre : $otherGenre;
+        // 登録日の順を番号の順と関係のない順にするのは、`show()` が番号の順に並べたときに、登録の新しい順と違う並びになるようにするため。
+        // いちばん古い12月1日を途中に置くのは、`show()` が番号の大きい順か小さい順に並べたときに、どちらでも12月1日の書籍が1ページ目に入るようにするため。
+        $booksByDay = collect([3, 10, 11, 7, 5, 9, 1, 2, 8, 4, 6])->take($bookCount)->mapWithKeys(fn (int $day) => [$day => Book::factory()->hasAttached($linkedGenre)->create([
+            'created_at' => sprintf('2026-12-%02d 10:00:00', $day),
+        ])]);
+
+        return [$openedGenre, $booksByDay];
     }
 }

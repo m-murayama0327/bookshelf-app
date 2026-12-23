@@ -225,6 +225,33 @@ class WebTest extends TestCase
     }
 
     /**
+     * 会員がジャンル登録の画面を開くと、`create()` に届くことを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_member_reaches_genres_create(): void
+    {
+        $member = User::factory()->create();
+
+        $response = $this->actingAs($member)->get('/genres/create');
+
+        $response->assertOk();
+        $response->assertViewIs('genres.create');
+    }
+
+    /**
+     * ログインしていない人がジャンル登録の画面を開こうとすると、`create()` に届かないまま、ログインの画面に移ることを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_guest_cannot_reach_genres_create(): void
+    {
+        $response = $this->get('/genres/create');
+
+        $response->assertRedirect('/login');
+    }
+
+    /**
      * 会員がジャンル詳細を開くと、`show()` に届くことを確かめる。
      *
      * @return void 返す値はない

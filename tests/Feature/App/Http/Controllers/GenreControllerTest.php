@@ -37,6 +37,21 @@ class GenreControllerTest extends TestCase
     }
 
     /**
+     * 会員がジャンル登録の画面を開くと、`create()` が登録の画面を返すことを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_create_shows_form(): void
+    {
+        $member = User::factory()->create();
+
+        $response = $this->actingAs($member)->get('/genres/create');
+
+        $response->assertOk();
+        $response->assertViewIs('genres.create');
+    }
+
+    /**
      * 開くジャンルに1ページの件数ちょうどの書籍が紐付いているときに、会員がジャンル詳細を開くと、`show()` が全部の書籍を新しい順にしてジャンルと一緒に渡すことを確かめる。
      *
      * @return void 返す値はない

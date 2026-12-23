@@ -198,6 +198,36 @@ class WebTest extends TestCase
     }
 
     /**
+     * 会員がまだレビューを書いていない書籍にレビューを投稿すると、`store()` に届くことを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_member_reaches_reviews_store(): void
+    {
+        $member = User::factory()->create();
+        $book = Book::factory()->create();
+
+        $response = $this->actingAs($member)->post("/books/{$book->id}/reviews", ['rating' => 4, 'comment' => '面白かった']);
+
+        $response->assertRedirect("/books/{$book->id}");
+    }
+
+    /**
+     * ログインしていない人が書籍にレビューを投稿しようとすると、`store()` に届かないまま、ログインの画面に移ることを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_guest_cannot_reach_reviews_store(): void
+    {
+        $book = Book::factory()->create();
+
+        $response = $this->post("/books/{$book->id}/reviews", ['rating' => 4, 'comment' => '面白かった']);
+
+        $response->assertRedirect('/login');
+        $this->assertDatabaseCount('reviews', 0);
+    }
+
+    /**
      * 会員がジャンル一覧を開くと、`index()` に届くことを確かめる。
      *
      * @return void 返す値はない

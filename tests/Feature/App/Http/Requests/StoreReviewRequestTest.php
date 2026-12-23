@@ -1,0 +1,152 @@
+<?php
+
+namespace Tests\Feature\App\Http\Requests;
+
+use App\Http\Requests\StoreReviewRequest;
+use Illuminate\Support\Facades\Validator;
+use Tests\TestCase;
+
+class StoreReviewRequestTest extends TestCase
+{
+    /**
+     * `authorize()` を呼ぶと、レビューの投稿を送ってよいという答えを返すことを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_authorize_returns_true(): void
+    {
+        $request = new StoreReviewRequest;
+
+        $isAuthorized = $request->authorize();
+
+        $this->assertTrue($isAuthorized);
+    }
+
+    /**
+     * 評価に下限の1を渡すと、`rules()` のどの規則でも止まらないことを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_rules_pass_valid_values(): void
+    {
+        $values = $this->prepareValues();
+
+        $rejectingRules = $this->rejectingRules($values);
+
+        $this->assertSame([], $rejectingRules);
+    }
+
+    /**
+     * 評価に上限の5を渡すと、`rules()` のどの規則でも止まらないことを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_rating_five_passes(): void
+    {
+        $values = $this->prepareValues(['rating' => 5]);
+
+        $rejectingRules = $this->rejectingRules($values);
+
+        $this->assertSame([], $rejectingRules);
+    }
+
+    /**
+     * 空の評価を渡すと、`rating` が `required` で止まることを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_empty_rating_gets_rating_error(): void
+    {
+        $values = $this->prepareValues(['rating' => '']);
+
+        $rejectingRules = $this->rejectingRules($values);
+
+        $this->assertContains('Required', $rejectingRules['rating'] ?? []);
+    }
+
+    /**
+     * 下限より1小さい評価を渡すと、`rating` が `between` で止まることを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_rating_zero_gets_rating_error(): void
+    {
+        $values = $this->prepareValues(['rating' => 0]);
+
+        $rejectingRules = $this->rejectingRules($values);
+
+        $this->assertContains('Between', $rejectingRules['rating'] ?? []);
+    }
+
+    /**
+     * 上限より1大きい評価を渡すと、`rating` が `between` で止まることを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_rating_six_gets_rating_error(): void
+    {
+        $values = $this->prepareValues(['rating' => 6]);
+
+        $rejectingRules = $this->rejectingRules($values);
+
+        $this->assertContains('Between', $rejectingRules['rating'] ?? []);
+    }
+
+    /**
+     * 数字でない評価を渡すと、`rating` が `integer` で止まることを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_non_numeric_rating_gets_rating_error(): void
+    {
+        $values = $this->prepareValues(['rating' => 'abc']);
+
+        $rejectingRules = $this->rejectingRules($values);
+
+        $this->assertContains('Integer', $rejectingRules['rating'] ?? []);
+    }
+
+    /**
+     * `messages()` を呼ぶと、`reviewMessages()` の文言を返すことを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_messages_returns_error_messages(): void
+    {
+        $request = new StoreReviewRequest;
+
+        $messages = $request->messages();
+
+        // 文言の中身は `ValidatesReviewTest` で確かめるので、ここでは `reviewMessages()` の文言のうちの1つが入っているかで返し忘れを見分ける。
+        $this->assertSame('評価を選択してください。', $messages['rating.required'] ?? null);
+    }
+
+    /**
+     * レビューの入力の規則を全部守った値を作り、渡した値で上書きして返す。
+     *
+     * @param  array<string, mixed>  $overrides  規則を全部守った値から変える入力項目と値の組
+     * @return array<string, mixed> レビューの投稿で送る値
+     */
+    private function prepareValues(array $overrides = []): array
+    {
+        return array_merge([
+            'rating' => 1,
+            'comment' => '面白かった',
+        ], $overrides);
+    }
+
+    /**
+     * 渡された値を `rules()` の規則で確かめ、止まった入力項目ごとに止めた規則の名前を返す。
+     *
+     * @param  array<string, mixed>  $values  確かめる送る値
+     * @return array<string, array<int, string>> 止まった入力項目ごとに止めた規則の名前の一覧
+     */
+    private function rejectingRules(array $values): array
+    {
+        $validator = Validator::make($values, (new StoreReviewRequest)->rules());
+        // `failed()` は確かめを動かした後でないと空を返すので、結果を使わずに先に確かめを動かす。
+        $validator->fails();
+
+        return array_map(fn (array $rules) => array_keys($rules), $validator->failed());
+    }
+}

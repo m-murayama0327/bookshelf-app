@@ -70,4 +70,15 @@ class GenreController extends Controller
 
         return view('genres.show', ['genre' => $genre, 'books' => $books]);
     }
+
+    /**
+     * ジャンルを渡して、ジャンル編集の画面を返す。
+     *
+     * @param  Genre  $genre  URL の番号で引いたジャンル
+     * @return View ジャンル編集の画面
+     */
+    public function edit(Genre $genre): View
+    {
+        return view('genres.edit', ['genre' => $genre]);
+    }
 }

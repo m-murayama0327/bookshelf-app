@@ -24,6 +24,7 @@ Route::get('/books', [BookController::class, 'index'])->name('books.index');
 Route::post('/books', [BookController::class, 'store'])->name('books.store')->middleware('auth');
 Route::get('/books/create', [BookController::class, 'create'])->name('books.create')->middleware('auth');
 Route::get('/books/{book}', [BookController::class, 'show'])->name('books.show');
+Route::put('/books/{book}', [BookController::class, 'update'])->name('books.update')->middleware('auth');
 Route::delete('/books/{book}', [BookController::class, 'destroy'])->name('books.destroy')->middleware('auth');
 Route::get('/books/{book}/edit', [BookController::class, 'edit'])->name('books.edit')->middleware('auth');
 Route::post('/books/{book}/favorites', [FavoriteController::class, 'toggle'])->name('favorites.toggle')->middleware('auth');

@@ -75,4 +75,17 @@ class BookController extends Controller
 
         return view('books.show', ['book' => $book]);
     }
+
+    /**
+     * 登録者だけが開けるように確かめてから、書籍と全部のジャンルを渡して、書籍編集の画面を返す。
+     *
+     * @param  Book  $book  URL の番号で引いた書籍
+     * @return View 書籍編集の画面
+     */
+    public function edit(Book $book): View
+    {
+        $this->authorize('update', $book);
+
+        return view('books.edit', ['book' => $book, 'genres' => Genre::all()]);
+    }
 }

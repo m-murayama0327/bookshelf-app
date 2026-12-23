@@ -24,6 +24,16 @@ class GenreController extends Controller
     }
 
     /**
+     * ジャンル登録の画面を返す。
+     *
+     * @return View ジャンル登録の画面
+     */
+    public function create(): View
+    {
+        return view('genres.create');
+    }
+
+    /**
      * ジャンルとそのジャンルに紐付く書籍を登録の新しい順に10件ずつ読んで、ジャンル詳細の画面を返す。
      *
      * @param  Genre  $genre  URL の番号で引いたジャンル

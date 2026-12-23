@@ -339,6 +339,36 @@ class WebTest extends TestCase
     }
 
     /**
+     * 会員が書籍の紐付いていないジャンルを削除すると、`destroy()` に届くことを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_member_reaches_genres_destroy(): void
+    {
+        $member = User::factory()->create();
+        $genre = Genre::factory()->create();
+
+        $response = $this->actingAs($member)->delete("/genres/{$genre->id}");
+
+        $response->assertRedirect('/genres');
+    }
+
+    /**
+     * ログインしていない人が書籍の紐付いていないジャンルを削除しようとすると、`destroy()` に届かないまま、ログインの画面に移ることを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_guest_cannot_reach_genres_destroy(): void
+    {
+        $genre = Genre::factory()->create();
+
+        $response = $this->delete("/genres/{$genre->id}");
+
+        $response->assertRedirect('/login');
+        $this->assertDatabaseHas('genres', ['id' => $genre->id]);
+    }
+
+    /**
      * 会員がジャンル編集の画面を開くと、`edit()` に届くことを確かめる。
      *
      * @return void 返す値はない

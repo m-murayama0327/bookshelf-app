@@ -233,6 +233,63 @@ class GenreControllerTest extends TestCase
     }
 
     /**
+     * 書籍が紐付いていないジャンルがあるときに、会員がそのジャンルを削除すると、`destroy()` がジャンルを消し、成功の文言と一緒にジャンル一覧の画面に移すことを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_destroy_deletes_genre_without_books(): void
+    {
+        $member = User::factory()->create();
+        $genre = Genre::factory()->create();
+
+        $response = $this->actingAs($member)->delete("/genres/{$genre->id}");
+
+        $response->assertStatus(302);
+        $response->assertRedirect('/genres');
+        $this->assertDatabaseMissing('genres', ['id' => $genre->id]);
+        $response->assertSessionHas('success', 'ジャンルを削除しました。');
+    }
+
+    /**
+     * 書籍が1冊紐付いたジャンルがあるときに、会員がそのジャンルを削除すると、`destroy()` がジャンルを残し、消せない文言と一緒にジャンル一覧の画面に移すことを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_destroy_keeps_genre_with_books(): void
+    {
+        $member = User::factory()->create();
+        $genre = Genre::factory()->create();
+        Book::factory()->hasAttached($genre)->create();
+
+        $response = $this->actingAs($member)->delete("/genres/{$genre->id}");
+
+        $response->assertStatus(302);
+        $response->assertRedirect('/genres');
+        $this->assertDatabaseHas('genres', ['id' => $genre->id]);
+        $response->assertSessionHas('error', '書籍が紐付いているジャンルは削除できません。');
+    }
+
+    /**
+     * 確かめの後に書籍が紐付いたときに、会員が書籍の紐付いていないジャンルを削除すると、`destroy()` がジャンルを残し、消せない文言と一緒にジャンル一覧の画面に移すことを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_destroy_keeps_genre_on_foreign_key_violation(): void
+    {
+        $member = User::factory()->create();
+        $genre = Genre::factory()->create();
+        $book = Book::factory()->create();
+        // 同時に送られた書籍の紐付けをテストで起こせないので、確かめの後でジャンルを消す直前に書籍を紐付ける。
+        Genre::deleting(fn (Genre $deletingGenre) => $book->genres()->attach($deletingGenre->id));
+
+        $response = $this->actingAs($member)->delete("/genres/{$genre->id}");
+
+        $response->assertRedirect('/genres');
+        $this->assertDatabaseHas('genres', ['id' => $genre->id]);
+        $response->assertSessionHas('error', '書籍が紐付いているジャンルは削除できません。');
+    }
+
+    /**
      * ジャンルの入力の規則を全部守った値を作り、渡した値で上書きして返す。
      *
      * @param  array<string, mixed>  $overrides  規則を全部守った値から変える入力項目と値の組

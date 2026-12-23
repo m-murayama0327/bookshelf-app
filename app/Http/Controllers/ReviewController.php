@@ -4,10 +4,12 @@ namespace App\Http\Controllers;
 
 use App\Http\Requests\StoreReviewRequest;
 use App\Models\Book;
+use App\Models\Review;
 use Illuminate\Database\QueryException;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Validation\ValidationException;
+use Illuminate\View\View;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 class ReviewController extends Controller
@@ -43,5 +45,18 @@ class ReviewController extends Controller
         }
 
         return redirect()->route('books.show', $book)->with('success', 'レビューを投稿しました。');
+    }
+
+    /**
+     * 投稿者だけが開けるように確かめてから、レビューを渡して、レビュー編集の画面を返す。
+     *
+     * @param  Review  $review  URL の番号で引いたレビュー
+     * @return View レビュー編集の画面
+     */
+    public function edit(Review $review): View
+    {
+        $this->authorize('update', $review);
+
+        return view('reviews.edit', ['review' => $review]);
     }
 }

@@ -2,7 +2,11 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\StoreGenreRequest;
 use App\Models\Genre;
+use Illuminate\Database\UniqueConstraintViolationException;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
 class GenreController extends Controller
@@ -31,6 +35,26 @@ class GenreController extends Controller
     public function create(): View
     {
         return view('genres.create');
+    }
+
+    /**
+     * 確かめた入力でジャンルを作り、ジャンル一覧の画面に移す。
+     *
+     * @param  StoreGenreRequest  $request  確かめたジャンルの登録の入力
+     * @return RedirectResponse ジャンル一覧の画面に移す応答
+     *
+     * @throws ValidationException 同じ名前のジャンルが同時に登録され、データベースの一意の制約に止められたとき
+     */
+    public function store(StoreGenreRequest $request): RedirectResponse
+    {
+        try {
+            Genre::create($request->validated());
+        } catch (UniqueConstraintViolationException) {
+            // 確かめの後に同じ名前が先に登録されたときも 500 のエラーの画面にしないため、確かめの `unique` と同じ文言で入力の画面に戻す。
+            throw ValidationException::withMessages(['name' => $request->messages()['name.unique']]);
+        }
+
+        return redirect()->route('genres.index')->with('success', 'ジャンルを登録しました。');
     }
 
     /**

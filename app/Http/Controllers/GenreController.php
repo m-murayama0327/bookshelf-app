@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\StoreGenreRequest;
+use App\Http\Requests\UpdateGenreRequest;
 use App\Models\Genre;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\RedirectResponse;
@@ -80,5 +81,26 @@ class GenreController extends Controller
     public function edit(Genre $genre): View
     {
         return view('genres.edit', ['genre' => $genre]);
+    }
+
+    /**
+     * 確かめた入力でジャンルを更新し、ジャンル一覧の画面に移す。
+     *
+     * @param  UpdateGenreRequest  $request  確かめたジャンルの更新の入力
+     * @param  Genre  $genre  URL の番号で引いたジャンル
+     * @return RedirectResponse ジャンル一覧の画面に移す応答
+     *
+     * @throws ValidationException ほかのジャンルが同時に同じ名前になり、データベースの一意の制約に止められたとき
+     */
+    public function update(UpdateGenreRequest $request, Genre $genre): RedirectResponse
+    {
+        try {
+            $genre->update($request->validated());
+        } catch (UniqueConstraintViolationException) {
+            // 確かめの後にほかのジャンルが同じ名前になったときも 500 のエラーの画面にしないため、確かめの `unique` と同じ文言で入力の画面に戻す。
+            throw ValidationException::withMessages(['name' => $request->messages()['name.unique']]);
+        }
+
+        return redirect()->route('genres.index')->with('success', 'ジャンルを更新しました。');
     }
 }

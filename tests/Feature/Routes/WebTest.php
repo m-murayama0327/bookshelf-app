@@ -3,6 +3,7 @@
 namespace Tests\Feature\Routes;
 
 use App\Models\Book;
+use App\Models\Genre;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -35,6 +36,36 @@ class WebTest extends TestCase
 
         $response->assertOk();
         $response->assertViewIs('books.index');
+    }
+
+    /**
+     * 会員が書籍を登録すると、`store()` に届くことを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_member_reaches_books_store(): void
+    {
+        $owner = User::factory()->create();
+        $values = $this->prepareValues();
+
+        $response = $this->actingAs($owner)->post('/books', $values);
+
+        $response->assertRedirect('/books/'.Book::sole()->id);
+    }
+
+    /**
+     * ログインしていない人が書籍を登録しようとすると、`store()` に届かないまま、ログインの画面に移ることを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_guest_cannot_reach_books_store(): void
+    {
+        $values = $this->prepareValues();
+
+        $response = $this->post('/books', $values);
+
+        $response->assertRedirect('/login');
+        $this->assertDatabaseCount('books', 0);
     }
 
     /**
@@ -78,5 +109,28 @@ class WebTest extends TestCase
 
         $response->assertOk();
         $response->assertViewIs('books.show');
+    }
+
+    /**
+     * 送る値が選ぶジャンルを作り、書籍の入力の規則を全部守った値に、渡した値を上書きして返す。
+     *
+     * @param  array<string, mixed>  $overrides  規則を全部守った値から変える入力項目と値の組
+     * @param  bool  $hasSelectedGenre  送る値が選ぶジャンルを作るか
+     * @return array<string, mixed> 書籍の登録で送る値
+     */
+    private function prepareValues(array $overrides = [], bool $hasSelectedGenre = true): array
+    {
+        // テストごとにどの項目も止まらない状態から1つだけ変えて試せるように、送る値が選ぶジャンルも値と一緒にここで作る。
+        if ($hasSelectedGenre) {
+            Genre::factory()->create(['id' => 1]);
+        }
+
+        return array_merge([
+            'title' => '吾輩は猫である',
+            'author' => '夏目漱石',
+            'isbn' => '9784167158057',
+            'published_date' => '2026-12-15',
+            'genres' => [1],
+        ], $overrides);
     }
 }

@@ -6,6 +6,9 @@ use App\Models\Book;
 use App\Models\Genre;
 use App\Models\Review;
 use App\Models\User;
+use App\Services\BookService;
+use Exception;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -80,6 +83,62 @@ class BookControllerTest extends TestCase
     }
 
     /**
+     * 会員が書籍を登録すると、`store()` がその会員を登録者にして、成功の文言と一緒に書籍詳細の画面に移すことを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_store_sets_logged_in_user_as_owner(): void
+    {
+        $owner = User::factory()->create();
+        $values = $this->prepareValues();
+
+        $response = $this->actingAs($owner)->post('/books', $values);
+
+        $book = Book::sole();
+        $response->assertStatus(302);
+        $response->assertRedirect("/books/{$book->id}");
+        $this->assertSame($owner->id, $book->user_id);
+        $response->assertSessionHas('success', '書籍を登録しました。');
+    }
+
+    /**
+     * 会員がタイトルを空にして登録すると、`store()` が書籍を作らないまま書籍登録の画面に戻すことを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_store_rejects_invalid_values(): void
+    {
+        $member = User::factory()->create();
+        $values = $this->prepareValues(['title' => '']);
+
+        $response = $this->actingAs($member)->from('/books/create')->post('/books', $values);
+
+        $response->assertStatus(302);
+        $response->assertRedirect('/books/create');
+        $this->assertDatabaseCount('books', 0);
+    }
+
+    /**
+     * 同時に登録された同じ ISBN の書籍にデータベースで拒まれると、`store()` が ISBN の欄の誤りにして書籍登録の画面に戻すことを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_store_returns_isbn_error_on_unique_violation(): void
+    {
+        $member = User::factory()->create();
+        $values = $this->prepareValues();
+        // 同時に送られた2回目の登録をテストで起こせないので、データベースに拒まれたときと同じ例外を `BookService` に投げさせる。
+        $this->mock(BookService::class)
+            ->shouldReceive('create')
+            ->andThrow(new UniqueConstraintViolationException('mysql', 'insert into books', [], new Exception('Duplicate entry')));
+
+        $response = $this->actingAs($member)->from('/books/create')->post('/books', $values);
+
+        $response->assertRedirect('/books/create');
+        $response->assertSessionHasErrors(['isbn' => 'このISBNはすでに登録されているため、別のISBNを入力してください。']);
+    }
+
+    /**
      * 書籍詳細の画面を開くと、`show()` が書籍をジャンル、レビュー、いいねと一緒に渡すことを確かめる。
      *
      * @return void 返す値はない
@@ -103,5 +162,28 @@ class BookControllerTest extends TestCase
         $this->assertSame([$genre->id], $shownBook->genres->pluck('id')->all());
         $this->assertSame([$likedReview->id, $otherReview->id], $shownBook->reviews->pluck('id')->all());
         $this->assertSame(1, $shownBook->reviews->firstWhere('id', $likedReview->id)->likedByUsers->count());
+    }
+
+    /**
+     * 送る値が選ぶジャンルを作り、書籍の入力の規則を全部守った値に、渡した値を上書きして返す。
+     *
+     * @param  array<string, mixed>  $overrides  規則を全部守った値から変える入力項目と値の組
+     * @param  bool  $hasSelectedGenre  送る値が選ぶジャンルを作るか
+     * @return array<string, mixed> 書籍の登録で送る値
+     */
+    private function prepareValues(array $overrides = [], bool $hasSelectedGenre = true): array
+    {
+        // テストごとにどの項目も止まらない状態から1つだけ変えて試せるように、送る値が選ぶジャンルも値と一緒にここで作る。
+        if ($hasSelectedGenre) {
+            Genre::factory()->create(['id' => 1]);
+        }
+
+        return array_merge([
+            'title' => '吾輩は猫である',
+            'author' => '夏目漱石',
+            'isbn' => '9784167158057',
+            'published_date' => '2026-12-15',
+            'genres' => [1],
+        ], $overrides);
     }
 }

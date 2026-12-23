@@ -1,0 +1,247 @@
+<?php
+
+namespace Tests\Feature\Routes;
+
+use App\Models\Book;
+use App\Models\Genre;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\TestCase;
+
+class WebTest extends TestCase
+{
+    use RefreshDatabase;
+
+    /**
+     * ログインしていない人がトップを開くと、`index()` に届くことを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_guest_reaches_home(): void
+    {
+        $response = $this->get('/');
+
+        $response->assertOk();
+        $response->assertViewIs('books.index');
+    }
+
+    /**
+     * ログインしていない人が書籍一覧を開くと、`index()` に届くことを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_guest_reaches_books_index(): void
+    {
+        $response = $this->get('/books');
+
+        $response->assertOk();
+        $response->assertViewIs('books.index');
+    }
+
+    /**
+     * 会員が書籍を登録すると、`store()` に届くことを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_member_reaches_books_store(): void
+    {
+        $owner = User::factory()->create();
+        $values = $this->prepareValues();
+
+        $response = $this->actingAs($owner)->post('/books', $values);
+
+        $response->assertRedirect('/books/'.Book::sole()->id);
+    }
+
+    /**
+     * ログインしていない人が書籍を登録しようとすると、`store()` に届かないまま、ログインの画面に移ることを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_guest_cannot_reach_books_store(): void
+    {
+        $values = $this->prepareValues();
+
+        $response = $this->post('/books', $values);
+
+        $response->assertRedirect('/login');
+        $this->assertDatabaseCount('books', 0);
+    }
+
+    /**
+     * 会員が書籍登録の画面を開くと、`create()` に届くことを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_member_reaches_books_create(): void
+    {
+        $member = User::factory()->create();
+
+        $response = $this->actingAs($member)->get('/books/create');
+
+        $response->assertOk();
+        $response->assertViewIs('books.create');
+    }
+
+    /**
+     * ログインしていない人が書籍登録の画面を開こうとすると、`create()` に届かないまま、ログインの画面に移ることを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_guest_cannot_reach_books_create(): void
+    {
+        $response = $this->get('/books/create');
+
+        $response->assertRedirect('/login');
+    }
+
+    /**
+     * ログインしていない人が書籍詳細の画面を開くと、`show()` に届くことを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_guest_reaches_books_show(): void
+    {
+        $book = $this->prepareOwnedBook();
+
+        $response = $this->get("/books/{$book->id}");
+
+        $response->assertOk();
+        $response->assertViewIs('books.show');
+    }
+
+    /**
+     * 登録者が書籍を更新すると、`update()` に届くことを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_member_reaches_books_update(): void
+    {
+        [$book, $values] = $this->prepareBookAndValues(['title' => '坊っちゃん']);
+
+        $response = $this->actingAs($book->user)->put("/books/{$book->id}", $values);
+
+        $response->assertRedirect("/books/{$book->id}");
+    }
+
+    /**
+     * ログインしていない人が書籍を更新しようとすると、`update()` に届かないまま、ログインの画面に移ることを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_guest_cannot_reach_books_update(): void
+    {
+        [$book, $values] = $this->prepareBookAndValues(['title' => '坊っちゃん']);
+
+        $response = $this->put("/books/{$book->id}", $values);
+
+        $response->assertRedirect('/login');
+        $this->assertDatabaseHas('books', ['id' => $book->id, 'title' => $book->title]);
+    }
+
+    /**
+     * 登録者が書籍を削除すると、`destroy()` に届くことを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_member_reaches_books_destroy(): void
+    {
+        $book = $this->prepareOwnedBook();
+
+        $response = $this->actingAs($book->user)->delete("/books/{$book->id}");
+
+        $response->assertRedirect('/books');
+    }
+
+    /**
+     * ログインしていない人が書籍を削除しようとすると、`destroy()` に届かないまま、ログインの画面に移ることを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_guest_cannot_reach_books_destroy(): void
+    {
+        $book = $this->prepareOwnedBook();
+
+        $response = $this->delete("/books/{$book->id}");
+
+        $response->assertRedirect('/login');
+        $this->assertDatabaseHas('books', ['id' => $book->id]);
+    }
+
+    /**
+     * 登録者が書籍編集の画面を開くと、`edit()` に届くことを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_member_reaches_books_edit(): void
+    {
+        $book = $this->prepareOwnedBook();
+
+        $response = $this->actingAs($book->user)->get("/books/{$book->id}/edit");
+
+        $response->assertOk();
+        $response->assertViewIs('books.edit');
+    }
+
+    /**
+     * ログインしていない人が書籍編集の画面を開こうとすると、`edit()` に届かないまま、ログインの画面に移ることを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_guest_cannot_reach_books_edit(): void
+    {
+        $book = $this->prepareOwnedBook();
+
+        $response = $this->get("/books/{$book->id}/edit");
+
+        $response->assertRedirect('/login');
+    }
+
+    /**
+     * 送る値が選ぶジャンルを作り、書籍の入力の規則を全部守った値に、渡した値を上書きして返す。
+     *
+     * @param  array<string, mixed>  $overrides  規則を全部守った値から変える入力項目と値の組
+     * @param  bool  $hasSelectedGenre  送る値が選ぶジャンルを作るか
+     * @return array<string, mixed> 書籍の登録で送る値
+     */
+    private function prepareValues(array $overrides = [], bool $hasSelectedGenre = true): array
+    {
+        // テストごとにどの項目も止まらない状態から1つだけ変えて試せるように、送る値が選ぶジャンルも値と一緒にここで作る。
+        if ($hasSelectedGenre) {
+            Genre::factory()->create(['id' => 1]);
+        }
+
+        return array_merge([
+            'title' => '吾輩は猫である',
+            'author' => '夏目漱石',
+            'isbn' => '9784167158057',
+            'published_date' => '2026-12-15',
+            'genres' => [1],
+        ], $overrides);
+    }
+
+    /**
+     * 会員を1人作り、その会員が登録した書籍を作って返す。
+     *
+     * @return Book 作った書籍
+     */
+    private function prepareOwnedBook(): Book
+    {
+        $owner = User::factory()->create();
+
+        return Book::factory()->create(['user_id' => $owner->id]);
+    }
+
+    /**
+     * 更新する書籍と、その書籍の更新で送る値を作って返す。
+     *
+     * @param  array<string, mixed>  $overrides  規則を全部守った値から変える入力項目と値の組
+     * @return array{0: Book, 1: array<string, mixed>} 更新する書籍と、書籍の更新で送る値
+     */
+    private function prepareBookAndValues(array $overrides = []): array
+    {
+        $book = $this->prepareOwnedBook();
+
+        return [$book, $this->prepareValues($overrides + ['isbn' => $book->isbn])];
+    }
+}

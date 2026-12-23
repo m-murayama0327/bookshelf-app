@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -49,5 +50,17 @@ class Book extends Model
     public function reviews(): HasMany
     {
         return $this->hasMany(Review::class);
+    }
+
+    /**
+     * 書籍を登録した日時の新しい順に並べ、同じ日時の書籍は番号の大きい順に並べる。
+     *
+     * @param  Builder  $query  並べる書籍を読むクエリ
+     * @return void 返す値はない
+     */
+    public function scopeLatestFirst(Builder $query): void
+    {
+        // 同じ秒に登録した書籍でも開くたびに同じ並びになるように、登録した日時の後に番号でも並べる。
+        $query->latest()->orderByDesc('id');
     }
 }

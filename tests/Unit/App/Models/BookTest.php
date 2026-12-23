@@ -139,4 +139,40 @@ class BookTest extends TestCase
 
         $this->assertSame([], $reviews->pluck('id')->all());
     }
+
+    /**
+     * 登録日時の違う書籍を `latestFirst()` で読むと、新しい書籍が先に並ぶことを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_latest_first_orders_by_newer_created_at(): void
+    {
+        $owner = User::factory()->create();
+        // 登録日時の順を番号の順と関係のない順にするのは、並べ忘れと番号で並べる誤りを、登録日時で並べたかと見分けるため。
+        $middleBook = Book::factory()->create(['user_id' => $owner->id, 'created_at' => '2026-12-02 10:00:00']);
+        $newestBook = Book::factory()->create(['user_id' => $owner->id, 'created_at' => '2026-12-03 10:00:00']);
+        $oldestBook = Book::factory()->create(['user_id' => $owner->id, 'created_at' => '2026-12-01 10:00:00']);
+
+        $books = Book::latestFirst()->get();
+
+        $this->assertSame([$newestBook->id, $middleBook->id, $oldestBook->id], $books->pluck('id')->all());
+    }
+
+    /**
+     * 登録日時の同じ2冊を `latestFirst()` で読むと、番号の大きい書籍が先に並ぶことを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_latest_first_orders_by_larger_id_on_same_created_at(): void
+    {
+        $owner = User::factory()->create();
+        [$smallerIdBook, $largerIdBook] = Book::factory()->count(2)->create([
+            'user_id' => $owner->id,
+            'created_at' => '2026-12-01 10:00:00',
+        ]);
+
+        $books = Book::latestFirst()->get();
+
+        $this->assertSame([$largerIdBook->id, $smallerIdBook->id], $books->pluck('id')->all());
+    }
 }

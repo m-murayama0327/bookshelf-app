@@ -309,6 +309,36 @@ class WebTest extends TestCase
     }
 
     /**
+     * 会員がジャンルの名前を変えると、`update()` に届くことを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_member_reaches_genres_update(): void
+    {
+        $member = User::factory()->create();
+        $genre = Genre::factory()->create(['name' => '小説']);
+
+        $response = $this->actingAs($member)->put("/genres/{$genre->id}", ['name' => '文学']);
+
+        $response->assertRedirect('/genres');
+    }
+
+    /**
+     * ログインしていない人がジャンルの名前を変えようとすると、`update()` に届かないまま、ログインの画面に移ることを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_guest_cannot_reach_genres_update(): void
+    {
+        $genre = Genre::factory()->create(['name' => '小説']);
+
+        $response = $this->put("/genres/{$genre->id}", ['name' => '文学']);
+
+        $response->assertRedirect('/login');
+        $this->assertDatabaseHas('genres', ['id' => $genre->id, 'name' => '小説']);
+    }
+
+    /**
      * 会員がジャンル編集の画面を開くと、`edit()` に届くことを確かめる。
      *
      * @return void 返す値はない

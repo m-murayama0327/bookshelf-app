@@ -31,6 +31,10 @@ Route::post('/books/{book}/favorites', [FavoriteController::class, 'toggle'])->n
 Route::post('/books/{book}/reviews', [ReviewController::class, 'store'])->name('reviews.store')->middleware('auth');
 Route::get('/favorites', [FavoriteController::class, 'index'])->name('favorites.index')->middleware('auth');
 Route::get('/genres', [GenreController::class, 'index'])->name('genres.index')->middleware('auth');
+Route::get('/genres/create', [GenreController::class, 'create'])->name('genres.create')->middleware('auth');
+Route::get('/genres/{genre}', [GenreController::class, 'show'])->name('genres.show')->middleware('auth');
+Route::delete('/genres/{genre}', [GenreController::class, 'destroy'])->name('genres.destroy')->middleware('auth');
+Route::get('/genres/{genre}/edit', [GenreController::class, 'edit'])->name('genres.edit')->middleware('auth');
 Route::get('/ranking', [RankingController::class, 'index'])->name('ranking.index');
 Route::delete('/reviews/{review}', [ReviewController::class, 'destroy'])->name('reviews.destroy')->middleware('auth');
 Route::get('/reviews/{review}/edit', [ReviewController::class, 'edit'])->name('reviews.edit')->middleware('auth');

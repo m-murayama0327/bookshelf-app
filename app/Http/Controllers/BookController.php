@@ -111,4 +111,20 @@ class BookController extends Controller
 
         return redirect()->route('books.show', $book)->with('success', '書籍を更新しました。');
     }
+
+    /**
+     * 登録者だけが消せるように確かめてから書籍を消し、書籍一覧に成功の文言と一緒に移す。
+     *
+     * @param  Book  $book  URL の番号で引いた書籍
+     * @return RedirectResponse 書籍一覧への移動
+     */
+    public function destroy(Book $book): RedirectResponse
+    {
+        $this->authorize('delete', $book);
+
+        // ジャンルの紐付け、レビュー、お気に入りは、外部キーの決まりで書籍と一緒に消えるので、ここでは書籍だけを消す。
+        $book->delete();
+
+        return redirect()->route('books.index')->with('success', '書籍を削除しました。');
+    }
 }

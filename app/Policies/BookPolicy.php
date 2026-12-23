@@ -18,4 +18,16 @@ class BookPolicy
     {
         return $user->id === $book->user_id;
     }
+
+    /**
+     * ログイン中の会員が書籍の登録者なら、書籍の削除を許す。
+     *
+     * @param  User  $user  ログイン中の会員
+     * @param  Book  $book  削除する書籍
+     * @return bool 登録者なら `true`
+     */
+    public function delete(User $user, Book $book): bool
+    {
+        return $user->id === $book->user_id;
+    }
 }

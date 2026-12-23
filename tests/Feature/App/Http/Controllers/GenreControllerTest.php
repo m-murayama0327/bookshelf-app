@@ -52,6 +52,59 @@ class GenreControllerTest extends TestCase
     }
 
     /**
+     * 会員がジャンルを登録すると、`store()` がジャンルを作り、成功の文言と一緒にジャンル一覧の画面に移すことを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_store_creates_genre(): void
+    {
+        $member = User::factory()->create();
+        $values = $this->prepareValues();
+
+        $response = $this->actingAs($member)->post('/genres', $values);
+
+        $response->assertStatus(302);
+        $response->assertRedirect('/genres');
+        $this->assertDatabaseHas('genres', ['name' => '小説']);
+        $response->assertSessionHas('success', 'ジャンルを登録しました。');
+    }
+
+    /**
+     * 会員が名前を空にして登録すると、`store()` がジャンルを作らないままジャンル登録の画面に戻すことを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_store_rejects_invalid_values(): void
+    {
+        $member = User::factory()->create();
+        $values = $this->prepareValues(['name' => '']);
+
+        $response = $this->actingAs($member)->from('/genres/create')->post('/genres', $values);
+
+        $response->assertStatus(302);
+        $response->assertRedirect('/genres/create');
+        $this->assertDatabaseCount('genres', 0);
+    }
+
+    /**
+     * 確かめの後に同じ名前のジャンルが先に登録されたときに、会員がジャンルを登録すると、`store()` が名前の欄の誤りにしてジャンル登録の画面に戻すことを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_store_returns_name_error_on_unique_violation(): void
+    {
+        $member = User::factory()->create();
+        $values = $this->prepareValues();
+        // 同時に送られた2回目の登録をテストで起こせないので、確かめの後でジャンルを書き込む直前に同じ名前のジャンルを入れる。
+        Genre::creating(fn (Genre $genre) => Genre::withoutEvents(fn () => Genre::factory()->create(['name' => $genre->name])));
+
+        $response = $this->actingAs($member)->from('/genres/create')->post('/genres', $values);
+
+        $response->assertRedirect('/genres/create');
+        $response->assertSessionHasErrors(['name' => 'このジャンル名はすでに登録されているため、別のジャンル名を入力してください。']);
+    }
+
+    /**
      * 開くジャンルに1ページの件数ちょうどの書籍が紐付いているときに、会員がジャンル詳細を開くと、`show()` が全部の書籍を新しい順にしてジャンルと一緒に渡すことを確かめる。
      *
      * @return void 返す値はない
@@ -104,6 +157,19 @@ class GenreControllerTest extends TestCase
         $response->assertOk();
         $response->assertViewIs('genres.show');
         $this->assertCount(0, $response->viewData('books'));
+    }
+
+    /**
+     * ジャンルの入力の規則を全部守った値を作り、渡した値で上書きして返す。
+     *
+     * @param  array<string, mixed>  $overrides  規則を全部守った値から変える入力項目と値の組
+     * @return array<string, mixed> ジャンルの登録で送る値
+     */
+    private function prepareValues(array $overrides = []): array
+    {
+        return array_merge([
+            'name' => '小説',
+        ], $overrides);
     }
 
     /**

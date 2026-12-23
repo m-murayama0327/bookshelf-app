@@ -225,6 +225,33 @@ class WebTest extends TestCase
     }
 
     /**
+     * 会員がジャンルを登録すると、`store()` に届くことを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_member_reaches_genres_store(): void
+    {
+        $member = User::factory()->create();
+
+        $response = $this->actingAs($member)->post('/genres', ['name' => '小説']);
+
+        $response->assertRedirect('/genres');
+    }
+
+    /**
+     * ログインしていない人がジャンルを登録しようとすると、`store()` に届かないまま、ログインの画面に移ることを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_guest_cannot_reach_genres_store(): void
+    {
+        $response = $this->post('/genres', ['name' => '小説']);
+
+        $response->assertRedirect('/login');
+        $this->assertDatabaseCount('genres', 0);
+    }
+
+    /**
      * 会員がジャンル登録の画面を開くと、`create()` に届くことを確かめる。
      *
      * @return void 返す値はない

@@ -160,6 +160,23 @@ class GenreControllerTest extends TestCase
     }
 
     /**
+     * ジャンルが1つあるときに、会員がそのジャンルのジャンル編集の画面を開くと、`edit()` がそのジャンルを渡してジャンル編集の画面を返すことを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_edit_passes_genre(): void
+    {
+        $member = User::factory()->create();
+        $genre = Genre::factory()->create();
+
+        $response = $this->actingAs($member)->get("/genres/{$genre->id}/edit");
+
+        $response->assertOk();
+        $response->assertViewIs('genres.edit');
+        $this->assertSame($genre->id, $response->viewData('genre')->id);
+    }
+
+    /**
      * ジャンルの入力の規則を全部守った値を作り、渡した値で上書きして返す。
      *
      * @param  array<string, mixed>  $overrides  規則を全部守った値から変える入力項目と値の組

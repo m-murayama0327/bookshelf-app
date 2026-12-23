@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\StoreBookRequest;
+use App\Http\Requests\UpdateBookRequest;
 use App\Models\Book;
 use App\Models\Genre;
 use App\Services\BookService;
@@ -87,5 +88,27 @@ class BookController extends Controller
         $this->authorize('update', $book);
 
         return view('books.edit', ['book' => $book, 'genres' => Genre::all()]);
+    }
+
+    /**
+     * 登録者だけが送れるように確かめてから、確かめた値で書籍を更新し、更新した書籍の詳細に成功の文言と一緒に移す。
+     *
+     * @param  UpdateBookRequest  $request  確かめた書籍の更新の入力
+     * @param  Book  $book  URL の番号で引いた書籍
+     * @param  BookService  $bookService  書籍を更新するサービス
+     * @return RedirectResponse 更新した書籍の詳細への移動
+     */
+    public function update(UpdateBookRequest $request, Book $book, BookService $bookService): RedirectResponse
+    {
+        $this->authorize('update', $book);
+
+        try {
+            $bookService->update($book, $request->validated());
+        } catch (UniqueConstraintViolationException) {
+            // 確かめの後に同じ ISBN が先に登録されたときも 500 のエラーの画面にせず、確かめの `unique` と同じ文言で入力の画面に戻す。
+            throw ValidationException::withMessages(['isbn' => $request->messages()['isbn.unique']]);
+        }
+
+        return redirect()->route('books.show', $book)->with('success', '書籍を更新しました。');
     }
 }

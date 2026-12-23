@@ -4,6 +4,7 @@ namespace Tests\Feature\Routes;
 
 use App\Models\Book;
 use App\Models\Genre;
+use App\Models\Review;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -424,6 +425,35 @@ class WebTest extends TestCase
         $genre = Genre::factory()->create();
 
         $response = $this->get("/genres/{$genre->id}/edit");
+
+        $response->assertRedirect('/login');
+    }
+
+    /**
+     * 会員が自分の書いたレビューのレビュー編集の画面を開くと、`edit()` に届くことを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_member_reaches_reviews_edit(): void
+    {
+        $review = Review::factory()->create();
+
+        $response = $this->actingAs($review->user)->get("/reviews/{$review->id}/edit");
+
+        $response->assertOk();
+        $response->assertViewIs('reviews.edit');
+    }
+
+    /**
+     * ログインしていない人がレビュー編集の画面を開こうとすると、`edit()` に届かないまま、ログインの画面に移ることを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_guest_cannot_reach_reviews_edit(): void
+    {
+        $review = Review::factory()->create();
+
+        $response = $this->get("/reviews/{$review->id}/edit");
 
         $response->assertRedirect('/login');
     }

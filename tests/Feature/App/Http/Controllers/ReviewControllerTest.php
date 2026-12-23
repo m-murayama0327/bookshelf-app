@@ -88,6 +88,37 @@ class ReviewControllerTest extends TestCase
     }
 
     /**
+     * 投稿者がレビュー編集の画面を開くと、`edit()` がそのレビューを渡してレビュー編集の画面を返すことを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_edit_shows_form_to_owner(): void
+    {
+        $review = Review::factory()->create();
+
+        $response = $this->actingAs($review->user)->get("/reviews/{$review->id}/edit");
+
+        $response->assertOk();
+        $response->assertViewIs('reviews.edit');
+        $this->assertSame($review->id, $response->viewData('review')->id);
+    }
+
+    /**
+     * 投稿者でない会員がレビュー編集の画面を開こうとすると、`edit()` が開くのを拒むことを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_edit_forbids_other_user(): void
+    {
+        $review = Review::factory()->create();
+        $otherUser = User::factory()->create();
+
+        $response = $this->actingAs($otherUser)->get("/reviews/{$review->id}/edit");
+
+        $response->assertForbidden();
+    }
+
+    /**
      * レビューの入力の規則を全部守った値を作り、渡した値で上書きして返す。
      *
      * @param  array<string, mixed>  $overrides  規則を全部守った値から変える入力項目と値の組

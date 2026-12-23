@@ -102,13 +102,41 @@ class WebTest extends TestCase
      */
     public function test_guest_reaches_books_show(): void
     {
-        $owner = User::factory()->create();
-        $book = Book::factory()->create(['user_id' => $owner->id]);
+        $book = $this->prepareOwnedBook();
 
         $response = $this->get("/books/{$book->id}");
 
         $response->assertOk();
         $response->assertViewIs('books.show');
+    }
+
+    /**
+     * 登録者が書籍編集の画面を開くと、`edit()` に届くことを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_member_reaches_books_edit(): void
+    {
+        $book = $this->prepareOwnedBook();
+
+        $response = $this->actingAs($book->user)->get("/books/{$book->id}/edit");
+
+        $response->assertOk();
+        $response->assertViewIs('books.edit');
+    }
+
+    /**
+     * ログインしていない人が書籍編集の画面を開こうとすると、`edit()` に届かないまま、ログインの画面に移ることを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_guest_cannot_reach_books_edit(): void
+    {
+        $book = $this->prepareOwnedBook();
+
+        $response = $this->get("/books/{$book->id}/edit");
+
+        $response->assertRedirect('/login');
     }
 
     /**
@@ -132,5 +160,17 @@ class WebTest extends TestCase
             'published_date' => '2026-12-15',
             'genres' => [1],
         ], $overrides);
+    }
+
+    /**
+     * 会員を1人作り、その会員が登録した書籍を作って返す。
+     *
+     * @return Book 作った書籍
+     */
+    private function prepareOwnedBook(): Book
+    {
+        $owner = User::factory()->create();
+
+        return Book::factory()->create(['user_id' => $owner->id]);
     }
 }

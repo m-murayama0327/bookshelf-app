@@ -165,6 +165,39 @@ class BookControllerTest extends TestCase
     }
 
     /**
+     * 登録者が書籍編集の画面を開くと、`edit()` が書籍と全部のジャンルを画面に渡すことを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_edit_shows_form_to_owner(): void
+    {
+        $book = $this->prepareOwnedBook();
+        $genres = Genre::factory()->count(2)->create();
+
+        $response = $this->actingAs($book->user)->get("/books/{$book->id}/edit");
+
+        $response->assertOk();
+        $response->assertViewIs('books.edit');
+        $this->assertSame($book->id, $response->viewData('book')->id);
+        $this->assertSame($genres->pluck('id')->all(), $response->viewData('genres')->pluck('id')->all());
+    }
+
+    /**
+     * 登録者でない会員が書籍編集の画面を開こうとすると、`edit()` が開くのを拒むことを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_edit_forbids_non_owner(): void
+    {
+        $book = $this->prepareOwnedBook();
+        $otherUser = User::factory()->create();
+
+        $response = $this->actingAs($otherUser)->get("/books/{$book->id}/edit");
+
+        $response->assertForbidden();
+    }
+
+    /**
      * 送る値が選ぶジャンルを作り、書籍の入力の規則を全部守った値に、渡した値を上書きして返す。
      *
      * @param  array<string, mixed>  $overrides  規則を全部守った値から変える入力項目と値の組
@@ -185,5 +218,17 @@ class BookControllerTest extends TestCase
             'published_date' => '2026-12-15',
             'genres' => [1],
         ], $overrides);
+    }
+
+    /**
+     * 会員を1人作り、その会員が登録した書籍を作って返す。
+     *
+     * @return Book 作った書籍
+     */
+    private function prepareOwnedBook(): Book
+    {
+        $owner = User::factory()->create();
+
+        return Book::factory()->create(['user_id' => $owner->id]);
     }
 }

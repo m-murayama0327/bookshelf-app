@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Http\Requests\StoreGenreRequest;
 use App\Http\Requests\UpdateGenreRequest;
 use App\Models\Genre;
+use Illuminate\Database\QueryException;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Validation\ValidationException;
@@ -14,6 +15,9 @@ class GenreController extends Controller
 {
     // 要件のジャンル詳細の「10件/ページ」のとおりにするため、1ページに出す書籍を10件にする。
     private const PER_PAGE = 10;
+
+    // 書籍が紐付いていると分かったときと消そうとして紐付けに止められたときに同じ文言を出すため、文言を1か所に置く。
+    private const BOOKS_LINKED_MESSAGE = '書籍が紐付いているジャンルは削除できません。';
 
     /**
      * ジャンルを紐付く書籍の数と一緒に番号の小さい順に読んで、ジャンル一覧の画面を返す。
@@ -102,5 +106,34 @@ class GenreController extends Controller
         }
 
         return redirect()->route('genres.index')->with('success', 'ジャンルを更新しました。');
+    }
+
+    /**
+     * 書籍が紐付いていないジャンルを消し、ジャンル一覧の画面に移す。
+     *
+     * @param  Genre  $genre  URL の番号で引いたジャンル
+     * @return RedirectResponse ジャンル一覧の画面に移す応答
+     *
+     * @throws QueryException 書籍の紐付けではない理由でデータベースが削除を止めたとき
+     */
+    public function destroy(Genre $genre): RedirectResponse
+    {
+        if ($genre->hasBooks()) {
+            return redirect()->route('genres.index')->with('error', self::BOOKS_LINKED_MESSAGE);
+        }
+
+        try {
+            $genre->delete();
+        } catch (QueryException $exception) {
+            // MySQL は外部キーの制約が親の行を消させないときに 1451 の番号を返すので、ほかの番号の例外はそのまま投げる。
+            if ($exception->errorInfo[1] !== 1451) {
+                throw $exception;
+            }
+
+            // 確かめの後に書籍が紐付いたときも 500 のエラーの画面にしないため、紐付いているときと同じ文言でジャンル一覧に戻す。
+            return redirect()->route('genres.index')->with('error', self::BOOKS_LINKED_MESSAGE);
+        }
+
+        return redirect()->route('genres.index')->with('success', 'ジャンルを削除しました。');
     }
 }

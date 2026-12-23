@@ -198,6 +198,73 @@ class BookControllerTest extends TestCase
     }
 
     /**
+     * 登録者が書籍を更新すると、`update()` が成功の文言と一緒に書籍詳細の画面に移すことを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_update_redirects_owner_to_book(): void
+    {
+        [$book, $values] = $this->prepareBookAndValues(['title' => '坊っちゃん']);
+
+        $response = $this->actingAs($book->user)->put("/books/{$book->id}", $values);
+
+        $response->assertStatus(302);
+        $response->assertRedirect("/books/{$book->id}");
+        $response->assertSessionHas('success', '書籍を更新しました。');
+    }
+
+    /**
+     * 登録者でない会員が書籍を更新しようとすると、`update()` が書籍を変えないまま更新を拒むことを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_update_forbids_non_owner(): void
+    {
+        [$book, $values] = $this->prepareBookAndValues(['title' => '坊っちゃん']);
+        $otherUser = User::factory()->create();
+
+        $response = $this->actingAs($otherUser)->put("/books/{$book->id}", $values);
+
+        $response->assertForbidden();
+        $this->assertDatabaseHas('books', ['id' => $book->id, 'title' => $book->title]);
+    }
+
+    /**
+     * 登録者がタイトルを空にして更新すると、`update()` が書籍を変えないまま書籍編集の画面に戻すことを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_update_rejects_invalid_values(): void
+    {
+        [$book, $values] = $this->prepareBookAndValues(['title' => '']);
+
+        $response = $this->actingAs($book->user)->from("/books/{$book->id}/edit")->put("/books/{$book->id}", $values);
+
+        $response->assertStatus(302);
+        $response->assertRedirect("/books/{$book->id}/edit");
+        $this->assertDatabaseHas('books', ['id' => $book->id, 'title' => $book->title]);
+    }
+
+    /**
+     * 同時に登録された同じ ISBN の書籍にデータベースで拒まれると、`update()` が ISBN の欄の誤りにして書籍編集の画面に戻すことを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_update_returns_isbn_error_on_unique_violation(): void
+    {
+        [$book, $values] = $this->prepareBookAndValues();
+        // 同時に送られた2回目の更新をテストで起こせないので、データベースに拒まれたときと同じ例外を `BookService` に投げさせる。
+        $this->mock(BookService::class)
+            ->shouldReceive('update')
+            ->andThrow(new UniqueConstraintViolationException('mysql', 'update books', [], new Exception('Duplicate entry')));
+
+        $response = $this->actingAs($book->user)->from("/books/{$book->id}/edit")->put("/books/{$book->id}", $values);
+
+        $response->assertRedirect("/books/{$book->id}/edit");
+        $response->assertSessionHasErrors(['isbn' => 'このISBNはすでに登録されているため、別のISBNを入力してください。']);
+    }
+
+    /**
      * 送る値が選ぶジャンルを作り、書籍の入力の規則を全部守った値に、渡した値を上書きして返す。
      *
      * @param  array<string, mixed>  $overrides  規則を全部守った値から変える入力項目と値の組
@@ -230,5 +297,18 @@ class BookControllerTest extends TestCase
         $owner = User::factory()->create();
 
         return Book::factory()->create(['user_id' => $owner->id]);
+    }
+
+    /**
+     * 更新する書籍と、その書籍の更新で送る値を作って返す。
+     *
+     * @param  array<string, mixed>  $overrides  規則を全部守った値から変える入力項目と値の組
+     * @return array{0: Book, 1: array<string, mixed>} 更新する書籍と、書籍の更新で送る値
+     */
+    private function prepareBookAndValues(array $overrides = []): array
+    {
+        $book = $this->prepareOwnedBook();
+
+        return [$book, $this->prepareValues($overrides + ['isbn' => $book->isbn])];
     }
 }

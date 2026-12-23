@@ -111,6 +111,35 @@ class WebTest extends TestCase
     }
 
     /**
+     * 登録者が書籍を更新すると、`update()` に届くことを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_member_reaches_books_update(): void
+    {
+        [$book, $values] = $this->prepareBookAndValues(['title' => '坊っちゃん']);
+
+        $response = $this->actingAs($book->user)->put("/books/{$book->id}", $values);
+
+        $response->assertRedirect("/books/{$book->id}");
+    }
+
+    /**
+     * ログインしていない人が書籍を更新しようとすると、`update()` に届かないまま、ログインの画面に移ることを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_guest_cannot_reach_books_update(): void
+    {
+        [$book, $values] = $this->prepareBookAndValues(['title' => '坊っちゃん']);
+
+        $response = $this->put("/books/{$book->id}", $values);
+
+        $response->assertRedirect('/login');
+        $this->assertDatabaseHas('books', ['id' => $book->id, 'title' => $book->title]);
+    }
+
+    /**
      * 登録者が書籍編集の画面を開くと、`edit()` に届くことを確かめる。
      *
      * @return void 返す値はない
@@ -172,5 +201,18 @@ class WebTest extends TestCase
         $owner = User::factory()->create();
 
         return Book::factory()->create(['user_id' => $owner->id]);
+    }
+
+    /**
+     * 更新する書籍と、その書籍の更新で送る値を作って返す。
+     *
+     * @param  array<string, mixed>  $overrides  規則を全部守った値から変える入力項目と値の組
+     * @return array{0: Book, 1: array<string, mixed>} 更新する書籍と、書籍の更新で送る値
+     */
+    private function prepareBookAndValues(array $overrides = []): array
+    {
+        $book = $this->prepareOwnedBook();
+
+        return [$book, $this->prepareValues($overrides + ['isbn' => $book->isbn])];
     }
 }

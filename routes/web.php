@@ -38,6 +38,7 @@ Route::put('/genres/{genre}', [GenreController::class, 'update'])->name('genres.
 Route::delete('/genres/{genre}', [GenreController::class, 'destroy'])->name('genres.destroy')->middleware('auth');
 Route::get('/genres/{genre}/edit', [GenreController::class, 'edit'])->name('genres.edit')->middleware('auth');
 Route::get('/ranking', [RankingController::class, 'index'])->name('ranking.index');
+Route::put('/reviews/{review}', [ReviewController::class, 'update'])->name('reviews.update')->middleware('auth');
 Route::delete('/reviews/{review}', [ReviewController::class, 'destroy'])->name('reviews.destroy')->middleware('auth');
 Route::get('/reviews/{review}/edit', [ReviewController::class, 'edit'])->name('reviews.edit')->middleware('auth');
 Route::post('/reviews/{review}/like', [ReviewLikeController::class, 'toggle'])->name('reviews.like')->middleware('auth');

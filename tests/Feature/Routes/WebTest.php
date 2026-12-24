@@ -4,6 +4,7 @@ namespace Tests\Feature\Routes;
 
 use App\Models\Book;
 use App\Models\Genre;
+use App\Models\Review;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -195,6 +196,36 @@ class WebTest extends TestCase
         $response = $this->get("/books/{$book->id}/edit");
 
         $response->assertRedirect('/login');
+    }
+
+    /**
+     * 会員がまだレビューを書いていない書籍にレビューを投稿すると、`store()` に届くことを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_member_reaches_reviews_store(): void
+    {
+        $member = User::factory()->create();
+        $book = Book::factory()->create();
+
+        $response = $this->actingAs($member)->post("/books/{$book->id}/reviews", ['rating' => 4, 'comment' => '面白かった']);
+
+        $response->assertRedirect("/books/{$book->id}");
+    }
+
+    /**
+     * ログインしていない人が書籍にレビューを投稿しようとすると、`store()` に届かないまま、ログインの画面に移ることを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_guest_cannot_reach_reviews_store(): void
+    {
+        $book = Book::factory()->create();
+
+        $response = $this->post("/books/{$book->id}/reviews", ['rating' => 4, 'comment' => '面白かった']);
+
+        $response->assertRedirect('/login');
+        $this->assertDatabaseCount('reviews', 0);
     }
 
     /**
@@ -396,6 +427,123 @@ class WebTest extends TestCase
         $response = $this->get("/genres/{$genre->id}/edit");
 
         $response->assertRedirect('/login');
+    }
+
+    /**
+     * 会員が自分の書いたレビューを更新すると、`update()` に届くことを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_member_reaches_reviews_update(): void
+    {
+        $review = Review::factory()->create(['rating' => 3]);
+
+        $response = $this->actingAs($review->user)->put("/reviews/{$review->id}", ['rating' => 5, 'comment' => '面白かった']);
+
+        $response->assertRedirect("/books/{$review->book_id}");
+    }
+
+    /**
+     * ログインしていない人がレビューを更新しようとすると、`update()` に届かないまま、ログインの画面に移ることを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_guest_cannot_reach_reviews_update(): void
+    {
+        $review = Review::factory()->create(['rating' => 3]);
+
+        $response = $this->put("/reviews/{$review->id}", ['rating' => 5, 'comment' => '面白かった']);
+
+        $response->assertRedirect('/login');
+        $this->assertDatabaseHas('reviews', ['id' => $review->id, 'rating' => 3]);
+    }
+
+    /**
+     * 会員が自分の書いたレビューを削除すると、`destroy()` に届くことを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_member_reaches_reviews_destroy(): void
+    {
+        $review = Review::factory()->create();
+
+        $response = $this->actingAs($review->user)->delete("/reviews/{$review->id}");
+
+        $response->assertRedirect("/books/{$review->book_id}");
+    }
+
+    /**
+     * ログインしていない人がレビューを削除しようとすると、`destroy()` に届かないまま、ログインの画面に移ることを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_guest_cannot_reach_reviews_destroy(): void
+    {
+        $review = Review::factory()->create();
+
+        $response = $this->delete("/reviews/{$review->id}");
+
+        $response->assertRedirect('/login');
+        $this->assertDatabaseHas('reviews', ['id' => $review->id]);
+    }
+
+    /**
+     * 会員が自分の書いたレビューのレビュー編集の画面を開くと、`edit()` に届くことを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_member_reaches_reviews_edit(): void
+    {
+        $review = Review::factory()->create();
+
+        $response = $this->actingAs($review->user)->get("/reviews/{$review->id}/edit");
+
+        $response->assertOk();
+        $response->assertViewIs('reviews.edit');
+    }
+
+    /**
+     * ログインしていない人がレビュー編集の画面を開こうとすると、`edit()` に届かないまま、ログインの画面に移ることを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_guest_cannot_reach_reviews_edit(): void
+    {
+        $review = Review::factory()->create();
+
+        $response = $this->get("/reviews/{$review->id}/edit");
+
+        $response->assertRedirect('/login');
+    }
+
+    /**
+     * 会員がほかの会員のレビューにいいねを押すと、`toggle()` に届くことを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_member_reaches_reviews_like(): void
+    {
+        $liker = User::factory()->create();
+        $review = Review::factory()->create();
+
+        $response = $this->actingAs($liker)->from("/books/{$review->book_id}")->post("/reviews/{$review->id}/like");
+
+        $response->assertRedirect("/books/{$review->book_id}");
+    }
+
+    /**
+     * ログインしていない人がレビューにいいねを押そうとすると、`toggle()` に届かないまま、ログインの画面に移ることを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_guest_cannot_reach_reviews_like(): void
+    {
+        $review = Review::factory()->create();
+
+        $response = $this->post("/reviews/{$review->id}/like");
+
+        $response->assertRedirect('/login');
+        $this->assertDatabaseCount('review_likes', 0);
     }
 
     /**

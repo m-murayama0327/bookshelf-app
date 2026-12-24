@@ -517,6 +517,36 @@ class WebTest extends TestCase
     }
 
     /**
+     * 会員がほかの会員のレビューにいいねを押すと、`toggle()` に届くことを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_member_reaches_reviews_like(): void
+    {
+        $liker = User::factory()->create();
+        $review = Review::factory()->create();
+
+        $response = $this->actingAs($liker)->from("/books/{$review->book_id}")->post("/reviews/{$review->id}/like");
+
+        $response->assertRedirect("/books/{$review->book_id}");
+    }
+
+    /**
+     * ログインしていない人がレビューにいいねを押そうとすると、`toggle()` に届かないまま、ログインの画面に移ることを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_guest_cannot_reach_reviews_like(): void
+    {
+        $review = Review::factory()->create();
+
+        $response = $this->post("/reviews/{$review->id}/like");
+
+        $response->assertRedirect('/login');
+        $this->assertDatabaseCount('review_likes', 0);
+    }
+
+    /**
      * 送る値が選ぶジャンルを作り、書籍の入力の規則を全部守った値に、渡した値を上書きして返す。
      *
      * @param  array<string, mixed>  $overrides  規則を全部守った値から変える入力項目と値の組

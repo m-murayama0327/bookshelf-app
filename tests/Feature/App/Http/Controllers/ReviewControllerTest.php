@@ -171,6 +171,39 @@ class ReviewControllerTest extends TestCase
     }
 
     /**
+     * 投稿者がレビューを削除すると、`destroy()` がレビューを消し、成功の文言と一緒に書籍詳細の画面に移すことを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_destroy_redirects_owner_to_book(): void
+    {
+        $review = Review::factory()->create();
+
+        $response = $this->actingAs($review->user)->delete("/reviews/{$review->id}");
+
+        $response->assertStatus(302);
+        $response->assertRedirect("/books/{$review->book_id}");
+        $this->assertDatabaseMissing('reviews', ['id' => $review->id]);
+        $response->assertSessionHas('success', 'レビューを削除しました。');
+    }
+
+    /**
+     * 投稿者でない会員がレビューを削除しようとすると、`destroy()` がレビューを残したまま削除を拒むことを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_destroy_forbids_other_user(): void
+    {
+        $review = Review::factory()->create();
+        $otherUser = User::factory()->create();
+
+        $response = $this->actingAs($otherUser)->delete("/reviews/{$review->id}");
+
+        $response->assertForbidden();
+        $this->assertDatabaseHas('reviews', ['id' => $review->id]);
+    }
+
+    /**
      * レビューの入力の規則を全部守った値を作り、渡した値で上書きして返す。
      *
      * @param  array<string, mixed>  $overrides  規則を全部守った値から変える入力項目と値の組

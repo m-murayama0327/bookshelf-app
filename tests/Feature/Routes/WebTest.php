@@ -459,6 +459,35 @@ class WebTest extends TestCase
     }
 
     /**
+     * 会員が自分の書いたレビューを削除すると、`destroy()` に届くことを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_member_reaches_reviews_destroy(): void
+    {
+        $review = Review::factory()->create();
+
+        $response = $this->actingAs($review->user)->delete("/reviews/{$review->id}");
+
+        $response->assertRedirect("/books/{$review->book_id}");
+    }
+
+    /**
+     * ログインしていない人がレビューを削除しようとすると、`destroy()` に届かないまま、ログインの画面に移ることを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_guest_cannot_reach_reviews_destroy(): void
+    {
+        $review = Review::factory()->create();
+
+        $response = $this->delete("/reviews/{$review->id}");
+
+        $response->assertRedirect('/login');
+        $this->assertDatabaseHas('reviews', ['id' => $review->id]);
+    }
+
+    /**
      * 会員が自分の書いたレビューのレビュー編集の画面を開くと、`edit()` に届くことを確かめる。
      *
      * @return void 返す値はない

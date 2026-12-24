@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\StoreReviewRequest;
+use App\Http\Requests\UpdateReviewRequest;
 use App\Models\Book;
 use App\Models\Review;
 use Illuminate\Database\QueryException;
@@ -58,5 +59,21 @@ class ReviewController extends Controller
         $this->authorize('update', $review);
 
         return view('reviews.edit', ['review' => $review]);
+    }
+
+    /**
+     * 投稿者だけが送れるように確かめてから、確かめた入力でレビューを更新し、そのレビューの書籍詳細の画面に移す。
+     *
+     * @param  UpdateReviewRequest  $request  確かめたレビューの更新の入力
+     * @param  Review  $review  URL の番号で引いたレビュー
+     * @return RedirectResponse 書籍詳細の画面に移す応答
+     */
+    public function update(UpdateReviewRequest $request, Review $review): RedirectResponse
+    {
+        $this->authorize('update', $review);
+
+        $review->update($request->validated());
+
+        return redirect()->route('books.show', $review->book_id)->with('success', 'レビューを更新しました。');
     }
 }

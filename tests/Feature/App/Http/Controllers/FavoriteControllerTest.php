@@ -7,12 +7,112 @@ use App\Models\User;
 use App\Services\FavoriteService;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Collection;
 use PDOException;
 use Tests\TestCase;
 
 class FavoriteControllerTest extends TestCase
 {
     use RefreshDatabase;
+
+    /**
+     * 自分のお気に入りが1ページの件数ちょうどあるときに、会員がお気に入り一覧を開くと、`index()` が全部のお気に入りの書籍をお気に入りに足した新しい順に渡すことを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_index_shows_all_favorites_when_ten_exist(): void
+    {
+        $member = User::factory()
+            ->create();
+        $booksByDay = $this->prepareFavoriteBooksByDay($member);
+
+        $response = $this->actingAs($member)
+            ->get('/favorites');
+
+        $response->assertOk();
+        $response->assertViewIs('favorites.index');
+        $expectedBookIds = $booksByDay->sortKeysDesc()
+            ->pluck('id')
+            ->all();
+        $shownBookIds = $response->viewData('books')
+            ->pluck('id')
+            ->all();
+        $this->assertSame($expectedBookIds, $shownBookIds);
+    }
+
+    /**
+     * 自分のお気に入りが1ページの件数より1件多いときに、会員がお気に入り一覧を開くと、`index()` がいちばん古く足した書籍を1ページ目から外すことを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_index_shows_ten_favorites_when_eleven_exist(): void
+    {
+        $member = User::factory()
+            ->create();
+        $booksByDay = $this->prepareFavoriteBooksByDay($member, 11);
+        $oldestBook = $booksByDay[1];
+
+        $response = $this->actingAs($member)
+            ->get('/favorites');
+
+        $response->assertOk();
+        $response->assertViewIs('favorites.index');
+        $shownBooks = $response->viewData('books');
+        $this->assertCount(10, $shownBooks);
+        $shownBookIds = $shownBooks->pluck('id')
+            ->all();
+        $this->assertNotContains($oldestBook->id, $shownBookIds);
+    }
+
+    /**
+     * ほかの会員だけが書籍をお気に入りにしているときに、会員がお気に入り一覧を開くと、`index()` がほかの会員のお気に入りの書籍を渡さないことを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_index_excludes_other_users_favorites(): void
+    {
+        [$member, $otherUser] = User::factory()
+            ->count(2)
+            ->create();
+        $this->prepareFavoriteBooksByDay($otherUser);
+
+        $response = $this->actingAs($member)
+            ->get('/favorites');
+
+        $response->assertOk();
+        $response->assertViewIs('favorites.index');
+        $this->assertCount(0, $response->viewData('books'));
+    }
+
+    /**
+     * 自分のお気に入りの2件を同じ日時に足したときに、会員がお気に入り一覧を開くと、`index()` が2件を書籍の番号の大きい順に渡すことを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_index_orders_same_time_by_larger_book_id(): void
+    {
+        $member = User::factory()
+            ->create();
+        [$smallerIdBook, $largerIdBook] = Book::factory()
+            ->count(2)
+            ->create();
+        // 2件を同じ日時に足すのは、足した日時だけでは順が決まらないときに、`index()` が書籍の番号の大きい順に並べるかを確かめるため。
+        $favoriteDate = [
+            'created_at' => '2026-12-01 10:00:00',
+        ];
+        $member->favoriteBooks()
+            ->attach([$smallerIdBook->id, $largerIdBook->id], $favoriteDate);
+
+        $response = $this->actingAs($member)
+            ->get('/favorites');
+
+        $response->assertOk();
+        $response->assertViewIs('favorites.index');
+        $shownBookIds = $response->viewData('books')
+            ->pluck('id')
+            ->all();
+        $this->assertSame([$largerIdBook->id, $smallerIdBook->id], $shownBookIds);
+    }
 
     /**
      * 会員がお気に入りにしていない書籍の詳細の画面で、お気に入りのボタンを押すと、`toggle()` が追加の文言と一緒に書籍詳細の画面に戻すことを確かめる。
@@ -73,6 +173,34 @@ class FavoriteControllerTest extends TestCase
 
         $response->assertNotFound();
         $response->assertSee('ページが見つからないため、書籍一覧から探し直してください。');
+    }
+
+    /**
+     * 書籍を作って足した日を変えながら会員のお気に入りに足し、足した日を鍵にした書籍を返す。
+     *
+     * @param  User  $favoritingUser  書籍をお気に入りに足す会員
+     * @param  int  $bookCount  お気に入りに足す書籍の件数
+     * @return Collection<int, Book> お気に入りに足した書籍（足した日を鍵にする）
+     */
+    private function prepareFavoriteBooksByDay(User $favoritingUser, int $bookCount = 10): Collection
+    {
+        // 足した日の順を書籍の番号の順と関係のない順にするのは、`index()` が番号の順に並べたときや並べ忘れたときに、足した新しい順と違う並びになるようにするため。
+        // いちばん古い12月1日を途中に置くのは、`index()` が番号の大きい順か小さい順に並べたときに、どちらでも12月1日の書籍が1ページ目に入るようにするため。
+        $books = Book::factory()
+            ->count($bookCount)
+            ->create();
+        $booksByDay = collect([3, 10, 11, 7, 5, 9, 1, 2, 8, 4, 6])->take($bookCount)
+            ->combine($books);
+        $addFavoriteOnDay = function (Book $book, int $day) use ($favoritingUser) {
+            $favoriteDate = [
+                'created_at' => sprintf('2026-12-%02d 10:00:00', $day),
+            ];
+            $favoritingUser->favoriteBooks()
+                ->attach($book->id, $favoriteDate);
+        };
+        $booksByDay->each($addFavoriteOnDay);
+
+        return $booksByDay;
     }
 
     /**

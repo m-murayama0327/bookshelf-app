@@ -76,4 +76,20 @@ class ReviewController extends Controller
 
         return redirect()->route('books.show', $review->book_id)->with('success', 'レビューを更新しました。');
     }
+
+    /**
+     * 投稿者だけが消せるように確かめてからレビューを消し、そのレビューの書籍詳細の画面に移す。
+     *
+     * @param  Review  $review  URL の番号で引いたレビュー
+     * @return RedirectResponse 書籍詳細の画面に移す応答
+     */
+    public function destroy(Review $review): RedirectResponse
+    {
+        $this->authorize('delete', $review);
+
+        // いいねは、外部キーの決まりでレビューと一緒に消えるので、ここではレビューだけを消す。
+        $review->delete();
+
+        return redirect()->route('books.show', $review->book_id)->with('success', 'レビューを削除しました。');
+    }
 }

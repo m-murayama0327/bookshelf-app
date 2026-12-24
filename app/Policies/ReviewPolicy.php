@@ -18,4 +18,16 @@ class ReviewPolicy
     {
         return $user->id === $review->user_id;
     }
+
+    /**
+     * ログイン中の会員がレビューの投稿者なら、レビューの削除を許す。
+     *
+     * @param  User  $user  ログイン中の会員
+     * @param  Review  $review  削除するレビュー
+     * @return bool 投稿者なら `true`
+     */
+    public function delete(User $user, Review $review): bool
+    {
+        return $user->id === $review->user_id;
+    }
 }

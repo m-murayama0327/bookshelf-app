@@ -199,6 +199,41 @@ class WebTest extends TestCase
     }
 
     /**
+     * 会員が書籍のお気に入りのボタンを押すと、`toggle()` に届くことを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_member_reaches_favorites_toggle(): void
+    {
+        $favoritingUser = User::factory()
+            ->create();
+        $book = Book::factory()
+            ->create();
+
+        $response = $this->actingAs($favoritingUser)
+            ->from("/books/{$book->id}")
+            ->post("/books/{$book->id}/favorites");
+
+        $response->assertRedirect("/books/{$book->id}");
+    }
+
+    /**
+     * ログインしていない人が書籍のお気に入りのボタンを押そうとすると、`toggle()` に届かないまま、ログインの画面に移ることを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_guest_cannot_reach_favorites_toggle(): void
+    {
+        $book = Book::factory()
+            ->create();
+
+        $response = $this->post("/books/{$book->id}/favorites");
+
+        $response->assertRedirect('/login');
+        $this->assertDatabaseCount('favorites', 0);
+    }
+
+    /**
      * 会員がまだレビューを書いていない書籍にレビューを投稿すると、`store()` に届くことを確かめる。
      *
      * @return void 返す値はない
@@ -226,6 +261,35 @@ class WebTest extends TestCase
 
         $response->assertRedirect('/login');
         $this->assertDatabaseCount('reviews', 0);
+    }
+
+    /**
+     * 会員がお気に入り一覧を開くと、`index()` に届くことを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_member_reaches_favorites_index(): void
+    {
+        $member = User::factory()
+            ->create();
+
+        $response = $this->actingAs($member)
+            ->get('/favorites');
+
+        $response->assertOk();
+        $response->assertViewIs('favorites.index');
+    }
+
+    /**
+     * ログインしていない人がお気に入り一覧を開こうとすると、`index()` に届かないまま、ログインの画面に移ることを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_guest_cannot_reach_favorites_index(): void
+    {
+        $response = $this->get('/favorites');
+
+        $response->assertRedirect('/login');
     }
 
     /**

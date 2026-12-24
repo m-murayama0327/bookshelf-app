@@ -430,6 +430,35 @@ class WebTest extends TestCase
     }
 
     /**
+     * 会員が自分の書いたレビューを更新すると、`update()` に届くことを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_member_reaches_reviews_update(): void
+    {
+        $review = Review::factory()->create(['rating' => 3]);
+
+        $response = $this->actingAs($review->user)->put("/reviews/{$review->id}", ['rating' => 5, 'comment' => '面白かった']);
+
+        $response->assertRedirect("/books/{$review->book_id}");
+    }
+
+    /**
+     * ログインしていない人がレビューを更新しようとすると、`update()` に届かないまま、ログインの画面に移ることを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_guest_cannot_reach_reviews_update(): void
+    {
+        $review = Review::factory()->create(['rating' => 3]);
+
+        $response = $this->put("/reviews/{$review->id}", ['rating' => 5, 'comment' => '面白かった']);
+
+        $response->assertRedirect('/login');
+        $this->assertDatabaseHas('reviews', ['id' => $review->id, 'rating' => 3]);
+    }
+
+    /**
      * 会員が自分の書いたレビューのレビュー編集の画面を開くと、`edit()` に届くことを確かめる。
      *
      * @return void 返す値はない

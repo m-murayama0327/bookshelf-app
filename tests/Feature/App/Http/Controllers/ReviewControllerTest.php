@@ -119,10 +119,62 @@ class ReviewControllerTest extends TestCase
     }
 
     /**
+     * 投稿者がレビューの評価とコメントを変えて更新すると、`update()` がレビューを送った値に変え、成功の文言と一緒に書籍詳細の画面に移すことを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_update_redirects_owner_to_book(): void
+    {
+        $review = Review::factory()->create(['rating' => 3, 'comment' => '普通だった']);
+        $values = $this->prepareValues();
+
+        $response = $this->actingAs($review->user)->put("/reviews/{$review->id}", $values);
+
+        $response->assertStatus(302);
+        $response->assertRedirect("/books/{$review->book_id}");
+        $this->assertDatabaseHas('reviews', ['id' => $review->id, 'rating' => 4, 'comment' => '面白かった']);
+        $response->assertSessionHas('success', 'レビューを更新しました。');
+    }
+
+    /**
+     * 投稿者でない会員がレビューを更新しようとすると、`update()` がレビューを変えないまま更新を拒むことを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_update_forbids_other_user(): void
+    {
+        $review = Review::factory()->create(['rating' => 3]);
+        $otherUser = User::factory()->create();
+        $values = $this->prepareValues();
+
+        $response = $this->actingAs($otherUser)->put("/reviews/{$review->id}", $values);
+
+        $response->assertForbidden();
+        $this->assertDatabaseHas('reviews', ['id' => $review->id, 'rating' => 3]);
+    }
+
+    /**
+     * 投稿者が評価を空にして更新すると、`update()` がレビューを変えないままレビュー編集の画面に戻すことを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_update_rejects_invalid_values(): void
+    {
+        $review = Review::factory()->create(['rating' => 3]);
+        $values = $this->prepareValues(['rating' => '']);
+
+        $response = $this->actingAs($review->user)->from("/reviews/{$review->id}/edit")->put("/reviews/{$review->id}", $values);
+
+        $response->assertStatus(302);
+        $response->assertRedirect("/reviews/{$review->id}/edit");
+        $this->assertDatabaseHas('reviews', ['id' => $review->id, 'rating' => 3]);
+    }
+
+    /**
      * レビューの入力の規則を全部守った値を作り、渡した値で上書きして返す。
      *
      * @param  array<string, mixed>  $overrides  規則を全部守った値から変える入力項目と値の組
-     * @return array<string, mixed> レビューの投稿で送る値
+     * @return array<string, mixed> レビューの投稿か更新で送る値
      */
     private function prepareValues(array $overrides = []): array
     {

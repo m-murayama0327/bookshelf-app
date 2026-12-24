@@ -7,10 +7,36 @@ use App\Services\FavoriteService;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\View\View;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 class FavoriteController extends Controller
 {
+    // 要件のお気に入り一覧の「10件/ページ」のとおりにするため、1ページに出す書籍を10件にする。
+    private const PER_PAGE = 10;
+
+    /**
+     * ログイン中の会員のお気に入りの書籍をお気に入りに足した日時の新しい順に10件ずつ読んで、お気に入り一覧の画面を返す。
+     *
+     * @param  Request  $request  ログイン中の会員を引く要求
+     * @return View お気に入り一覧の画面
+     */
+    public function index(Request $request): View
+    {
+        // 同じ秒に足したお気に入りでも開くたびに同じ並びになるように、足した日時の後に書籍の番号でも並べる。
+        $books = $request->user()
+            ->favoriteBooks()
+            ->orderByPivot('created_at', 'desc')
+            ->orderByDesc('books.id')
+            ->paginate(self::PER_PAGE);
+
+        $viewData = [
+            'books' => $books,
+        ];
+
+        return view('favorites.index', $viewData);
+    }
+
     /**
      * ログイン中の会員のお気に入りに書籍を足すか外し、ボタンを押した画面に結果の文言と一緒に戻す。
      *

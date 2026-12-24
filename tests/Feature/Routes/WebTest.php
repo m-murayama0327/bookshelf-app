@@ -199,6 +199,41 @@ class WebTest extends TestCase
     }
 
     /**
+     * 会員が書籍のお気に入りのボタンを押すと、`toggle()` に届くことを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_member_reaches_favorites_toggle(): void
+    {
+        $favoritingUser = User::factory()
+            ->create();
+        $book = Book::factory()
+            ->create();
+
+        $response = $this->actingAs($favoritingUser)
+            ->from("/books/{$book->id}")
+            ->post("/books/{$book->id}/favorites");
+
+        $response->assertRedirect("/books/{$book->id}");
+    }
+
+    /**
+     * ログインしていない人が書籍のお気に入りのボタンを押そうとすると、`toggle()` に届かないまま、ログインの画面に移ることを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_guest_cannot_reach_favorites_toggle(): void
+    {
+        $book = Book::factory()
+            ->create();
+
+        $response = $this->post("/books/{$book->id}/favorites");
+
+        $response->assertRedirect('/login');
+        $this->assertDatabaseCount('favorites', 0);
+    }
+
+    /**
      * 会員がまだレビューを書いていない書籍にレビューを投稿すると、`store()` に届くことを確かめる。
      *
      * @return void 返す値はない

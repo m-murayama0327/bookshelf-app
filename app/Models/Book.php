@@ -63,4 +63,22 @@ class Book extends Model
         // 同じ秒に登録した書籍でも開くたびに同じ並びになるように、登録した日時の後に番号でも並べる。
         $query->latest()->orderByDesc('id');
     }
+
+    /**
+     * レビューの平均評価と件数を付け、レビューのある書籍を平均評価の高い順に並べ、同じ平均評価の書籍は番号の小さい順に並べる。
+     *
+     * @param  Builder  $query  並べる書籍を読むクエリ
+     * @return void 返す値はない
+     */
+    public function scopeRanked(Builder $query): void
+    {
+        $query->withAvg('reviews', 'rating')
+            // ランキングの画面にレビューの件数を出すため、書籍ごとにレビューの件数を数えて付ける。
+            ->withCount('reviews')
+            // レビューのない書籍は平均評価がなく順位を付けられないため、レビューのある書籍だけを残す。
+            ->has('reviews')
+            ->orderByDesc('reviews_avg_rating')
+            // 同じ平均評価の書籍でも開くたびに同じ並びになるように、平均評価の後に番号でも並べる。
+            ->orderBy('id');
+    }
 }

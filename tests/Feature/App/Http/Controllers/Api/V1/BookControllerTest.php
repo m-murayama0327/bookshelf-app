@@ -1,0 +1,293 @@
+<?php
+
+namespace Tests\Feature\App\Http\Controllers\Api\V1;
+
+use App\Models\Book;
+use App\Models\Genre;
+use App\Models\Review;
+use Illuminate\Database\Eloquent\Factories\Sequence;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Testing\TestResponse;
+use Tests\TestCase;
+
+class BookControllerTest extends TestCase
+{
+    use RefreshDatabase;
+
+    /**
+     * 書籍が1ページの件数ちょうどあるときに、公開 API の書籍一覧に送ると、`index()` が全部の書籍に平均評価と件数を付けて返すことを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_index_returns_all_books_when_ten_exist(): void
+    {
+        // 1ページの件数を10件より少なくする誤りがあると1冊が次のページに回ってテストが落ちるため、10冊を作る。
+        $books = Book::factory()
+            ->count(10)
+            ->create();
+        [$ratedBook, $otherRatedBook] = $books;
+        $lowerReview = [
+            'book_id' => $ratedBook->id,
+            'rating' => 3,
+        ];
+        $higherReview = [
+            'book_id' => $ratedBook->id,
+            'rating' => 4,
+        ];
+        // 全部の書籍のレビューをまとめて数える誤りがあると1冊目の平均評価と件数が変わってテストが落ちるため、ほかの書籍にもレビューを書く。
+        $otherBookReview = [
+            'book_id' => $otherRatedBook->id,
+            'rating' => 5,
+        ];
+        Review::factory()
+            ->count(3)
+            ->sequence($lowerReview, $higherReview, $otherBookReview)
+            ->create();
+
+        $response = $this->getJson('/api/v1/books');
+
+        $response->assertOk();
+        $expectedBookIds = $books->pluck('id')
+            ->all();
+        $this->assertEqualsCanonicalizing($expectedBookIds, $this->responseBookIds($response));
+        $ratedBookItem = collect($response->json('data'))->firstWhere('id', $ratedBook->id);
+        $this->assertSame(3.5, $ratedBookItem['reviews_avg_rating'] ?? null);
+        $this->assertSame(2, $ratedBookItem['reviews_count'] ?? null);
+    }
+
+    /**
+     * 書籍が1ページの件数より1冊多いときに、公開 API の書籍一覧に送ると、`index()` がいちばん古い書籍を外して1ページの件数だけを返すことを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_index_returns_ten_books_when_eleven_exist(): void
+    {
+        // 新しい順に並べ忘れる誤りがあると、番号の順に読んでいちばん古い書籍が1ページ目に入りテストが落ちるため、その書籍を11冊の途中に作る。
+        $createdAt = fn (Sequence $sequence) => [
+            'created_at' => $sequence->index === 5 ? '2026-12-01 10:00:00' : '2026-12-02 10:00:00',
+        ];
+        // 1ページの件数を10件より多くする誤りがあると11冊とも1ページに入ってテストが落ちるため、11冊を作る。
+        $books = Book::factory()
+            ->count(11)
+            ->sequence($createdAt)
+            ->create();
+
+        $response = $this->getJson('/api/v1/books');
+
+        $response->assertOk();
+        $responseBookIds = $this->responseBookIds($response);
+        $this->assertCount(10, $responseBookIds);
+        $oldestBook = $books[5];
+        $this->assertNotContains($oldestBook->id, $responseBookIds);
+    }
+
+    /**
+     * タイトルにキーワードを含む書籍があるときに、そのキーワードを送ると、`index()` がその書籍だけを返すことを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_index_filters_by_keyword_in_title(): void
+    {
+        $matchingBookValues = [
+            'title' => '吾輩は猫である',
+        ];
+        $matchingBook = Book::factory()
+            ->create($matchingBookValues);
+        // タイトルにキーワードを含まない書籍まで返す誤りがあるとテストが落ちるため、ほかの9冊はファクトリーの値のまま作る。
+        Book::factory()
+            ->count(9)
+            ->create();
+        $query = [
+            'keyword' => '猫',
+        ];
+
+        $response = $this->getJson('/api/v1/books?'.http_build_query($query));
+
+        $response->assertOk();
+        $this->assertSame([$matchingBook->id], $this->responseBookIds($response));
+    }
+
+    /**
+     * 著者にキーワードを含む書籍があるときに、そのキーワードを送ると、`index()` がその書籍だけを返すことを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_index_filters_by_keyword_in_author(): void
+    {
+        $matchingBookValues = [
+            'author' => '夏目漱石',
+        ];
+        $matchingBook = Book::factory()
+            ->create($matchingBookValues);
+        // 著者にキーワードを含まない書籍まで返す誤りがあるとテストが落ちるため、ほかの9冊はファクトリーの値のまま作る。
+        Book::factory()
+            ->count(9)
+            ->create();
+        $query = [
+            'keyword' => '漱石',
+        ];
+
+        $response = $this->getJson('/api/v1/books?'.http_build_query($query));
+
+        $response->assertOk();
+        $this->assertSame([$matchingBook->id], $this->responseBookIds($response));
+    }
+
+    /**
+     * PHP が偽と見なす文字のキーワードを送っても、`index()` がそのキーワードを含む書籍だけを返すことを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_index_filters_by_falsy_keyword(): void
+    {
+        $matchingBookValues = [
+            'title' => '0から始める家計簿',
+        ];
+        $matchingBook = Book::factory()
+            ->create($matchingBookValues);
+        // キーワードをそのまま `when()` に渡す誤りがあると `0` で検索せずに全部の書籍が返ってテストが落ちるため、`0` を含まない書籍も作る。
+        $otherBookValues = [
+            'title' => '吾輩は猫である',
+            'author' => '夏目漱石',
+        ];
+        Book::factory()
+            ->create($otherBookValues);
+        $query = [
+            'keyword' => '0',
+        ];
+
+        $response = $this->getJson('/api/v1/books?'.http_build_query($query));
+
+        $response->assertOk();
+        $this->assertSame([$matchingBook->id], $this->responseBookIds($response));
+    }
+
+    /**
+     * 2つのジャンルの書籍があるときに、ジャンルの番号を送ると、`index()` がそのジャンルの書籍だけを返すことを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_index_filters_by_genre(): void
+    {
+        [$novelGenre, $technicalGenre] = $this->prepareNovelAndTechnicalGenres();
+        $novelBook = Book::factory()
+            ->hasAttached($novelGenre)
+            ->create();
+        Book::factory()
+            ->count(9)
+            ->hasAttached($technicalGenre)
+            ->create();
+        $query = [
+            'genre' => $novelGenre->id,
+        ];
+
+        $response = $this->getJson('/api/v1/books?'.http_build_query($query));
+
+        $response->assertOk();
+        $this->assertSame([$novelBook->id], $this->responseBookIds($response));
+    }
+
+    /**
+     * 書籍の数より少ない1ページの件数を送ると、`index()` がその件数だけの書籍を返すことを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_index_uses_sent_per_page(): void
+    {
+        Book::factory()
+            ->count(10)
+            ->create();
+        $query = [
+            'per_page' => 5,
+        ];
+
+        $response = $this->getJson('/api/v1/books?'.http_build_query($query));
+
+        $response->assertOk();
+        $this->assertCount(5, $this->responseBookIds($response));
+    }
+
+    /**
+     * 数字でないジャンルの番号を送ると、`index()` が入力の誤りを返すことを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_index_rejects_invalid_genre(): void
+    {
+        Book::factory()
+            ->count(10)
+            ->create();
+        $query = [
+            'genre' => 'abc',
+        ];
+
+        $response = $this->getJson('/api/v1/books?'.http_build_query($query));
+
+        $response->assertStatus(422);
+    }
+
+    /**
+     * タイトルにキーワードを含む書籍が2つのジャンルにあるときに、キーワードとジャンルの番号を送ると、`index()` が両方に合う書籍だけを返すことを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_index_filters_by_keyword_and_genre(): void
+    {
+        [$novelGenre, $technicalGenre] = $this->prepareNovelAndTechnicalGenres();
+        $catBookValues = [
+            'title' => '吾輩は猫である',
+        ];
+        $matchingBook = Book::factory()
+            ->hasAttached($novelGenre)
+            ->create($catBookValues);
+        // ジャンルの条件が効かない誤りがあるとこの書籍が混ざってテストが落ちるため、タイトルに「猫」を含む技術書も作る。
+        Book::factory()
+            ->hasAttached($technicalGenre)
+            ->create($catBookValues);
+        Book::factory()
+            ->count(8)
+            ->create();
+        $query = [
+            'keyword' => '猫',
+            'genre' => $novelGenre->id,
+        ];
+
+        $response = $this->getJson('/api/v1/books?'.http_build_query($query));
+
+        $response->assertOk();
+        $this->assertSame([$matchingBook->id], $this->responseBookIds($response));
+    }
+
+    /**
+     * 「小説」と「技術書」のジャンルを作り、この順に返す。
+     *
+     * @return array<int, Genre> 「小説」と「技術書」のジャンル
+     */
+    private function prepareNovelAndTechnicalGenres(): array
+    {
+        $novelGenreValues = [
+            'name' => '小説',
+        ];
+        $technicalGenreValues = [
+            'name' => '技術書',
+        ];
+        $novelGenre = Genre::factory()
+            ->create($novelGenreValues);
+        $technicalGenre = Genre::factory()
+            ->create($technicalGenreValues);
+
+        return [$novelGenre, $technicalGenre];
+    }
+
+    /**
+     * 公開 API の書籍一覧が返した `data` に入った書籍の番号を入った順に返す。
+     *
+     * @param  TestResponse  $response  公開 API の書籍一覧の応答
+     * @return array<int, int> 応答に入った書籍の番号
+     */
+    private function responseBookIds(TestResponse $response): array
+    {
+        return collect($response->json('data'))->pluck('id')
+            ->all();
+    }
+}

@@ -494,6 +494,19 @@ class WebTest extends TestCase
     }
 
     /**
+     * ログインしていない人がランキングを開くと、`index()` に届くことを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_guest_reaches_ranking_index(): void
+    {
+        $response = $this->get('/ranking');
+
+        $response->assertOk();
+        $response->assertViewIs('ranking.index');
+    }
+
+    /**
      * 会員が自分の書いたレビューを更新すると、`update()` に届くことを確かめる。
      *
      * @return void 返す値はない

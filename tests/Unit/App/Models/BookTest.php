@@ -175,4 +175,93 @@ class BookTest extends TestCase
 
         $this->assertSame([$largerIdBook->id, $smallerIdBook->id], $books->pluck('id')->all());
     }
+
+    /**
+     * 評価の違うレビューが1件ずつある2冊を `ranked()` で読むと、2冊に平均評価と件数が付き、平均評価の高い書籍が先に並ぶことを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_ranked_orders_books_with_reviews_by_higher_average_rating(): void
+    {
+        // 平均評価の高い書籍を後に作って番号を大きくするのは、並べ忘れたときや番号の小さい順に並べたときに、平均評価の低い書籍が先に来てテストが落ちるようにするため。
+        [$lowerRatedBook, $higherRatedBook] = $this->prepareRatedBooks([2, 4]);
+
+        $books = Book::ranked()
+            ->get();
+
+        $expectedBookIds = [$higherRatedBook->id, $lowerRatedBook->id];
+        $bookIds = $books->pluck('id')
+            ->all();
+        $this->assertSame($expectedBookIds, $bookIds);
+        $toFloat = fn ($rating) => (float) $rating;
+        $averageRatings = $books->pluck('reviews_avg_rating')
+            ->map($toFloat)
+            ->all();
+        $this->assertSame([4.0, 2.0], $averageRatings);
+        $reviewCounts = $books->pluck('reviews_count')
+            ->all();
+        $this->assertSame([1, 1], $reviewCounts);
+    }
+
+    /**
+     * レビューのない書籍を `ranked()` で読むと、その書籍が返らないことを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_ranked_excludes_books_without_reviews(): void
+    {
+        // レビューのない書籍だけを作るのは、`ranked()` がレビューのない書籍を返す誤りがあるとテストが落ちるようにするため。
+        $this->prepareRatedBooks([null]);
+
+        $books = Book::ranked()
+            ->get();
+
+        $bookIds = $books->pluck('id')
+            ->all();
+        $this->assertSame([], $bookIds);
+    }
+
+    /**
+     * 平均評価の同じ2冊を `ranked()` で読むと、番号の小さい書籍が先に並ぶことを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_ranked_orders_by_smaller_id_on_same_rating(): void
+    {
+        [$smallerIdBook, $largerIdBook] = $this->prepareRatedBooks([3, 3]);
+
+        $books = Book::ranked()
+            ->get();
+
+        $expectedBookIds = [$smallerIdBook->id, $largerIdBook->id];
+        $bookIds = $books->pluck('id')
+            ->all();
+        $this->assertSame($expectedBookIds, $bookIds);
+    }
+
+    /**
+     * 渡した評価ごとに書籍を作り、評価が数のときはその評価のレビューを1件付けて、作った順に返す。
+     *
+     * @param  array<int, int|null>  $ratings  書籍ごとのレビューの評価で、null はレビューを付けない書籍
+     * @return array<int, Book> 作った書籍
+     */
+    private function prepareRatedBooks(array $ratings): array
+    {
+        $createRatedBook = function (?int $rating) {
+            $book = Book::factory()
+                ->create();
+            if ($rating !== null) {
+                $review = [
+                    'book_id' => $book->id,
+                    'rating' => $rating,
+                ];
+                Review::factory()
+                    ->create($review);
+            }
+
+            return $book;
+        };
+
+        return array_map($createRatedBook, $ratings);
+    }
 }

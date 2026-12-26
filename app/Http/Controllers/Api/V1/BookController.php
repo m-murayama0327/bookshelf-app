@@ -14,6 +14,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
+use Illuminate\Http\Response;
 use Illuminate\Validation\ValidationException;
 
 class BookController extends Controller
@@ -112,5 +113,19 @@ class BookController extends Controller
             ->findOrFail($book->id);
 
         return new BookResource($book);
+    }
+
+    /**
+     * 番号の書籍を消し、中身のない応答を返す。
+     *
+     * @param  Book  $book  URL の番号で引いた書籍
+     * @return Response 中身のない応答（ステータスコードは 204）
+     */
+    public function destroy(Book $book): Response
+    {
+        // ジャンルの紐付け、レビュー、お気に入りは、外部キーの決まりで書籍と一緒に消えるので、ここでは書籍だけを消す。
+        $book->delete();
+
+        return response()->noContent();
     }
 }

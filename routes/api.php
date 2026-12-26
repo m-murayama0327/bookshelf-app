@@ -27,3 +27,5 @@ Route::get('/v1/books/{book}', [BookController::class, 'show'])
     ->name('api.books.show');
 Route::put('/v1/books/{book}', [BookController::class, 'update'])
     ->name('api.books.update');
+Route::delete('/v1/books/{book}', [BookController::class, 'destroy'])
+    ->name('api.books.destroy');

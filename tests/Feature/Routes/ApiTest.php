@@ -105,4 +105,22 @@ class ApiTest extends TestCase
         $response->assertOk();
         $response->assertJsonPath('data.title', '坊っちゃん');
     }
+
+    /**
+     * トークンを付けない人が書籍の番号を公開 API の書籍削除に送ると、`Api/V1/BookController` の `destroy()` に届くことを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_request_reaches_api_books_destroy(): void
+    {
+        $book = Book::factory()
+            ->create();
+        $headers = [
+            'Accept' => 'application/json',
+        ];
+
+        $response = $this->delete("/api/v1/books/{$book->id}", [], $headers);
+
+        $response->assertNoContent();
+    }
 }

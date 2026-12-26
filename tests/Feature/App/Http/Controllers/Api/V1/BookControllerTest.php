@@ -457,6 +457,25 @@ class BookControllerTest extends TestCase
     }
 
     /**
+     * 書籍の番号を公開 API の書籍削除に送ると、`destroy()` が書籍を消して 204 を返すことを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_destroy_returns_no_content(): void
+    {
+        $book = Book::factory()
+            ->create();
+
+        $response = $this->deleteJson("/api/v1/books/{$book->id}");
+
+        $response->assertNoContent();
+        $deletedBook = [
+            'id' => $book->id,
+        ];
+        $this->assertDatabaseMissing('books', $deletedBook);
+    }
+
+    /**
      * 「小説」と「技術書」のジャンルを作り、この順に返す。
      *
      * @return array<int, Genre> 「小説」と「技術書」のジャンル

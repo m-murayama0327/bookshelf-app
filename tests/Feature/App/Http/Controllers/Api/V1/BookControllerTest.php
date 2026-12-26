@@ -6,7 +6,10 @@ use App\Models\Book;
 use App\Models\Genre;
 use App\Models\Review;
 use App\Models\User;
+use App\Services\BookService;
+use Exception;
 use Illuminate\Database\Eloquent\Factories\Sequence;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Testing\TestResponse;
 use Tests\TestCase;
@@ -318,6 +321,67 @@ class BookControllerTest extends TestCase
     }
 
     /**
+     * 会員がいるときに、その会員の番号を `user_id` にした正しい値を公開 API の書籍登録に送ると、`store()` がその会員を登録者にして書籍を作り、201 で返すことを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_store_creates_book_for_sent_user(): void
+    {
+        $owner = User::factory()
+            ->create();
+        $values = $this->prepareStoreValues($owner);
+
+        $response = $this->postJson('/api/v1/books', $values);
+
+        $response->assertCreated();
+        $this->assertSame($values['title'], $response->json('data.title'));
+        $this->assertSame(0, $response->json('data.reviews_count'));
+        $book = Book::sole();
+        $this->assertSame($owner->id, $book->user_id);
+    }
+
+    /**
+     * 確かめの後に同じ ISBN の書籍が先に登録されたときに、公開 API の書籍登録に送ると、`store()` が ISBN の誤りの文言で 422 を返すことを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_store_returns_isbn_error_on_unique_violation(): void
+    {
+        $owner = User::factory()
+            ->create();
+        $values = $this->prepareStoreValues($owner);
+        // 同時に送られた2回目の登録をテストで起こせないので、データベースに拒まれたときと同じ例外を `BookService` に投げさせる。
+        $this->mock(BookService::class)
+            ->shouldReceive('create')
+            ->andThrow(new UniqueConstraintViolationException('mysql', 'insert into books', [], new Exception('Duplicate entry')));
+
+        $response = $this->postJson('/api/v1/books', $values);
+
+        $response->assertUnprocessable();
+        $this->assertSame(['このISBNはすでに登録されているため、別のISBNを入力してください。'], $response->json('errors.isbn'));
+    }
+
+    /**
+     * タイトルを空にした値を公開 API の書籍登録に送ると、`store()` が書籍を作らずに 422 を返すことを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_store_rejects_invalid_values(): void
+    {
+        $owner = User::factory()
+            ->create();
+        $overrides = [
+            'title' => '',
+        ];
+        $values = $this->prepareStoreValues($owner, $overrides);
+
+        $response = $this->postJson('/api/v1/books', $values);
+
+        $response->assertUnprocessable();
+        $this->assertDatabaseCount('books', 0);
+    }
+
+    /**
      * 「小説」と「技術書」のジャンルを作り、この順に返す。
      *
      * @return array<int, Genre> 「小説」と「技術書」のジャンル
@@ -348,5 +412,28 @@ class BookControllerTest extends TestCase
     {
         return collect($response->json('data'))->pluck('id')
             ->all();
+    }
+
+    /**
+     * 送る値が選ぶジャンルを作り、渡した会員を登録者にした公開 API の書籍登録の規則を全部守った値に、渡した値を上書きして返す。
+     *
+     * @param  User  $owner  `user_id` に番号を入れる会員
+     * @param  array<string, mixed>  $overrides  規則を全部守った値から変える入力項目と値の組
+     * @return array<string, mixed> 公開 API の書籍登録で送る値
+     */
+    private function prepareStoreValues(User $owner, array $overrides = []): array
+    {
+        $genre = Genre::factory()
+            ->create();
+        $values = [
+            'title' => '吾輩は猫である',
+            'author' => '夏目漱石',
+            'isbn' => '9784167158057',
+            'published_date' => '2026-12-15',
+            'genres' => [$genre->id],
+            'user_id' => $owner->id,
+        ];
+
+        return array_merge($values, $overrides);
     }
 }

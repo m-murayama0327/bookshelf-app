@@ -3,6 +3,8 @@
 namespace Tests\Feature\Routes;
 
 use App\Models\Book;
+use App\Models\Genre;
+use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -25,6 +27,35 @@ class ApiTest extends TestCase
 
         $response->assertOk();
         $response->assertJsonStructure(['data', 'links', 'meta']);
+    }
+
+    /**
+     * トークンを付けない人が正しい書籍の値を公開 API の書籍登録に送ると、`Api/V1/BookController` の `store()` に届くことを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_request_reaches_api_books_store(): void
+    {
+        $owner = User::factory()
+            ->create();
+        $genre = Genre::factory()
+            ->create();
+        $values = [
+            'title' => '吾輩は猫である',
+            'author' => '夏目漱石',
+            'isbn' => '9784167158057',
+            'published_date' => '2026-12-15',
+            'genres' => [$genre->id],
+            'user_id' => $owner->id,
+        ];
+        $headers = [
+            'Accept' => 'application/json',
+        ];
+
+        $response = $this->post('/api/v1/books', $values, $headers);
+
+        $response->assertCreated();
+        $response->assertJsonPath('data.title', '吾輩は猫である');
     }
 
     /**

@@ -382,6 +382,81 @@ class BookControllerTest extends TestCase
     }
 
     /**
+     * ★3 と★4 のレビューがある書籍の番号に正しい値を公開 API の書籍更新で送ると、`update()` が書籍を更新し、平均評価と件数と一緒に返すことを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_update_returns_updated_book(): void
+    {
+        $book = Book::factory()
+            ->create();
+        $lowerReview = [
+            'book_id' => $book->id,
+            'rating' => 3,
+        ];
+        $higherReview = [
+            'book_id' => $book->id,
+            'rating' => 4,
+        ];
+        Review::factory()
+            ->count(2)
+            ->sequence($lowerReview, $higherReview)
+            ->create();
+        $overrides = [
+            'title' => '坊っちゃん',
+        ];
+        $values = $this->prepareUpdateValues($book, $overrides);
+
+        $response = $this->putJson("/api/v1/books/{$book->id}", $values);
+
+        $response->assertOk();
+        $this->assertSame('坊っちゃん', $response->json('data.title'));
+        $this->assertSame(3.5, $response->json('data.reviews_avg_rating'));
+        $this->assertSame(2, $response->json('data.reviews_count'));
+    }
+
+    /**
+     * 確かめの後に同じ ISBN の書籍が先に登録されたときに、公開 API の書籍更新に送ると、`update()` が ISBN の誤りの文言で 422 を返すことを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_update_returns_isbn_error_on_unique_violation(): void
+    {
+        $book = Book::factory()
+            ->create();
+        $values = $this->prepareUpdateValues($book);
+        // 同時に送られた2回目の更新をテストで起こせないので、データベースに拒まれたときと同じ例外を `BookService` に投げさせる。
+        $this->mock(BookService::class)
+            ->shouldReceive('update')
+            ->andThrow(new UniqueConstraintViolationException('mysql', 'update books', [], new Exception('Duplicate entry')));
+
+        $response = $this->putJson("/api/v1/books/{$book->id}", $values);
+
+        $response->assertUnprocessable();
+        $this->assertSame(['このISBNはすでに登録されているため、別のISBNを入力してください。'], $response->json('errors.isbn'));
+    }
+
+    /**
+     * タイトルを空にした値を公開 API の書籍更新に送ると、`update()` が書籍を変えずに 422 を返すことを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_update_rejects_invalid_values(): void
+    {
+        $book = Book::factory()
+            ->create();
+        $overrides = [
+            'title' => '',
+        ];
+        $values = $this->prepareUpdateValues($book, $overrides);
+
+        $response = $this->putJson("/api/v1/books/{$book->id}", $values);
+
+        $response->assertUnprocessable();
+        $this->assertSame($book->title, $book->fresh()->title);
+    }
+
+    /**
      * 「小説」と「技術書」のジャンルを作り、この順に返す。
      *
      * @return array<int, Genre> 「小説」と「技術書」のジャンル
@@ -435,5 +510,21 @@ class BookControllerTest extends TestCase
         ];
 
         return array_merge($values, $overrides);
+    }
+
+    /**
+     * 渡した書籍の ISBN と登録者のまま、公開 API の書籍更新の規則を全部守った値に、渡した値を上書きして返す。
+     *
+     * @param  Book  $book  更新する書籍
+     * @param  array<string, mixed>  $overrides  規則を全部守った値から変える入力項目と値の組
+     * @return array<string, mixed> 公開 API の書籍更新で送る値
+     */
+    private function prepareUpdateValues(Book $book, array $overrides = []): array
+    {
+        $bookOverrides = [
+            'isbn' => $book->isbn,
+        ];
+
+        return $this->prepareStoreValues($book->user, array_merge($bookOverrides, $overrides));
     }
 }

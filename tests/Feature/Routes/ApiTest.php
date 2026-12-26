@@ -76,4 +76,33 @@ class ApiTest extends TestCase
         $response->assertOk();
         $response->assertJsonPath('data.id', $book->id);
     }
+
+    /**
+     * トークンを付けない人が書籍の番号に新しい題名を入れた正しい値を公開 API の書籍更新に送ると、`Api/V1/BookController` の `update()` に届くことを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_request_reaches_api_books_update(): void
+    {
+        $book = Book::factory()
+            ->create();
+        $genre = Genre::factory()
+            ->create();
+        $values = [
+            'title' => '坊っちゃん',
+            'author' => $book->author,
+            'isbn' => $book->isbn,
+            'published_date' => '2026-12-15',
+            'genres' => [$genre->id],
+            'user_id' => $book->user_id,
+        ];
+        $headers = [
+            'Accept' => 'application/json',
+        ];
+
+        $response = $this->put("/api/v1/books/{$book->id}", $values, $headers);
+
+        $response->assertOk();
+        $response->assertJsonPath('data.title', '坊っちゃん');
+    }
 }

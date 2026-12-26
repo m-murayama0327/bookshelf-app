@@ -53,32 +53,72 @@ class Book extends Model
     }
 
     /**
-     * 書籍を登録した日時の新しい順に並べ、同じ日時の書籍は番号の大きい順に並べる。
+     * 書籍を登録した日時の新しい順に並べる。
      *
      * @param  Builder  $query  並べる書籍を読むクエリ
      * @return void 返す値はない
      */
     public function scopeLatestFirst(Builder $query): void
     {
-        // 同じ秒に登録した書籍でも開くたびに同じ並びになるように、登録した日時の後に番号でも並べる。
+        // データベースは並べる値が同じ行の順を決めないため、開くたびに同じ並びになるように番号でも並べる。
         $query->latest()->orderByDesc('id');
     }
 
     /**
-     * レビューの平均評価と件数を付け、レビューのある書籍を平均評価の高い順に並べ、同じ平均評価の書籍は番号の小さい順に並べる。
+     * レビューのある書籍を平均評価の高い順に並べる。
      *
      * @param  Builder  $query  並べる書籍を読むクエリ
      * @return void 返す値はない
      */
     public function scopeRanked(Builder $query): void
     {
-        $query->withAvg('reviews', 'rating')
-            // ランキングの画面にレビューの件数を出すため、書籍ごとにレビューの件数を数えて付ける。
-            ->withCount('reviews')
+        // 平均評価の高い順に並べるため、書籍ごとに平均評価を付ける。
+        // ランキングの画面にレビューの件数を出すため、書籍ごとに件数も付ける。
+        $query->withRatingSummary()
             // レビューのない書籍は平均評価がなく順位を付けられないため、レビューのある書籍だけを残す。
             ->has('reviews')
             ->orderByDesc('reviews_avg_rating')
-            // 同じ平均評価の書籍でも開くたびに同じ並びになるように、平均評価の後に番号でも並べる。
+            // データベースは並べる値が同じ行の順を決めないため、開くたびに同じ並びになるように番号でも並べる。
             ->orderBy('id');
+    }
+
+    /**
+     * 書籍ごとにレビューの平均評価と件数を付ける。
+     *
+     * @param  Builder  $query  平均評価と件数を付ける書籍を読むクエリ
+     * @return void 返す値はない
+     */
+    public function scopeWithRatingSummary(Builder $query): void
+    {
+        $query->withAvg('reviews', 'rating')->withCount('reviews');
+    }
+
+    /**
+     * キーワードがタイトルか著者に含まれる書籍に絞る。
+     *
+     * @param  Builder  $query  絞る書籍を読むクエリ
+     * @param  string  $keyword  タイトルか著者に含まれるかを探す語
+     * @return void 返す値はない
+     */
+    public function scopeSearch(Builder $query, string $keyword): void
+    {
+        // `LIKE` は `%` と `_` を何でもよい文字として読むため、キーワードの `%` と `_` を文字のまま探すように、前に `\` を付ける。
+        // `LIKE` は `\` を次の記号を文字のまま読む印として読むため、キーワードの `\` も文字のまま探すように、前に `\` を付ける。
+        $escapedKeyword = addcslashes($keyword, '\\%_');
+        $pattern = "%{$escapedKeyword}%";
+        $query->where('title', 'like', $pattern)
+            ->orWhere('author', 'like', $pattern);
+    }
+
+    /**
+     * 渡した番号のジャンルに紐付く書籍に絞る。
+     *
+     * @param  Builder  $query  絞る書籍を読むクエリ
+     * @param  int  $genreId  絞るジャンルの番号
+     * @return void 返す値はない
+     */
+    public function scopeInGenre(Builder $query, int $genreId): void
+    {
+        $query->whereHas('genres', fn (Builder $genreQuery) => $genreQuery->whereKey($genreId));
     }
 }

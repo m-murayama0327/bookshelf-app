@@ -4,6 +4,7 @@ namespace App\Exceptions;
 
 use Illuminate\Foundation\Exceptions\Handler as ExceptionHandler;
 use Illuminate\Http\Request;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Throwable;
 
 class Handler extends ExceptionHandler
@@ -20,13 +21,31 @@ class Handler extends ExceptionHandler
     ];
 
     /**
-     * Register the exception handling callbacks for the application.
+     * 例外の報告と、公開 API で見つからないときの応答の決まりを登録する。
      */
     public function register(): void
     {
         $this->reportable(function (Throwable $e) {
             //
         });
+
+        $renderApiNotFound = function (NotFoundHttpException $e, Request $request) {
+            if ($request->is('api/v1/books/*')) {
+                $body = [
+                    'message' => 'この番号の書籍が見つからないため、番号を確かめてください。',
+                ];
+
+                return response()->json($body, 404);
+            }
+            if ($request->is('api/*')) {
+                $body = [
+                    'message' => '指定したURLが見つからないため、URLを確かめてください。',
+                ];
+
+                return response()->json($body, 404);
+            }
+        };
+        $this->renderable($renderApiNotFound);
     }
 
     /**

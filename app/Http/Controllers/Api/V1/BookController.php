@@ -35,4 +35,20 @@ class BookController extends Controller
 
         return BookResource::collection($books);
     }
+
+    /**
+     * 番号の書籍を、ジャンルとレビューと平均評価と件数と一緒に JSON で返す。
+     *
+     * @param  Book  $book  URL の番号で引いた書籍
+     * @return BookResource 書籍の JSON
+     */
+    public function show(Book $book): BookResource
+    {
+        // ルートの番号で引いた書籍には平均評価と件数が付かないため、書籍一覧と同じ `withRatingSummary()` で読み直す。
+        $book = Book::with(['genres', 'reviews.user'])
+            ->withRatingSummary()
+            ->findOrFail($book->id);
+
+        return new BookResource($book);
+    }
 }

@@ -30,6 +30,7 @@ class BookResource extends JsonResource
             'genres' => GenreResource::collection($this->genres),
             'reviews_avg_rating' => $averageRating,
             'reviews_count' => $this->reviews_count,
+            'reviews' => ReviewResource::collection($this->whenLoaded('reviews')),
         ];
     }
 }

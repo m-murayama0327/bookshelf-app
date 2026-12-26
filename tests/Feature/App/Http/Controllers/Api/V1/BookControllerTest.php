@@ -5,6 +5,7 @@ namespace Tests\Feature\App\Http\Controllers\Api\V1;
 use App\Models\Book;
 use App\Models\Genre;
 use App\Models\Review;
+use App\Models\User;
 use Illuminate\Database\Eloquent\Factories\Sequence;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Testing\TestResponse;
@@ -256,6 +257,64 @@ class BookControllerTest extends TestCase
 
         $response->assertOk();
         $this->assertSame([$matchingBook->id], $this->responseBookIds($response));
+    }
+
+    /**
+     * ジャンルとレビューのある書籍の番号を公開 API の書籍詳細に送ると、`show()` がその書籍をジャンル、投稿者名の付いたレビュー、平均評価、件数と一緒に返すことを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_show_returns_book_with_genres_and_reviews(): void
+    {
+        $genre = Genre::factory()
+            ->create();
+        $book = Book::factory()
+            ->hasAttached($genre)
+            ->create();
+        $lowerReviewerValues = [
+            'name' => '山田太郎',
+        ];
+        $higherReviewerValues = [
+            'name' => '佐藤花子',
+        ];
+        [$lowerReviewer, $higherReviewer] = User::factory()
+            ->count(2)
+            ->sequence($lowerReviewerValues, $higherReviewerValues)
+            ->create();
+        $lowerReview = [
+            'user_id' => $lowerReviewer->id,
+            'book_id' => $book->id,
+            'rating' => 3,
+        ];
+        $higherReview = [
+            'user_id' => $higherReviewer->id,
+            'book_id' => $book->id,
+            'rating' => 4,
+        ];
+        // レビューの投稿者を一緒に読み忘れる誤りがあると、2件以上を読んだレビューでは `AppServiceProvider` が止めた遅延読み込みのエラーになってテストが落ちるため、レビューを2件書く。
+        $reviews = Review::factory()
+            ->count(2)
+            ->sequence($lowerReview, $higherReview)
+            ->create();
+
+        $response = $this->getJson("/api/v1/books/{$book->id}");
+
+        $response->assertOk();
+        $this->assertSame($book->id, $response->json('data.id'));
+        $responseGenreIds = collect($response->json('data.genres'))->pluck('id')
+            ->all();
+        $this->assertSame([$genre->id], $responseGenreIds);
+        $this->assertSame(3.5, $response->json('data.reviews_avg_rating'));
+        $this->assertSame(2, $response->json('data.reviews_count'));
+        $responseReviews = collect($response->json('data.reviews'));
+        $responseReviewIds = $responseReviews->pluck('id')
+            ->all();
+        $expectedReviewIds = $reviews->pluck('id')
+            ->all();
+        $this->assertEqualsCanonicalizing($expectedReviewIds, $responseReviewIds);
+        $responseUserNames = $responseReviews->pluck('user_name')
+            ->all();
+        $this->assertEqualsCanonicalizing(['山田太郎', '佐藤花子'], $responseUserNames);
     }
 
     /**

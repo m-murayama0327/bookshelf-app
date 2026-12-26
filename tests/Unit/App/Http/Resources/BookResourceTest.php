@@ -3,6 +3,7 @@
 namespace Tests\Unit\App\Http\Resources;
 
 use App\Http\Resources\BookResource;
+use App\Http\Resources\ReviewResource;
 use App\Models\Book;
 use App\Models\Genre;
 use App\Models\Review;
@@ -74,6 +75,31 @@ class BookResourceTest extends TestCase
             'reviews_count' => 2,
         ];
         $this->assertSame($expectedItems, $itemsWithoutGenres);
+    }
+
+    /**
+     * レビューを一緒に読んだ書籍を渡すと、`toArray()` が書籍のレビューを `ReviewResource` で変えて返すことを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_to_array_returns_loaded_reviews(): void
+    {
+        $createdBook = Book::factory()
+            ->create();
+        // レビューを1件だけ `ReviewResource` で変えて返す誤りがあると、もう1件が入らずにテストが落ちるため、レビューを2件書く。
+        Review::factory()
+            ->count(2)
+            ->for($createdBook)
+            ->create();
+        $book = Book::with(['genres', 'reviews.user'])
+            ->findOrFail($createdBook->id);
+
+        $items = (new BookResource($book))->resolve();
+
+        $reviewItems = ($items['reviews'] ?? null)?->resolve();
+        $expectedReviewItems = ReviewResource::collection($book->reviews)
+            ->resolve();
+        $this->assertSame($expectedReviewItems, $reviewItems);
     }
 
     /**

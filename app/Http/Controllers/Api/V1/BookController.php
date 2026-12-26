@@ -4,10 +4,16 @@ namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\IndexBookRequest;
+use App\Http\Requests\Api\StoreBookRequest;
 use App\Http\Resources\BookResource;
 use App\Models\Book;
+use App\Models\User;
+use App\Services\BookService;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\UniqueConstraintViolationException;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
+use Illuminate\Validation\ValidationException;
 
 class BookController extends Controller
 {
@@ -50,5 +56,34 @@ class BookController extends Controller
             ->findOrFail($book->id);
 
         return new BookResource($book);
+    }
+
+    /**
+     * 送られた番号の会員を登録者にして書籍を登録し、登録した書籍を JSON で返す。
+     *
+     * @param  StoreBookRequest  $request  確かめた公開 API の書籍の登録の入力
+     * @param  BookService  $bookService  書籍を作ってジャンルを紐付けるサービス
+     * @return JsonResponse 登録した書籍の JSON（ステータスコードは 201）
+     */
+    public function store(StoreBookRequest $request, BookService $bookService): JsonResponse
+    {
+        $owner = User::findOrFail($request->validated('user_id'));
+
+        try {
+            $book = $bookService->create($owner, $request->validated());
+        } catch (UniqueConstraintViolationException) {
+            // 確かめの後に同じ ISBN が先に登録されたときも 500 のエラーにせず、確かめの `unique` と同じ文言で 422 を返す。
+            throw ValidationException::withMessages(['isbn' => $request->messages()['isbn.unique']]);
+        }
+
+        // 作った書籍のままだとレビューの件数が書籍詳細の `0` と違う `null` になるため、書籍詳細と同じ `withRatingSummary()` で読み直す。
+        $book = Book::with('genres')
+            ->withRatingSummary()
+            ->findOrFail($book->id);
+
+        // 読み直した書籍は作ったばかりの印を持たず、Laravel が 200 にするため、作ったことを示す 201 を指定する。
+        return (new BookResource($book))
+            ->response()
+            ->setStatusCode(201);
     }
 }

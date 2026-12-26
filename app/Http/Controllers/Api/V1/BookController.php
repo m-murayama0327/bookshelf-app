@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\V1;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\IndexBookRequest;
 use App\Http\Requests\Api\StoreBookRequest;
+use App\Http\Requests\Api\UpdateBookRequest;
 use App\Http\Resources\BookResource;
 use App\Models\Book;
 use App\Models\User;
@@ -85,5 +86,31 @@ class BookController extends Controller
         return (new BookResource($book))
             ->response()
             ->setStatusCode(201);
+    }
+
+    /**
+     * 番号の書籍を送られた値で更新し、更新した書籍を JSON で返す。
+     *
+     * @param  UpdateBookRequest  $request  確かめた公開 API の書籍の更新の入力
+     * @param  Book  $book  URL の番号で引いた書籍
+     * @param  BookService  $bookService  書籍を更新してジャンルの紐付けを置き換えるサービス
+     * @return BookResource 更新した書籍の JSON
+     */
+    public function update(UpdateBookRequest $request, Book $book, BookService $bookService): BookResource
+    {
+        try {
+            // 送られた `user_id` は `Book` の `$fillable` にないので書かれず、登録者は変わらない。
+            $bookService->update($book, $request->validated());
+        } catch (UniqueConstraintViolationException) {
+            // 確かめの後に同じ ISBN が先に登録されたときも 500 のエラーにせず、確かめの `unique` と同じ文言で 422 を返す。
+            throw ValidationException::withMessages(['isbn' => $request->messages()['isbn.unique']]);
+        }
+
+        // ルートの番号で引いた書籍のままだとレビューの平均評価と件数が `null` になるため、書籍詳細と同じ `withRatingSummary()` で読み直す。
+        $book = Book::with('genres')
+            ->withRatingSummary()
+            ->findOrFail($book->id);
+
+        return new BookResource($book);
     }
 }

@@ -25,3 +25,5 @@ Route::post('/v1/books', [BookController::class, 'store'])
     ->name('api.books.store');
 Route::get('/v1/books/{book}', [BookController::class, 'show'])
     ->name('api.books.show');
+Route::put('/v1/books/{book}', [BookController::class, 'update'])
+    ->name('api.books.update');

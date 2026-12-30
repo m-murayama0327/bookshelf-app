@@ -7,6 +7,7 @@ use App\Models\Genre;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
 class GenreControllerTest extends TestCase
@@ -24,8 +25,10 @@ class GenreControllerTest extends TestCase
         [$genreWithBook, $genreWithoutBook] = Genre::factory()->count(2)->create();
         // 紐付く書籍のないジャンルも作るのは、ジャンルごとに数えずに全部のジャンルに同じ数を付ける誤りを見分けるため。
         Book::factory()->hasAttached($genreWithBook)->create();
+        DB::enableQueryLog();
 
         $response = $this->actingAs($member)->get('/genres');
+        $queries = DB::getQueryLog();
 
         $response->assertOk();
         $response->assertViewIs('genres.index');
@@ -34,6 +37,9 @@ class GenreControllerTest extends TestCase
         $this->assertSame(1, $shownGenres->firstWhere('id', $genreWithBook->id)->books_count);
         $this->assertSame(0, $shownGenres->firstWhere('id', $genreWithoutBook->id)->books_count);
         $this->assertSame([$genreWithBook->id, $genreWithoutBook->id], $shownGenres->pluck('id')->all());
+        $listQuery = collect($queries)->first(fn (array $query) => str_contains($query['query'], 'from `genres`'));
+        $this->assertNotNull($listQuery);
+        $this->assertStringEndsWith('order by `id` asc', $listQuery['query']);
     }
 
     /**

@@ -80,13 +80,19 @@ class BookTest extends TestCase
         $owner = User::factory()->create();
         $book = Book::factory()->create(['user_id' => $owner->id]);
         // ジャンルの番号を書籍の番号と違う値にするのは、`genres()` が `book_genre` の `book_id` と `genre_id` を取り違える誤りを見分けるため。
-        $genre = Genre::factory()->create(['id' => $book->id + 1]);
-        DB::table('book_genre')->insert(['book_id' => $book->id, 'genre_id' => $genre->id]);
+        [$smallerIdGenre, $largerIdGenre] = collect([1, 2])->map(fn (int $gap) => Genre::factory()->create(['id' => $book->id + $gap]));
+        DB::table('book_genre')->insert(['book_id' => $book->id, 'genre_id' => $smallerIdGenre->id]);
+        DB::table('book_genre')->insert(['book_id' => $book->id, 'genre_id' => $largerIdGenre->id]);
+        DB::enableQueryLog();
 
         $genres = $book->genres;
+        $queries = DB::getQueryLog();
 
         $this->assertContainsOnlyInstancesOf(Genre::class, $genres);
-        $this->assertSame([$genre->id], $genres->pluck('id')->all());
+        $this->assertSame([$smallerIdGenre->id, $largerIdGenre->id], $genres->pluck('id')->all());
+        $listQuery = collect($queries)->first(fn (array $query) => str_contains($query['query'], 'from `genres`'));
+        $this->assertNotNull($listQuery);
+        $this->assertStringEndsWith('order by `id` asc', $listQuery['query']);
     }
 
     /**
@@ -116,12 +122,19 @@ class BookTest extends TestCase
         $owner = User::factory()->create();
         // 書籍の番号を会員の番号と違う値にするのは、`reviews()` が書籍の番号と会員の番号を取り違えて探す誤りを見分けるため。
         $book = Book::factory()->create(['user_id' => $owner->id, 'id' => $owner->id + 1]);
-        $review = Review::factory()->create(['user_id' => $owner->id, 'book_id' => $book->id]);
+        $otherReviewer = User::factory()->create();
+        $smallerIdReview = Review::factory()->create(['user_id' => $owner->id, 'book_id' => $book->id]);
+        $largerIdReview = Review::factory()->create(['user_id' => $otherReviewer->id, 'book_id' => $book->id]);
+        DB::enableQueryLog();
 
         $reviews = $book->reviews;
+        $queries = DB::getQueryLog();
 
         $this->assertContainsOnlyInstancesOf(Review::class, $reviews);
-        $this->assertSame([$review->id], $reviews->pluck('id')->all());
+        $this->assertSame([$smallerIdReview->id, $largerIdReview->id], $reviews->pluck('id')->all());
+        $listQuery = collect($queries)->first(fn (array $query) => str_contains($query['query'], 'from `reviews`'));
+        $this->assertNotNull($listQuery);
+        $this->assertStringEndsWith('order by `id` asc', $listQuery['query']);
     }
 
     /**
@@ -229,14 +242,19 @@ class BookTest extends TestCase
     public function test_ranked_orders_by_smaller_id_on_same_rating(): void
     {
         [$smallerIdBook, $largerIdBook] = $this->prepareRatedBooks([3, 3]);
+        DB::enableQueryLog();
 
         $books = Book::ranked()
             ->get();
+        $queries = DB::getQueryLog();
 
         $expectedBookIds = [$smallerIdBook->id, $largerIdBook->id];
         $bookIds = $books->pluck('id')
             ->all();
         $this->assertSame($expectedBookIds, $bookIds);
+        $listQuery = collect($queries)->first(fn (array $query) => str_contains($query['query'], 'from `books`'));
+        $this->assertNotNull($listQuery);
+        $this->assertStringEndsWith('order by `reviews_avg_rating` desc, `id` asc', $listQuery['query']);
     }
 
     /**

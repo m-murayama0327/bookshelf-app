@@ -11,6 +11,7 @@ use Exception;
 use Illuminate\Database\QueryException;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use PDOException;
 use Tests\TestCase;
 
@@ -76,12 +77,17 @@ class BookControllerTest extends TestCase
     {
         $member = User::factory()->create();
         $genres = Genre::factory()->count(2)->create();
+        DB::enableQueryLog();
 
         $response = $this->actingAs($member)->get('/books/create');
+        $queries = DB::getQueryLog();
 
         $response->assertOk();
         $response->assertViewIs('books.create');
         $this->assertSame($genres->pluck('id')->all(), $response->viewData('genres')->pluck('id')->all());
+        $listQuery = collect($queries)->first(fn (array $query) => str_contains($query['query'], 'from `genres`'));
+        $this->assertNotNull($listQuery);
+        $this->assertStringEndsWith('order by `id` asc', $listQuery['query']);
     }
 
     /**
@@ -225,13 +231,18 @@ class BookControllerTest extends TestCase
     {
         $book = $this->prepareOwnedBook();
         $genres = Genre::factory()->count(2)->create();
+        DB::enableQueryLog();
 
         $response = $this->actingAs($book->user)->get("/books/{$book->id}/edit");
+        $queries = DB::getQueryLog();
 
         $response->assertOk();
         $response->assertViewIs('books.edit');
         $this->assertSame($book->id, $response->viewData('book')->id);
         $this->assertSame($genres->pluck('id')->all(), $response->viewData('genres')->pluck('id')->all());
+        $listQuery = collect($queries)->first(fn (array $query) => str_contains($query['query'], 'from `genres`'));
+        $this->assertNotNull($listQuery);
+        $this->assertStringEndsWith('order by `id` asc', $listQuery['query']);
     }
 
     /**

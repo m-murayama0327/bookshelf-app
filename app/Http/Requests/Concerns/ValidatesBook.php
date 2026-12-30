@@ -18,8 +18,10 @@ trait ValidatesBook
             'title' => ['required', 'string', 'max:255'],
             'author' => ['required', 'string', 'max:255'],
             // 更新では、ISBN を変えずに送ったときに自分の行と重なって止まらないように、URL の書籍の行を重なりの確かめから外す。
-            'isbn' => ['required', 'digits:13', new Isbn13, Rule::unique('books', 'isbn')->ignore($this->route('book'))],
-            'published_date' => ['required', 'date'],
+            // 文字列でない値を `digits:13` に渡すと例外になることがあるため、`bail` を付けて、`string` で誤りになったら後の規則を確かめない。
+            'isbn' => ['bail', 'required', 'string', 'digits:13', new Isbn13, Rule::unique('books', 'isbn')->ignore($this->route('book'))],
+            // `date` の規則はデータベースに入らない5桁の年なども通すため、画面の日付の欄が送る形だけを受け取る。
+            'published_date' => ['required', 'date_format:Y-m-d'],
             'description' => ['nullable', 'string', 'max:10000'],
             'image_url' => ['nullable', 'url', 'max:2048'],
             'genres' => ['required', 'array', 'min:1'],
@@ -42,10 +44,11 @@ trait ValidatesBook
             'author.string' => '著者は文字で入力してください。',
             'author.max' => '著者は255文字以内で入力してください。',
             'isbn.required' => 'ISBNを入力してください。',
+            'isbn.string' => 'ISBNは13桁の数字で入力してください。',
             'isbn.digits' => 'ISBNは13桁の数字で入力してください。',
             'isbn.unique' => 'このISBNはすでに登録されているため、別のISBNを入力してください。',
             'published_date.required' => '出版日を入力してください。',
-            'published_date.date' => '出版日は正しい日付で入力してください。',
+            'published_date.date_format' => '出版日は正しい日付で入力してください。',
             'description.string' => '説明は文字で入力してください。',
             'description.max' => '説明は10000文字以内で入力してください。',
             'image_url.url' => '画像URLはURLの形で入力してください。',

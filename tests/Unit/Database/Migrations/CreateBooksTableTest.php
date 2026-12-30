@@ -45,7 +45,7 @@ class CreateBooksTableTest extends TestCase
      */
     public function test_missing_user_is_rejected(): void
     {
-        $row = $this->bookRow(999);
+        $row = $this->bookRow(User::max('id') + 1);
         $exception = null;
 
         try {

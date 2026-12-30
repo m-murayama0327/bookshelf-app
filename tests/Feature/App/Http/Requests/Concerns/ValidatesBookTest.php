@@ -613,6 +613,19 @@ class ValidatesBookTest extends TestCase
     }
 
     /**
+     * 決めた文字数の URL を返す。
+     *
+     * @param  int  $length  URL の文字数
+     * @return string 決めた文字数の URL
+     */
+    private function urlOfLength(int $length): string
+    {
+        $prefix = 'https://example.com/';
+
+        return $prefix.str_repeat('a', $length - strlen($prefix));
+    }
+
+    /**
      * `ValidatesBook` を使ったクラスのオブジェクトを返す。
      *
      * @return object `rules()` と `messages()` を持つオブジェクト
@@ -655,18 +668,5 @@ class ValidatesBookTest extends TestCase
                 return null;
             }
         };
-    }
-
-    /**
-     * 決めた文字数の URL を返す。
-     *
-     * @param  int  $length  URL の文字数
-     * @return string 決めた文字数の URL
-     */
-    private function urlOfLength(int $length): string
-    {
-        $prefix = 'https://example.com/';
-
-        return $prefix.str_repeat('a', $length - strlen($prefix));
     }
 }

@@ -77,31 +77,6 @@ class ReviewControllerTest extends TestCase
     }
 
     /**
-     * 書籍が1件あるときに、会員が評価を空にしてその書籍にレビューを投稿すると、`store()` がレビューを作らないまま書籍詳細の画面に戻すことを確かめる。
-     *
-     * @return void 返す値はない
-     */
-    public function test_store_rejects_invalid_values(): void
-    {
-        $member = User::factory()
-            ->create();
-        $book = Book::factory()
-            ->create();
-        $overrides = [
-            'rating' => '',
-        ];
-        $values = $this->prepareValues($overrides);
-
-        $response = $this->actingAs($member)
-            ->from("/books/{$book->id}")
-            ->post("/books/{$book->id}/reviews", $values);
-
-        $response->assertStatus(302);
-        $response->assertRedirect("/books/{$book->id}");
-        $this->assertDatabaseCount('reviews', 0);
-    }
-
-    /**
      * 会員が書籍にレビューを投稿し、保存する前に書籍が消されると、`store()` がレビューを作らないまま、書籍一覧から探し直すよう知らせるエラーの画面を返すことを確かめる。
      *
      * @return void 返す値はない
@@ -149,6 +124,31 @@ class ReviewControllerTest extends TestCase
             ->post("/books/{$book->id}/reviews", $values);
 
         $response->assertInternalServerError();
+    }
+
+    /**
+     * 書籍が1件あるときに、会員が評価を空にしてその書籍にレビューを投稿すると、`store()` がレビューを作らないまま書籍詳細の画面に戻すことを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_store_rejects_invalid_values(): void
+    {
+        $member = User::factory()
+            ->create();
+        $book = Book::factory()
+            ->create();
+        $overrides = [
+            'rating' => '',
+        ];
+        $values = $this->prepareValues($overrides);
+
+        $response = $this->actingAs($member)
+            ->from("/books/{$book->id}")
+            ->post("/books/{$book->id}/reviews", $values);
+
+        $response->assertStatus(302);
+        $response->assertRedirect("/books/{$book->id}");
+        $this->assertDatabaseCount('reviews', 0);
     }
 
     /**

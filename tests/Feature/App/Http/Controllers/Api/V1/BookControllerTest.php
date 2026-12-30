@@ -265,65 +265,6 @@ class BookControllerTest extends TestCase
     }
 
     /**
-     * ジャンルとレビューのある書籍の番号を公開 API の書籍詳細に送ると、`show()` がその書籍をジャンル、投稿者名の付いたレビュー、平均評価、件数と一緒に返すことを確かめる。
-     *
-     * @return void 返す値はない
-     */
-    public function test_show_returns_book_with_genres_and_reviews(): void
-    {
-        $genre = Genre::factory()
-            ->create();
-        $book = Book::factory()
-            ->hasAttached($genre)
-            ->create();
-        $lowerReviewerValues = [
-            'name' => '山田太郎',
-        ];
-        $higherReviewerValues = [
-            'name' => '佐藤花子',
-        ];
-        [$lowerReviewer, $higherReviewer] = User::factory()
-            ->count(2)
-            ->sequence($lowerReviewerValues, $higherReviewerValues)
-            ->create();
-        $lowerReviewValues = [
-            'user_id' => $lowerReviewer->id,
-            'book_id' => $book->id,
-            'rating' => 3,
-        ];
-        $higherReviewValues = [
-            'user_id' => $higherReviewer->id,
-            'book_id' => $book->id,
-            'rating' => 4,
-        ];
-        // レビューの投稿者を先にまとめて読んでいることを確かめるため、レビューを2件書く。
-        // 1件だけだと、投稿者を読み忘れても `AppServiceProvider` の設定のエラーにならず、気づけない。
-        $reviews = Review::factory()
-            ->count(2)
-            ->sequence($lowerReviewValues, $higherReviewValues)
-            ->create();
-
-        $response = $this->getJson("/api/v1/books/{$book->id}");
-
-        $response->assertOk();
-        $this->assertSame($book->id, $response->json('data.id'));
-        $responseGenreIds = collect($response->json('data.genres'))->pluck('id')
-            ->all();
-        $this->assertSame([$genre->id], $responseGenreIds);
-        $this->assertSame(3.5, $response->json('data.reviews_avg_rating'));
-        $this->assertSame(2, $response->json('data.reviews_count'));
-        $responseReviews = collect($response->json('data.reviews'));
-        $responseReviewIds = $responseReviews->pluck('id')
-            ->all();
-        $expectedReviewIds = $reviews->pluck('id')
-            ->all();
-        $this->assertEqualsCanonicalizing($expectedReviewIds, $responseReviewIds);
-        $responseUserNames = $responseReviews->pluck('user_name')
-            ->all();
-        $this->assertEqualsCanonicalizing(['山田太郎', '佐藤花子'], $responseUserNames);
-    }
-
-    /**
      * 会員の番号を `user_id` に入れた正しい値を公開 API の書籍登録に送ると、`store()` がその会員を登録者にして書籍を作り、作った書籍を返すことを確かめる。
      *
      * @return void 返す値はない
@@ -425,6 +366,65 @@ class BookControllerTest extends TestCase
 
         $response->assertUnprocessable();
         $this->assertDatabaseCount('books', 0);
+    }
+
+    /**
+     * ジャンルとレビューのある書籍の番号を公開 API の書籍詳細に送ると、`show()` がその書籍をジャンル、投稿者名の付いたレビュー、平均評価、件数と一緒に返すことを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_show_returns_book_with_genres_and_reviews(): void
+    {
+        $genre = Genre::factory()
+            ->create();
+        $book = Book::factory()
+            ->hasAttached($genre)
+            ->create();
+        $lowerReviewerValues = [
+            'name' => '山田太郎',
+        ];
+        $higherReviewerValues = [
+            'name' => '佐藤花子',
+        ];
+        [$lowerReviewer, $higherReviewer] = User::factory()
+            ->count(2)
+            ->sequence($lowerReviewerValues, $higherReviewerValues)
+            ->create();
+        $lowerReviewValues = [
+            'user_id' => $lowerReviewer->id,
+            'book_id' => $book->id,
+            'rating' => 3,
+        ];
+        $higherReviewValues = [
+            'user_id' => $higherReviewer->id,
+            'book_id' => $book->id,
+            'rating' => 4,
+        ];
+        // レビューの投稿者を先にまとめて読んでいることを確かめるため、レビューを2件書く。
+        // 1件だけだと、投稿者を読み忘れても `AppServiceProvider` の設定のエラーにならず、気づけない。
+        $reviews = Review::factory()
+            ->count(2)
+            ->sequence($lowerReviewValues, $higherReviewValues)
+            ->create();
+
+        $response = $this->getJson("/api/v1/books/{$book->id}");
+
+        $response->assertOk();
+        $this->assertSame($book->id, $response->json('data.id'));
+        $responseGenreIds = collect($response->json('data.genres'))->pluck('id')
+            ->all();
+        $this->assertSame([$genre->id], $responseGenreIds);
+        $this->assertSame(3.5, $response->json('data.reviews_avg_rating'));
+        $this->assertSame(2, $response->json('data.reviews_count'));
+        $responseReviews = collect($response->json('data.reviews'));
+        $responseReviewIds = $responseReviews->pluck('id')
+            ->all();
+        $expectedReviewIds = $reviews->pluck('id')
+            ->all();
+        $this->assertEqualsCanonicalizing($expectedReviewIds, $responseReviewIds);
+        $responseUserNames = $responseReviews->pluck('user_name')
+            ->all();
+        $this->assertEqualsCanonicalizing(['山田太郎', '佐藤花子'], $responseUserNames);
     }
 
     /**
@@ -572,6 +572,18 @@ class BookControllerTest extends TestCase
     }
 
     /**
+     * 公開 API の書籍一覧の応答から書籍の番号を取り出し、入った順に返す。
+     *
+     * @param  TestResponse  $response  公開 API の書籍一覧の応答
+     * @return array<int, int> 応答に入った書籍の番号
+     */
+    private function responseBookIds(TestResponse $response): array
+    {
+        return collect($response->json('data'))->pluck('id')
+            ->all();
+    }
+
+    /**
      * 「小説」と「技術書」のジャンルを作り、この順に返す。
      *
      * @return array<int, Genre> 「小説」と「技術書」のジャンル
@@ -590,18 +602,6 @@ class BookControllerTest extends TestCase
             ->create($technicalGenreValues);
 
         return [$novelGenre, $technicalGenre];
-    }
-
-    /**
-     * 公開 API の書籍一覧の応答から書籍の番号を取り出し、入った順に返す。
-     *
-     * @param  TestResponse  $response  公開 API の書籍一覧の応答
-     * @return array<int, int> 応答に入った書籍の番号
-     */
-    private function responseBookIds(TestResponse $response): array
-    {
-        return collect($response->json('data'))->pluck('id')
-            ->all();
     }
 
     /**
@@ -628,22 +628,6 @@ class BookControllerTest extends TestCase
     }
 
     /**
-     * 渡した書籍の ISBN と登録者を変えずに更新する正しい値を用意し、渡した値で上書きして返す。
-     *
-     * @param  Book  $book  更新する書籍
-     * @param  array<string, mixed>  $overrides  規則を全部守った値から変える入力項目と値の組
-     * @return array<string, mixed> 公開 API の書籍更新で送る値
-     */
-    private function prepareUpdateValues(Book $book, array $overrides = []): array
-    {
-        $bookOverrides = [
-            'isbn' => $book->isbn,
-        ];
-
-        return $this->prepareStoreValues($book->user, array_merge($bookOverrides, $overrides));
-    }
-
-    /**
      * 渡したエラー番号と文を使って、データベースが保存を止めたときの例外を作って返す。
      *
      * @param  int  $errorCode  MySQL のエラー番号
@@ -657,5 +641,21 @@ class BookControllerTest extends TestCase
         $previous->errorInfo = ['HY000', $errorCode, $message];
 
         return new QueryException('mysql', 'insert into `book_genre`', [], $previous);
+    }
+
+    /**
+     * 渡した書籍の ISBN と登録者を変えずに更新する正しい値を用意し、渡した値で上書きして返す。
+     *
+     * @param  Book  $book  更新する書籍
+     * @param  array<string, mixed>  $overrides  規則を全部守った値から変える入力項目と値の組
+     * @return array<string, mixed> 公開 API の書籍更新で送る値
+     */
+    private function prepareUpdateValues(Book $book, array $overrides = []): array
+    {
+        $bookOverrides = [
+            'isbn' => $book->isbn,
+        ];
+
+        return $this->prepareStoreValues($book->user, array_merge($bookOverrides, $overrides));
     }
 }

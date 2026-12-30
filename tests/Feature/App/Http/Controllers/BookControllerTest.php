@@ -161,29 +161,6 @@ class BookControllerTest extends TestCase
     }
 
     /**
-     * 会員がタイトルを空にして登録すると、`store()` が書籍を作らないまま書籍登録の画面に戻すことを確かめる。
-     *
-     * @return void 返す値はない
-     */
-    public function test_store_rejects_invalid_values(): void
-    {
-        $member = User::factory()
-            ->create();
-        $overrides = [
-            'title' => '',
-        ];
-        $values = $this->prepareValues($overrides);
-
-        $response = $this->actingAs($member)
-            ->from('/books/create')
-            ->post('/books', $values);
-
-        $response->assertStatus(302);
-        $response->assertRedirect('/books/create');
-        $this->assertDatabaseCount('books', 0);
-    }
-
-    /**
      * 会員が書籍を登録し、入力チェックの後、保存する前に同じ ISBN の書籍が登録されると、`store()` が ISBN の欄の誤りにして書籍登録の画面に戻すことを確かめる。
      *
      * @return void 返す値はない
@@ -257,6 +234,29 @@ class BookControllerTest extends TestCase
             ->post('/books', $values);
 
         $response->assertInternalServerError();
+    }
+
+    /**
+     * 会員がタイトルを空にして登録すると、`store()` が書籍を作らないまま書籍登録の画面に戻すことを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_store_rejects_invalid_values(): void
+    {
+        $member = User::factory()
+            ->create();
+        $overrides = [
+            'title' => '',
+        ];
+        $values = $this->prepareValues($overrides);
+
+        $response = $this->actingAs($member)
+            ->from('/books/create')
+            ->post('/books', $values);
+
+        $response->assertStatus(302);
+        $response->assertRedirect('/books/create');
+        $this->assertDatabaseCount('books', 0);
     }
 
     /**
@@ -372,56 +372,6 @@ class BookControllerTest extends TestCase
     }
 
     /**
-     * 登録者でない会員が書籍を更新しようとすると、`update()` が書籍を変えないまま更新を拒むことを確かめる。
-     *
-     * @return void 返す値はない
-     */
-    public function test_update_forbids_other_user(): void
-    {
-        $overrides = [
-            'title' => '坊っちゃん',
-        ];
-        [$book, $values] = $this->prepareBookAndValues($overrides);
-        $otherUser = User::factory()
-            ->create();
-
-        $response = $this->actingAs($otherUser)
-            ->put("/books/{$book->id}", $values);
-
-        $expectedBook = [
-            'id' => $book->id,
-            'title' => $book->title,
-        ];
-        $response->assertForbidden();
-        $this->assertDatabaseHas('books', $expectedBook);
-    }
-
-    /**
-     * 登録者がタイトルを空にして更新すると、`update()` が書籍を変えないまま書籍編集の画面に戻すことを確かめる。
-     *
-     * @return void 返す値はない
-     */
-    public function test_update_rejects_invalid_values(): void
-    {
-        $overrides = [
-            'title' => '',
-        ];
-        [$book, $values] = $this->prepareBookAndValues($overrides);
-
-        $response = $this->actingAs($book->user)
-            ->from("/books/{$book->id}/edit")
-            ->put("/books/{$book->id}", $values);
-
-        $expectedBook = [
-            'id' => $book->id,
-            'title' => $book->title,
-        ];
-        $response->assertStatus(302);
-        $response->assertRedirect("/books/{$book->id}/edit");
-        $this->assertDatabaseHas('books', $expectedBook);
-    }
-
-    /**
      * 登録者が書籍を更新し、入力チェックの後、保存する前に同じ ISBN の書籍が登録されると、`update()` が ISBN の欄の誤りにして書籍編集の画面に戻すことを確かめる。
      *
      * @return void 返す値はない
@@ -489,6 +439,56 @@ class BookControllerTest extends TestCase
             ->put("/books/{$book->id}", $values);
 
         $response->assertInternalServerError();
+    }
+
+    /**
+     * 登録者でない会員が書籍を更新しようとすると、`update()` が書籍を変えないまま更新を拒むことを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_update_forbids_other_user(): void
+    {
+        $overrides = [
+            'title' => '坊っちゃん',
+        ];
+        [$book, $values] = $this->prepareBookAndValues($overrides);
+        $otherUser = User::factory()
+            ->create();
+
+        $response = $this->actingAs($otherUser)
+            ->put("/books/{$book->id}", $values);
+
+        $expectedBook = [
+            'id' => $book->id,
+            'title' => $book->title,
+        ];
+        $response->assertForbidden();
+        $this->assertDatabaseHas('books', $expectedBook);
+    }
+
+    /**
+     * 登録者がタイトルを空にして更新すると、`update()` が書籍を変えないまま書籍編集の画面に戻すことを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_update_rejects_invalid_values(): void
+    {
+        $overrides = [
+            'title' => '',
+        ];
+        [$book, $values] = $this->prepareBookAndValues($overrides);
+
+        $response = $this->actingAs($book->user)
+            ->from("/books/{$book->id}/edit")
+            ->put("/books/{$book->id}", $values);
+
+        $expectedBook = [
+            'id' => $book->id,
+            'title' => $book->title,
+        ];
+        $response->assertStatus(302);
+        $response->assertRedirect("/books/{$book->id}/edit");
+        $this->assertDatabaseHas('books', $expectedBook);
     }
 
     /**
@@ -568,6 +568,22 @@ class BookControllerTest extends TestCase
     }
 
     /**
+     * 渡したエラー番号と文を使って、データベースが保存を止めたときの例外を作って返す。
+     *
+     * @param  int  $errorCode  MySQL のエラー番号
+     * @param  string  $message  MySQL のエラーの文
+     * @return QueryException 作った例外
+     */
+    private function prepareQueryException(int $errorCode, string $message): QueryException
+    {
+        $previous = new PDOException($message);
+        // `QueryException` は MySQL のエラー番号を元の例外の `errorInfo` から写すので、元の例外に番号を入れる。
+        $previous->errorInfo = ['HY000', $errorCode, $message];
+
+        return new QueryException('mysql', 'insert into `book_genre`', [], $previous);
+    }
+
+    /**
      * 会員を1人作り、その会員が登録した書籍を作って返す。
      *
      * @return Book 作った書籍
@@ -610,21 +626,5 @@ class BookControllerTest extends TestCase
             ->attach($genre);
 
         return $book;
-    }
-
-    /**
-     * 渡したエラー番号と文を使って、データベースが保存を止めたときの例外を作って返す。
-     *
-     * @param  int  $errorCode  MySQL のエラー番号
-     * @param  string  $message  MySQL のエラーの文
-     * @return QueryException 作った例外
-     */
-    private function prepareQueryException(int $errorCode, string $message): QueryException
-    {
-        $previous = new PDOException($message);
-        // `QueryException` は MySQL のエラー番号を元の例外の `errorInfo` から写すので、元の例外に番号を入れる。
-        $previous->errorInfo = ['HY000', $errorCode, $message];
-
-        return new QueryException('mysql', 'insert into `book_genre`', [], $previous);
     }
 }

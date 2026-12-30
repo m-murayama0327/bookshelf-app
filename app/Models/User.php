@@ -46,26 +46,6 @@ class User extends Authenticatable
     ];
 
     /**
-     * 会員が登録した書籍を返す。
-     *
-     * @return HasMany 会員が登録した書籍の一覧
-     */
-    public function books(): HasMany
-    {
-        return $this->hasMany(Book::class);
-    }
-
-    /**
-     * 会員が書いたレビューを返す。
-     *
-     * @return HasMany 会員が書いたレビューの一覧
-     */
-    public function reviews(): HasMany
-    {
-        return $this->hasMany(Review::class);
-    }
-
-    /**
      * 会員がお気に入りにした書籍を返す。
      *
      * @return BelongsToMany 会員がお気に入りにした書籍の一覧
@@ -78,6 +58,16 @@ class User extends Authenticatable
     }
 
     /**
+     * 会員が登録した書籍を返す。
+     *
+     * @return HasMany 会員が登録した書籍の一覧
+     */
+    public function books(): HasMany
+    {
+        return $this->hasMany(Book::class);
+    }
+
+    /**
      * 会員がいいねしたレビューを返す。
      *
      * @return BelongsToMany 会員がいいねしたレビューの一覧
@@ -86,5 +76,15 @@ class User extends Authenticatable
     {
         // Laravel が名前から決める `review_user` ではなく要件で決まった `review_likes` のテーブルを使うため、中間のテーブルの名前を渡す。
         return $this->belongsToMany(Review::class, 'review_likes');
+    }
+
+    /**
+     * 会員が書いたレビューを返す。
+     *
+     * @return HasMany 会員が書いたレビューの一覧
+     */
+    public function reviews(): HasMany
+    {
+        return $this->hasMany(Review::class);
     }
 }

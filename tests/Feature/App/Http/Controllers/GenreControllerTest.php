@@ -93,29 +93,6 @@ class GenreControllerTest extends TestCase
     }
 
     /**
-     * 会員が名前を空にして登録すると、`store()` がジャンルを作らないままジャンル登録の画面に戻すことを確かめる。
-     *
-     * @return void 返す値はない
-     */
-    public function test_store_rejects_invalid_values(): void
-    {
-        $member = User::factory()
-            ->create();
-        $overrides = [
-            'name' => '',
-        ];
-        $values = $this->prepareValues($overrides);
-
-        $response = $this->actingAs($member)
-            ->from('/genres/create')
-            ->post('/genres', $values);
-
-        $response->assertStatus(302);
-        $response->assertRedirect('/genres/create');
-        $this->assertDatabaseCount('genres', 0);
-    }
-
-    /**
      * 会員がジャンルを登録し、入力チェックの後、保存する前に同じ名前のジャンルが登録されると、`store()` が名前の欄の誤りにしてジャンル登録の画面に戻すことを確かめる。
      *
      * @return void 返す値はない
@@ -145,6 +122,29 @@ class GenreControllerTest extends TestCase
         ];
         $response->assertRedirect('/genres/create');
         $response->assertSessionHasErrors($expectedErrors);
+    }
+
+    /**
+     * 会員が名前を空にして登録すると、`store()` がジャンルを作らないままジャンル登録の画面に戻すことを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_store_rejects_invalid_values(): void
+    {
+        $member = User::factory()
+            ->create();
+        $overrides = [
+            'name' => '',
+        ];
+        $values = $this->prepareValues($overrides);
+
+        $response = $this->actingAs($member)
+            ->from('/genres/create')
+            ->post('/genres', $values);
+
+        $response->assertStatus(302);
+        $response->assertRedirect('/genres/create');
+        $this->assertDatabaseCount('genres', 0);
     }
 
     /**
@@ -269,38 +269,6 @@ class GenreControllerTest extends TestCase
     }
 
     /**
-     * ジャンルがあるときに、会員がそのジャンルの名前を空にして更新すると、`update()` が名前を変えないままジャンル編集の画面に戻すことを確かめる。
-     *
-     * @return void 返す値はない
-     */
-    public function test_update_rejects_invalid_values(): void
-    {
-        $member = User::factory()
-            ->create();
-        $genreValues = [
-            'name' => '小説',
-        ];
-        $genre = Genre::factory()
-            ->create($genreValues);
-        $overrides = [
-            'name' => '',
-        ];
-        $values = $this->prepareValues($overrides);
-
-        $response = $this->actingAs($member)
-            ->from("/genres/{$genre->id}/edit")
-            ->put("/genres/{$genre->id}", $values);
-
-        $expectedGenre = [
-            'id' => $genre->id,
-            'name' => '小説',
-        ];
-        $response->assertStatus(302);
-        $response->assertRedirect("/genres/{$genre->id}/edit");
-        $this->assertDatabaseHas('genres', $expectedGenre);
-    }
-
-    /**
      * 会員がジャンルの名前を変え、入力チェックの後、保存する前にほかのジャンルが同じ名前になると、`update()` が名前の欄の誤りにしてジャンル編集の画面に戻すことを確かめる。
      *
      * @return void 返す値はない
@@ -338,6 +306,38 @@ class GenreControllerTest extends TestCase
         ];
         $response->assertRedirect("/genres/{$genre->id}/edit");
         $response->assertSessionHasErrors($expectedErrors);
+    }
+
+    /**
+     * ジャンルがあるときに、会員がそのジャンルの名前を空にして更新すると、`update()` が名前を変えないままジャンル編集の画面に戻すことを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_update_rejects_invalid_values(): void
+    {
+        $member = User::factory()
+            ->create();
+        $genreValues = [
+            'name' => '小説',
+        ];
+        $genre = Genre::factory()
+            ->create($genreValues);
+        $overrides = [
+            'name' => '',
+        ];
+        $values = $this->prepareValues($overrides);
+
+        $response = $this->actingAs($member)
+            ->from("/genres/{$genre->id}/edit")
+            ->put("/genres/{$genre->id}", $values);
+
+        $expectedGenre = [
+            'id' => $genre->id,
+            'name' => '小説',
+        ];
+        $response->assertStatus(302);
+        $response->assertRedirect("/genres/{$genre->id}/edit");
+        $this->assertDatabaseHas('genres', $expectedGenre);
     }
 
     /**

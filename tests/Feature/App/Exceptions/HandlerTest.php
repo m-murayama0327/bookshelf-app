@@ -51,6 +51,24 @@ class HandlerTest extends TestCase
     }
 
     /**
+     * `Accept` で画面を求めるログインしていない人が `/api/user` に送っても、`shouldReturnJson()` で認証の誤りが JSON で返ることを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_api_unauthenticated_error_returns_json_for_html_accept(): void
+    {
+        // `api/` で始まる URL では `Accept` に関係なく JSON が返ることを確かめるため、`Accept` で画面を求める。
+        $headers = [
+            'Accept' => 'text/html',
+        ];
+
+        $response = $this->get('/api/user', $headers);
+
+        $response->assertUnauthorized();
+        $response->assertHeader('Content-Type', 'application/json');
+    }
+
+    /**
      * `Accept` で画面を求める人が公開 API の書籍一覧に誤った値を送っても、`shouldReturnJson()` で入力の誤りが JSON で返ることを確かめる。
      *
      * @return void 返す値はない
@@ -68,24 +86,6 @@ class HandlerTest extends TestCase
         $response = $this->get('/api/v1/books?'.http_build_query($query), $headers);
 
         $response->assertUnprocessable();
-        $response->assertHeader('Content-Type', 'application/json');
-    }
-
-    /**
-     * `Accept` で画面を求めるログインしていない人が `/api/user` に送っても、`shouldReturnJson()` で認証の誤りが JSON で返ることを確かめる。
-     *
-     * @return void 返す値はない
-     */
-    public function test_api_unauthenticated_error_returns_json_for_html_accept(): void
-    {
-        // `api/` で始まる URL では `Accept` に関係なく JSON が返ることを確かめるため、`Accept` で画面を求める。
-        $headers = [
-            'Accept' => 'text/html',
-        ];
-
-        $response = $this->get('/api/user', $headers);
-
-        $response->assertUnauthorized();
         $response->assertHeader('Content-Type', 'application/json');
     }
 

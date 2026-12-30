@@ -47,22 +47,6 @@ class BookController extends Controller
     }
 
     /**
-     * 書籍詳細の JSON を返す。
-     *
-     * @param  Book  $book  URL の番号で引いた書籍
-     * @return BookResource 書籍の JSON
-     */
-    public function show(Book $book): BookResource
-    {
-        // ルートの番号で引いた書籍には平均評価と件数が付かないため、書籍一覧と同じ `withRatingSummary()` で読み直す。
-        $book = Book::with(['genres', 'reviews.user'])
-            ->withRatingSummary()
-            ->findOrFail($book->id);
-
-        return new BookResource($book);
-    }
-
-    /**
      * 送られた番号の会員を登録者にして書籍を作り、作った書籍の JSON を返す。
      *
      * @param  StoreBookRequest  $request  入力チェックを通った公開 API の書籍登録の入力
@@ -109,6 +93,22 @@ class BookController extends Controller
         return (new BookResource($book))
             ->response()
             ->setStatusCode(201);
+    }
+
+    /**
+     * 書籍詳細の JSON を返す。
+     *
+     * @param  Book  $book  URL の番号で引いた書籍
+     * @return BookResource 書籍の JSON
+     */
+    public function show(Book $book): BookResource
+    {
+        // ルートの番号で引いた書籍には平均評価と件数が付かないため、書籍一覧と同じ `withRatingSummary()` で読み直す。
+        $book = Book::with(['genres', 'reviews.user'])
+            ->withRatingSummary()
+            ->findOrFail($book->id);
+
+        return new BookResource($book);
     }
 
     /**

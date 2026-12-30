@@ -21,8 +21,7 @@ class CreateBooksTableTest extends TestCase
      */
     public function test_base_values_are_accepted(): void
     {
-        [$owner, $otherUser] = User::factory()->count(2)->create();
-        $row = $this->bookRow($owner->id);
+        [$row, $otherUser] = $this->prepareRow();
         $error = null;
 
         try {
@@ -48,7 +47,8 @@ class CreateBooksTableTest extends TestCase
      */
     public function test_missing_user_is_rejected(): void
     {
-        $row = $this->bookRow(User::max('id') + 1);
+        [$row] = $this->prepareRow();
+        $row['user_id'] = User::max('id') + 1;
         $exception = null;
 
         try {
@@ -69,8 +69,7 @@ class CreateBooksTableTest extends TestCase
      */
     public function test_duplicate_isbn_is_rejected(): void
     {
-        $owner = User::factory()->create();
-        $row = $this->bookRow($owner->id);
+        [$row] = $this->prepareRow();
         Book::insert($row);
         $exception = null;
 
@@ -92,18 +91,18 @@ class CreateBooksTableTest extends TestCase
      */
     public function test_user_with_books_cannot_be_deleted(): void
     {
-        $owner = User::factory()->create();
-        Book::insert($this->bookRow($owner->id));
+        [$row] = $this->prepareRow();
+        Book::insert($row);
         $exception = null;
 
         try {
-            User::where('id', $owner->id)->delete();
+            User::where('id', $row['user_id'])->delete();
         } catch (Throwable $caught) {
             $exception = $caught;
         }
 
         $remainingUser = [
-            'id' => $owner->id,
+            'id' => $row['user_id'],
         ];
         $this->assertInstanceOf(QueryException::class, $exception);
         $this->assertStringContainsString('foreign key constraint fails', $exception->getMessage());
@@ -118,15 +117,15 @@ class CreateBooksTableTest extends TestCase
      */
     public function test_max_length_description_is_inserted(): void
     {
-        $owner = User::factory()->create();
         $description = str_repeat('𠮷', 10000);
         $overrides = [
             'description' => $description,
         ];
+        [$row] = $this->prepareRow($overrides);
         $error = null;
 
         try {
-            Book::insert($this->bookRow($owner->id, $overrides));
+            Book::insert($row);
         } catch (Throwable $caught) {
             $error = $caught->getMessage();
         }
@@ -142,15 +141,15 @@ class CreateBooksTableTest extends TestCase
      */
     public function test_max_length_image_url_is_inserted(): void
     {
-        $owner = User::factory()->create();
         $imageUrl = 'https://example.com/'.str_repeat('𠮷', 2048 - 20);
         $overrides = [
             'image_url' => $imageUrl,
         ];
+        [$row] = $this->prepareRow($overrides);
         $error = null;
 
         try {
-            Book::insert($this->bookRow($owner->id, $overrides));
+            Book::insert($row);
         } catch (Throwable $caught) {
             $error = $caught->getMessage();
         }
@@ -166,7 +165,10 @@ class CreateBooksTableTest extends TestCase
      */
     public function test_null_user_id_is_rejected(): void
     {
-        $row = $this->bookRow(null);
+        $overrides = [
+            'user_id' => null,
+        ];
+        [$row] = $this->prepareRow($overrides);
         $exception = null;
 
         try {
@@ -187,11 +189,10 @@ class CreateBooksTableTest extends TestCase
      */
     public function test_null_title_is_rejected(): void
     {
-        $owner = User::factory()->create();
         $overrides = [
             'title' => null,
         ];
-        $row = $this->bookRow($owner->id, $overrides);
+        [$row] = $this->prepareRow($overrides);
         $exception = null;
 
         try {
@@ -212,11 +213,10 @@ class CreateBooksTableTest extends TestCase
      */
     public function test_null_author_is_rejected(): void
     {
-        $owner = User::factory()->create();
         $overrides = [
             'author' => null,
         ];
-        $row = $this->bookRow($owner->id, $overrides);
+        [$row] = $this->prepareRow($overrides);
         $exception = null;
 
         try {
@@ -237,11 +237,10 @@ class CreateBooksTableTest extends TestCase
      */
     public function test_null_isbn_is_rejected(): void
     {
-        $owner = User::factory()->create();
         $overrides = [
             'isbn' => null,
         ];
-        $row = $this->bookRow($owner->id, $overrides);
+        [$row] = $this->prepareRow($overrides);
         $exception = null;
 
         try {
@@ -262,11 +261,10 @@ class CreateBooksTableTest extends TestCase
      */
     public function test_null_published_date_is_rejected(): void
     {
-        $owner = User::factory()->create();
         $overrides = [
             'published_date' => null,
         ];
-        $row = $this->bookRow($owner->id, $overrides);
+        [$row] = $this->prepareRow($overrides);
         $exception = null;
 
         try {
@@ -304,16 +302,18 @@ class CreateBooksTableTest extends TestCase
     }
 
     /**
-     * `books` のテーブルの決まりを全部守った1行に、渡した値を上書きして返す。
+     * 会員を2件入れ、1件目の会員の番号を入れた `books` の1行に渡した値を上書きして、2件目の会員と一緒に返す。
      *
-     * @param  int|null  $userId  行の `user_id` に入れる会員の番号（空にするときは null）
      * @param  array<string, mixed>  $overrides  決まりを全部守った1行から変えるカラムと値の組
-     * @return array<string, mixed> `books` に入れる1行のカラムと値の組
+     * @return array{0: array<string, mixed>, 1: User} `books` に入れる1行のカラムと値の組と、書籍を登録していない会員
      */
-    private function bookRow(?int $userId, array $overrides = []): array
+    private function prepareRow(array $overrides = []): array
     {
-        $row = [
-            'user_id' => $userId,
+        [$owner, $otherUser] = User::factory()
+            ->count(2)
+            ->create();
+        $validValues = [
+            'user_id' => $owner->id,
             // 上限の長さでも入ることを基準の行で試すため、`title` と `author` を上限の255文字にする。
             'title' => str_repeat('あ', 255),
             'author' => str_repeat('い', 255),
@@ -323,7 +323,8 @@ class CreateBooksTableTest extends TestCase
             'description' => null,
             'image_url' => null,
         ];
+        $row = array_merge($validValues, $overrides);
 
-        return array_merge($row, $overrides);
+        return [$row, $otherUser];
     }
 }

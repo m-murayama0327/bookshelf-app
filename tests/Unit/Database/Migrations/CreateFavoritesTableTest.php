@@ -4,7 +4,6 @@ namespace Tests\Unit\Database\Migrations;
 
 use App\Models\Book;
 use App\Models\User;
-use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -23,23 +22,22 @@ class CreateFavoritesTableTest extends TestCase
      */
     public function test_base_values_are_accepted(): void
     {
-        [$users, $books] = $this->createUsersAndBooks();
-        $row = ['user_id' => $users[0]->id, 'book_id' => $books[0]->id];
+        [$row, $otherUser, $otherBook] = $this->prepareRow();
         $error = null;
 
         try {
             DB::table('favorites')->insert($row);
-            User::where('id', $users[1]->id)->delete();
-            Book::where('id', $books[1]->id)->delete();
+            User::where('id', $otherUser->id)->delete();
+            Book::where('id', $otherBook->id)->delete();
         } catch (Throwable $caught) {
             $error = $caught->getMessage();
         }
 
         $deletedUser = [
-            'id' => $users[1]->id,
+            'id' => $otherUser->id,
         ];
         $deletedBook = [
-            'id' => $books[1]->id,
+            'id' => $otherBook->id,
         ];
         $favoriteCount = DB::table('favorites')
             ->count();
@@ -57,26 +55,22 @@ class CreateFavoritesTableTest extends TestCase
      */
     public function test_favorites_are_deleted_with_book(): void
     {
-        [$users, $books] = $this->createUsersAndBooks();
-        $row = [
-            'user_id' => $users[0]->id,
-            'book_id' => $books[0]->id,
-        ];
+        [$row] = $this->prepareRow();
         DB::table('favorites')
             ->insert($row);
         $error = null;
 
         try {
-            Book::where('id', $books[0]->id)->delete();
+            Book::where('id', $row['book_id'])->delete();
         } catch (Throwable $caught) {
             $error = $caught->getMessage();
         }
 
         $deletedFavorite = [
-            'book_id' => $books[0]->id,
+            'book_id' => $row['book_id'],
         ];
         $deletedBook = [
-            'id' => $books[0]->id,
+            'id' => $row['book_id'],
         ];
         $this->assertNull($error);
         $this->assertDatabaseMissing('favorites', $deletedFavorite);
@@ -90,8 +84,8 @@ class CreateFavoritesTableTest extends TestCase
      */
     public function test_missing_user_is_rejected(): void
     {
-        [, $books] = $this->createUsersAndBooks();
-        $row = ['user_id' => User::max('id') + 1, 'book_id' => $books[0]->id];
+        [$row] = $this->prepareRow();
+        $row['user_id'] = User::max('id') + 1;
         $exception = null;
 
         try {
@@ -114,8 +108,8 @@ class CreateFavoritesTableTest extends TestCase
      */
     public function test_missing_book_is_rejected(): void
     {
-        [$users] = $this->createUsersAndBooks();
-        $row = ['user_id' => $users[0]->id, 'book_id' => Book::max('id') + 1];
+        [$row] = $this->prepareRow();
+        $row['book_id'] = Book::max('id') + 1;
         $exception = null;
 
         try {
@@ -138,8 +132,7 @@ class CreateFavoritesTableTest extends TestCase
      */
     public function test_duplicate_user_book_pair_is_rejected(): void
     {
-        [$users, $books] = $this->createUsersAndBooks();
-        $row = ['user_id' => $users[0]->id, 'book_id' => $books[0]->id];
+        [$row] = $this->prepareRow();
         DB::table('favorites')->insert($row);
         $exception = null;
 
@@ -163,25 +156,18 @@ class CreateFavoritesTableTest extends TestCase
      */
     public function test_user_with_favorites_cannot_be_deleted(): void
     {
-        [$favoritingUser, $owner] = User::factory()->count(2)->create();
-        // 書籍を2件目の会員の書籍にするのは、書籍の `user_id` の外部キーではなく、`favorites` の `user_id` の外部キーで止まることを見分けるため。
-        $bookValues = [
-            'user_id' => $owner->id,
-        ];
-        $book = Book::factory()
-            ->create($bookValues);
-        $row = ['user_id' => $favoritingUser->id, 'book_id' => $book->id];
+        [$row] = $this->prepareRow();
         DB::table('favorites')->insert($row);
         $exception = null;
 
         try {
-            User::where('id', $favoritingUser->id)->delete();
+            User::where('id', $row['user_id'])->delete();
         } catch (Throwable $caught) {
             $exception = $caught;
         }
 
         $remainingUser = [
-            'id' => $favoritingUser->id,
+            'id' => $row['user_id'],
         ];
         $this->assertInstanceOf(QueryException::class, $exception);
         $this->assertStringContainsString('foreign key constraint fails', $exception->getMessage());
@@ -196,8 +182,10 @@ class CreateFavoritesTableTest extends TestCase
      */
     public function test_null_user_id_is_rejected(): void
     {
-        [, $books] = $this->createUsersAndBooks();
-        $row = ['user_id' => null, 'book_id' => $books[0]->id];
+        $overrides = [
+            'user_id' => null,
+        ];
+        [$row] = $this->prepareRow($overrides);
         $exception = null;
 
         try {
@@ -220,8 +208,10 @@ class CreateFavoritesTableTest extends TestCase
      */
     public function test_null_book_id_is_rejected(): void
     {
-        [$users] = $this->createUsersAndBooks();
-        $row = ['user_id' => $users[0]->id, 'book_id' => null];
+        $overrides = [
+            'book_id' => null,
+        ];
+        [$row] = $this->prepareRow($overrides);
         $exception = null;
 
         try {
@@ -257,20 +247,27 @@ class CreateFavoritesTableTest extends TestCase
     }
 
     /**
-     * 会員を2件入れ、1件目の会員の書籍を2件入れて返す。
+     * 会員と書籍を2件ずつ入れ、1件目の会員と書籍の番号を入れた `favorites` の1行に渡した値を上書きして、2件目の会員と書籍と一緒に返す。
      *
-     * @return array{0: Collection<int, User>, 1: Collection<int, Book>} 入れた2件の会員と2件の書籍
+     * @param  array<string, mixed>  $overrides  決まりを全部守った1行から変えるカラムと値の組
+     * @return array{0: array<string, mixed>, 1: User, 2: Book} `favorites` に入れる1行のカラムと値の組と、`favorites` の行のない会員と書籍
      */
-    private function createUsersAndBooks(): array
+    private function prepareRow(array $overrides = []): array
     {
-        $users = User::factory()->count(2)->create();
-        $bookValues = [
-            'user_id' => $users[0]->id,
-        ];
-        $books = Book::factory()
+        [$favoritingUser, $otherUser] = User::factory()
             ->count(2)
-            ->create($bookValues);
+            ->create();
+        // マイグレーションの誤りでお気に入りのある会員を消せるようになったらテストが失敗するようにするため、書籍はほかの会員のものにする。
+        // 同じ会員のものにすると、書籍の外部キーで会員を消せず、誤りに気づけない。
+        [$book, $otherBook] = Book::factory()
+            ->count(2)
+            ->create();
+        $validValues = [
+            'user_id' => $favoritingUser->id,
+            'book_id' => $book->id,
+        ];
+        $row = array_merge($validValues, $overrides);
 
-        return [$users, $books];
+        return [$row, $otherUser, $otherBook];
     }
 }

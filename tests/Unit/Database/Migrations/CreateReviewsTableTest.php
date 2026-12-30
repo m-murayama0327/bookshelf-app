@@ -22,20 +22,13 @@ class CreateReviewsTableTest extends TestCase
      */
     public function test_base_values_are_accepted(): void
     {
-        [$owner, $otherUser] = User::factory()->count(2)->create();
-        $bookValues = [
-            'user_id' => $owner->id,
-        ];
-        $books = Book::factory()
-            ->count(2)
-            ->create($bookValues);
-        $row = $this->reviewRow($owner->id, $books[0]->id);
+        [$row, $otherUser, $otherBook] = $this->prepareRow();
         $error = null;
 
         try {
             Review::insert($row);
             User::where('id', $otherUser->id)->delete();
-            Book::where('id', $books[1]->id)->delete();
+            Book::where('id', $otherBook->id)->delete();
         } catch (Throwable $caught) {
             $error = $caught->getMessage();
         }
@@ -44,7 +37,7 @@ class CreateReviewsTableTest extends TestCase
             'id' => $otherUser->id,
         ];
         $deletedBook = [
-            'id' => $books[1]->id,
+            'id' => $otherBook->id,
         ];
         $this->assertNull($error);
         $this->assertDatabaseMissing('users', $deletedUser);
@@ -60,21 +53,21 @@ class CreateReviewsTableTest extends TestCase
      */
     public function test_reviews_are_deleted_with_book(): void
     {
-        $book = Book::factory()->create();
-        Review::insert($this->reviewRow($book->user_id, $book->id));
+        [$row] = $this->prepareRow();
+        Review::insert($row);
         $error = null;
 
         try {
-            Book::where('id', $book->id)->delete();
+            Book::where('id', $row['book_id'])->delete();
         } catch (Throwable $caught) {
             $error = $caught->getMessage();
         }
 
         $deletedReview = [
-            'book_id' => $book->id,
+            'book_id' => $row['book_id'],
         ];
         $deletedBook = [
-            'id' => $book->id,
+            'id' => $row['book_id'],
         ];
         $this->assertNull($error);
         $this->assertDatabaseMissing('reviews', $deletedReview);
@@ -88,8 +81,8 @@ class CreateReviewsTableTest extends TestCase
      */
     public function test_missing_user_is_rejected(): void
     {
-        $book = Book::factory()->create();
-        $row = $this->reviewRow(User::max('id') + 1, $book->id);
+        [$row] = $this->prepareRow();
+        $row['user_id'] = User::max('id') + 1;
         $exception = null;
 
         try {
@@ -110,8 +103,8 @@ class CreateReviewsTableTest extends TestCase
      */
     public function test_missing_book_is_rejected(): void
     {
-        $reviewer = User::factory()->create();
-        $row = $this->reviewRow($reviewer->id, Book::max('id') + 1);
+        [$row] = $this->prepareRow();
+        $row['book_id'] = Book::max('id') + 1;
         $exception = null;
 
         try {
@@ -132,8 +125,7 @@ class CreateReviewsTableTest extends TestCase
      */
     public function test_duplicate_user_book_pair_is_rejected(): void
     {
-        $book = Book::factory()->create();
-        $row = $this->reviewRow($book->user_id, $book->id);
+        [$row] = $this->prepareRow();
         Review::insert($row);
         $exception = null;
 
@@ -155,25 +147,18 @@ class CreateReviewsTableTest extends TestCase
      */
     public function test_user_with_reviews_cannot_be_deleted(): void
     {
-        // 書籍を登録した会員は `books` の外部キーでも消せないため、書籍を登録していない2件目の会員がレビューを書いた行で確かめる。
-        [$owner, $reviewer] = User::factory()->count(2)->create();
-        $bookValues = [
-            'user_id' => $owner->id,
-        ];
-        $book = Book::factory()
-            ->create($bookValues);
-        $row = $this->reviewRow($reviewer->id, $book->id);
+        [$row] = $this->prepareRow();
         Review::insert($row);
         $exception = null;
 
         try {
-            User::where('id', $reviewer->id)->delete();
+            User::where('id', $row['user_id'])->delete();
         } catch (Throwable $caught) {
             $exception = $caught;
         }
 
         $remainingUser = [
-            'id' => $reviewer->id,
+            'id' => $row['user_id'],
         ];
         $this->assertInstanceOf(QueryException::class, $exception);
         $this->assertStringContainsString('foreign key constraint fails', $exception->getMessage());
@@ -188,14 +173,14 @@ class CreateReviewsTableTest extends TestCase
      */
     public function test_maximum_rating_is_inserted(): void
     {
-        $book = Book::factory()->create();
         $overrides = [
             'rating' => 5,
         ];
+        [$row] = $this->prepareRow($overrides);
         $error = null;
 
         try {
-            Review::insert($this->reviewRow($book->user_id, $book->id, $overrides));
+            Review::insert($row);
         } catch (Throwable $caught) {
             $error = $caught->getMessage();
         }
@@ -213,15 +198,15 @@ class CreateReviewsTableTest extends TestCase
      */
     public function test_max_length_comment_is_inserted(): void
     {
-        $book = Book::factory()->create();
         $comment = str_repeat('𠮷', 10000);
         $overrides = [
             'comment' => $comment,
         ];
+        [$row] = $this->prepareRow($overrides);
         $error = null;
 
         try {
-            Review::insert($this->reviewRow($book->user_id, $book->id, $overrides));
+            Review::insert($row);
         } catch (Throwable $caught) {
             $error = $caught->getMessage();
         }
@@ -237,11 +222,14 @@ class CreateReviewsTableTest extends TestCase
      */
     public function test_null_user_id_is_rejected(): void
     {
-        $book = Book::factory()->create();
+        $overrides = [
+            'user_id' => null,
+        ];
+        [$row] = $this->prepareRow($overrides);
         $exception = null;
 
         try {
-            Review::insert($this->reviewRow(null, $book->id));
+            Review::insert($row);
         } catch (Throwable $caught) {
             $exception = $caught;
         }
@@ -258,11 +246,14 @@ class CreateReviewsTableTest extends TestCase
      */
     public function test_null_book_id_is_rejected(): void
     {
-        $reviewer = User::factory()->create();
+        $overrides = [
+            'book_id' => null,
+        ];
+        [$row] = $this->prepareRow($overrides);
         $exception = null;
 
         try {
-            Review::insert($this->reviewRow($reviewer->id, null));
+            Review::insert($row);
         } catch (Throwable $caught) {
             $exception = $caught;
         }
@@ -279,14 +270,14 @@ class CreateReviewsTableTest extends TestCase
      */
     public function test_null_rating_is_rejected(): void
     {
-        $book = Book::factory()->create();
         $overrides = [
             'rating' => null,
         ];
+        [$row] = $this->prepareRow($overrides);
         $exception = null;
 
         try {
-            Review::insert($this->reviewRow($book->user_id, $book->id, $overrides));
+            Review::insert($row);
         } catch (Throwable $caught) {
             $exception = $caught;
         }
@@ -303,14 +294,14 @@ class CreateReviewsTableTest extends TestCase
      */
     public function test_zero_rating_is_rejected(): void
     {
-        $book = Book::factory()->create();
         $overrides = [
             'rating' => 0,
         ];
+        [$row] = $this->prepareRow($overrides);
         $exception = null;
 
         try {
-            Review::insert($this->reviewRow($book->user_id, $book->id, $overrides));
+            Review::insert($row);
         } catch (Throwable $caught) {
             $exception = $caught;
         }
@@ -327,14 +318,14 @@ class CreateReviewsTableTest extends TestCase
      */
     public function test_rating_above_five_is_rejected(): void
     {
-        $book = Book::factory()->create();
         $overrides = [
             'rating' => 6,
         ];
+        [$row] = $this->prepareRow($overrides);
         $exception = null;
 
         try {
-            Review::insert($this->reviewRow($book->user_id, $book->id, $overrides));
+            Review::insert($row);
         } catch (Throwable $caught) {
             $exception = $caught;
         }
@@ -368,24 +359,31 @@ class CreateReviewsTableTest extends TestCase
     }
 
     /**
-     * `reviews` のテーブルの決まりを全部守った1行に、渡した値を上書きして返す。
+     * 会員と書籍を2件ずつ入れ、1件目の会員と書籍の番号を入れた `reviews` の1行に渡した値を上書きして、2件目の会員と書籍と一緒に返す。
      *
-     * @param  int|null  $userId  行の `user_id` に入れる会員の番号（空にするときは null）
-     * @param  int|null  $bookId  行の `book_id` に入れる書籍の番号（空にするときは null）
      * @param  array<string, mixed>  $overrides  決まりを全部守った1行から変えるカラムと値の組
-     * @return array<string, mixed> `reviews` に入れる1行のカラムと値の組
+     * @return array{0: array<string, mixed>, 1: User, 2: Book} `reviews` に入れる1行のカラムと値の組と、`reviews` の行のない会員と書籍
      */
-    private function reviewRow(?int $userId, ?int $bookId, array $overrides = []): array
+    private function prepareRow(array $overrides = []): array
     {
-        $row = [
-            'user_id' => $userId,
-            'book_id' => $bookId,
+        [$reviewer, $otherUser] = User::factory()
+            ->count(2)
+            ->create();
+        // マイグレーションの誤りでレビューのある会員を消せるようになったらテストが失敗するようにするため、書籍はほかの会員のものにする。
+        // 同じ会員のものにすると、書籍の外部キーで会員を消せず、誤りに気づけない。
+        [$book, $otherBook] = Book::factory()
+            ->count(2)
+            ->create();
+        $validValues = [
+            'user_id' => $reviewer->id,
+            'book_id' => $book->id,
             // 下限の値でも入ることを基準の行で試すため、`rating` を下限の1にする。
             'rating' => 1,
             // 空にできるカラムが空でも入ることを基準の行で試すため、`comment` を空にする。
             'comment' => null,
         ];
+        $row = array_merge($validValues, $overrides);
 
-        return array_merge($row, $overrides);
+        return [$row, $otherUser, $otherBook];
     }
 }

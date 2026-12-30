@@ -31,7 +31,7 @@ class StoreBookRequestTest extends TestCase
      *
      * @return void 返す値はない
      */
-    public function test_title_of_255_chars_passes(): void
+    public function test_rules_pass_valid_values(): void
     {
         $values = $this->prepareValues();
 

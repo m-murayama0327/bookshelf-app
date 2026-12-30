@@ -64,11 +64,11 @@ class CreateNewUserTest extends TestCase
         $input = $this->validInput();
         // 一意の制約の違反を受け止めない誤りがあるとテストが落ちるため、確かめの後で会員を書き込む直前に同じメールアドレスの会員を入れる。
         $registerSameEmail = function (User $user): void {
-            $takenEmail = [
+            $otherUserValues = [
                 'email' => $user->email,
             ];
             $otherUser = User::factory()
-                ->make($takenEmail);
+                ->make($otherUserValues);
             $otherUser->saveQuietly();
         };
         User::creating($registerSameEmail);

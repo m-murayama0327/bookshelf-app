@@ -139,10 +139,10 @@ class CreateReviewLikesTableTest extends TestCase
      */
     public function test_user_with_review_likes_cannot_be_deleted(): void
     {
-        [$liker, $reviewer] = User::factory()->count(2)->create();
+        [$liker, $owner] = User::factory()->count(2)->create();
         // 書籍とレビューを2件目の会員のものにするのは、書籍とレビューの `user_id` の外部キーではなく、`review_likes` の `user_id` の外部キーで止まることを見分けるため。
-        $book = Book::factory()->create(['user_id' => $reviewer->id]);
-        $review = Review::factory()->create(['user_id' => $reviewer->id, 'book_id' => $book->id]);
+        $book = Book::factory()->create(['user_id' => $owner->id]);
+        $review = Review::factory()->create(['user_id' => $owner->id, 'book_id' => $book->id]);
         $row = ['user_id' => $liker->id, 'review_id' => $review->id];
         DB::table('review_likes')->insert($row);
         $exception = null;

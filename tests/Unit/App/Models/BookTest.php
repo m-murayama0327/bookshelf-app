@@ -266,12 +266,12 @@ class BookTest extends TestCase
     {
         [$reviewedBook, $unreviewedBook] = $this->prepareRatedBooks([2, null]);
         // 平均でなく1件目か最大の評価を付ける誤りがあるとテストが落ちるため、1冊に評価の違うレビューを2件付ける。
-        $secondReview = [
+        $secondReviewValues = [
             'book_id' => $reviewedBook->id,
             'rating' => 4,
         ];
         Review::factory()
-            ->create($secondReview);
+            ->create($secondReviewValues);
 
         $books = Book::withRatingSummary()
             ->orderBy('id')
@@ -439,12 +439,12 @@ class BookTest extends TestCase
             $book = Book::factory()
                 ->create();
             if ($rating !== null) {
-                $review = [
+                $reviewValues = [
                     'book_id' => $book->id,
                     'rating' => $rating,
                 ];
                 Review::factory()
-                    ->create($review);
+                    ->create($reviewValues);
             }
 
             return $book;

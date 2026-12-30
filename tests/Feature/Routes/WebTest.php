@@ -242,10 +242,10 @@ class WebTest extends TestCase
      */
     public function test_member_reaches_reviews_store(): void
     {
-        $member = User::factory()->create();
+        $reviewer = User::factory()->create();
         $book = Book::factory()->create();
 
-        $response = $this->actingAs($member)->post("/books/{$book->id}/reviews", ['rating' => 4, 'comment' => '面白かった']);
+        $response = $this->actingAs($reviewer)->post("/books/{$book->id}/reviews", ['rating' => 4, 'comment' => '面白かった']);
 
         $response->assertRedirect("/books/{$book->id}");
     }

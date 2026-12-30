@@ -38,17 +38,17 @@ class BookResourceTest extends TestCase
         $createdBook = Book::factory()
             ->hasAttached($genre)
             ->create($bookValues);
-        $lowerReview = [
+        $lowerReviewValues = [
             'book_id' => $createdBook->id,
             'rating' => 4,
         ];
-        $higherReview = [
+        $higherReviewValues = [
             'book_id' => $createdBook->id,
             'rating' => 5,
         ];
         Review::factory()
             ->count(2)
-            ->sequence($lowerReview, $higherReview)
+            ->sequence($lowerReviewValues, $higherReviewValues)
             ->create();
         $book = Book::with('genres')
             ->withRatingSummary()

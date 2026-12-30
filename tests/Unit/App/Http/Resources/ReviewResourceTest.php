@@ -19,13 +19,13 @@ class ReviewResourceTest extends TestCase
      */
     public function test_to_array_returns_review_items(): void
     {
-        $userValues = [
+        $reviewerValues = [
             'name' => '山田太郎',
         ];
-        $user = User::factory()
-            ->create($userValues);
+        $reviewer = User::factory()
+            ->create($reviewerValues);
         $reviewValues = [
-            'user_id' => $user->id,
+            'user_id' => $reviewer->id,
             'rating' => 4,
             'comment' => '面白かった',
             'created_at' => '2026-12-20 10:00:00',

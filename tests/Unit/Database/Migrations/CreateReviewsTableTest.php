@@ -22,9 +22,9 @@ class CreateReviewsTableTest extends TestCase
      */
     public function test_base_values_are_accepted(): void
     {
-        [$reviewer, $otherUser] = User::factory()->count(2)->create();
-        $books = Book::factory()->count(2)->create(['user_id' => $reviewer->id]);
-        $row = $this->reviewRow($reviewer->id, $books[0]->id);
+        [$owner, $otherUser] = User::factory()->count(2)->create();
+        $books = Book::factory()->count(2)->create(['user_id' => $owner->id]);
+        $row = $this->reviewRow($owner->id, $books[0]->id);
         $error = null;
 
         try {
@@ -93,8 +93,8 @@ class CreateReviewsTableTest extends TestCase
      */
     public function test_missing_book_is_rejected(): void
     {
-        $user = User::factory()->create();
-        $row = $this->reviewRow($user->id, Book::max('id') + 1);
+        $reviewer = User::factory()->create();
+        $row = $this->reviewRow($reviewer->id, Book::max('id') + 1);
         $exception = null;
 
         try {
@@ -226,11 +226,11 @@ class CreateReviewsTableTest extends TestCase
      */
     public function test_null_book_id_is_rejected(): void
     {
-        $user = User::factory()->create();
+        $reviewer = User::factory()->create();
         $exception = null;
 
         try {
-            Review::insert($this->reviewRow($user->id, null));
+            Review::insert($this->reviewRow($reviewer->id, null));
         } catch (Throwable $caught) {
             $exception = $caught;
         }

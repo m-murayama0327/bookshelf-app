@@ -32,22 +32,22 @@ class BookControllerTest extends TestCase
             ->count(10)
             ->create();
         [$ratedBook, $otherRatedBook] = $books;
-        $lowerReview = [
+        $lowerReviewValues = [
             'book_id' => $ratedBook->id,
             'rating' => 3,
         ];
-        $higherReview = [
+        $higherReviewValues = [
             'book_id' => $ratedBook->id,
             'rating' => 4,
         ];
         // 全部の書籍のレビューをまとめて数える誤りがあると1冊目の平均評価と件数が変わってテストが落ちるため、ほかの書籍にもレビューを書く。
-        $otherBookReview = [
+        $otherBookReviewValues = [
             'book_id' => $otherRatedBook->id,
             'rating' => 5,
         ];
         Review::factory()
             ->count(3)
-            ->sequence($lowerReview, $higherReview, $otherBookReview)
+            ->sequence($lowerReviewValues, $higherReviewValues, $otherBookReviewValues)
             ->create();
 
         $response = $this->getJson('/api/v1/books');
@@ -286,12 +286,12 @@ class BookControllerTest extends TestCase
             ->count(2)
             ->sequence($lowerReviewerValues, $higherReviewerValues)
             ->create();
-        $lowerReview = [
+        $lowerReviewValues = [
             'user_id' => $lowerReviewer->id,
             'book_id' => $book->id,
             'rating' => 3,
         ];
-        $higherReview = [
+        $higherReviewValues = [
             'user_id' => $higherReviewer->id,
             'book_id' => $book->id,
             'rating' => 4,
@@ -299,7 +299,7 @@ class BookControllerTest extends TestCase
         // レビューの投稿者を一緒に読み忘れる誤りがあると、2件以上を読んだレビューでは `AppServiceProvider` が止めた遅延読み込みのエラーになってテストが落ちるため、レビューを2件書く。
         $reviews = Review::factory()
             ->count(2)
-            ->sequence($lowerReview, $higherReview)
+            ->sequence($lowerReviewValues, $higherReviewValues)
             ->create();
 
         $response = $this->getJson("/api/v1/books/{$book->id}");
@@ -435,17 +435,17 @@ class BookControllerTest extends TestCase
     {
         $book = Book::factory()
             ->create();
-        $lowerReview = [
+        $lowerReviewValues = [
             'book_id' => $book->id,
             'rating' => 3,
         ];
-        $higherReview = [
+        $higherReviewValues = [
             'book_id' => $book->id,
             'rating' => 4,
         ];
         Review::factory()
             ->count(2)
-            ->sequence($lowerReview, $higherReview)
+            ->sequence($lowerReviewValues, $higherReviewValues)
             ->create();
         $overrides = [
             'title' => '坊っちゃん',

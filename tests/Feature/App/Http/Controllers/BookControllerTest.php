@@ -251,7 +251,7 @@ class BookControllerTest extends TestCase
      *
      * @return void 返す値はない
      */
-    public function test_edit_forbids_non_owner(): void
+    public function test_edit_forbids_other_user(): void
     {
         $book = $this->prepareOwnedBook();
         $otherUser = User::factory()->create();
@@ -282,7 +282,7 @@ class BookControllerTest extends TestCase
      *
      * @return void 返す値はない
      */
-    public function test_update_forbids_non_owner(): void
+    public function test_update_forbids_other_user(): void
     {
         [$book, $values] = $this->prepareBookAndValues(['title' => '坊っちゃん']);
         $otherUser = User::factory()->create();
@@ -403,7 +403,7 @@ class BookControllerTest extends TestCase
      *
      * @return void 返す値はない
      */
-    public function test_destroy_forbids_non_owner(): void
+    public function test_destroy_forbids_other_user(): void
     {
         $book = $this->prepareBookWithGenre();
         $otherUser = User::factory()->create();

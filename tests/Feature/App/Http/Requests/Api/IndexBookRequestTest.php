@@ -313,11 +313,11 @@ class IndexBookRequestTest extends TestCase
     private function prepareValues(array $overrides = [], bool $hasGenre = true): array
     {
         if ($hasGenre) {
-            $genre = [
+            $genreValues = [
                 'id' => 1,
             ];
             Genre::factory()
-                ->create($genre);
+                ->create($genreValues);
         }
         $values = [
             'genre' => 1,

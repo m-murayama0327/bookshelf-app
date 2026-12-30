@@ -17,7 +17,7 @@ class ReviewPolicyTest extends TestCase
      *
      * @return void 返す値はない
      */
-    public function test_update_allows_owner(): void
+    public function test_update_allows_reviewer(): void
     {
         $review = Review::factory()->create();
         $policy = new ReviewPolicy;
@@ -48,7 +48,7 @@ class ReviewPolicyTest extends TestCase
      *
      * @return void 返す値はない
      */
-    public function test_delete_allows_owner(): void
+    public function test_delete_allows_reviewer(): void
     {
         $review = Review::factory()->create();
         $policy = new ReviewPolicy;

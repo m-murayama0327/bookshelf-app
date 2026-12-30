@@ -190,11 +190,11 @@ class UpdateBookRequestTest extends TestCase
      */
     private function prepareBookAndValues(array $overrides = []): array
     {
-        $genre = [
+        $genreValues = [
             'id' => 1,
         ];
         Genre::factory()
-            ->create($genre);
+            ->create($genreValues);
         $bookValues = [
             'isbn' => '9784167158057',
         ];

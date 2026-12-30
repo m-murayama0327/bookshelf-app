@@ -29,7 +29,7 @@ class Handler extends ExceptionHandler
             //
         });
 
-        $renderApiNotFound = function (NotFoundHttpException $e, Request $request) {
+        $renderApiNotFound = function (NotFoundHttpException $exception, Request $request) {
             if ($request->is('api/v1/books/*')) {
                 $body = [
                     'message' => 'この番号の書籍が見つからないため、番号を確かめてください。',

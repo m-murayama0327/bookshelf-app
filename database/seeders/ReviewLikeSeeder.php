@@ -21,13 +21,13 @@ class ReviewLikeSeeder extends Seeder
     {
         $emails = ['yamada@example.com', 'suzuki@example.com', 'tanaka@example.com', 'sato@example.com', 'takahashi@example.com'];
         $userIdsByEmail = User::whereIn('email', $emails)->pluck('id', 'email');
-        $ring = collect($emails)->map(fn (string $email) => $userIdsByEmail[$email]);
+        $userIds = collect($emails)->map(fn (string $email) => $userIdsByEmail[$email]);
 
         DB::transaction(fn () => Review::orderBy('id')->get()->each(
             fn (Review $review, int $index) => $review->likedByUsers()->syncWithoutDetaching(
                 collect([1, 2, 3])
                     ->take($index % 4)
-                    ->map(fn (int $step) => $ring[($ring->search($review->user_id) + $step) % $ring->count()])
+                    ->map(fn (int $step) => $userIds[($userIds->search($review->user_id) + $step) % $userIds->count()])
                     ->all()
             )
         ));

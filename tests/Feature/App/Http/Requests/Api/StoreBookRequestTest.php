@@ -168,17 +168,17 @@ class StoreBookRequestTest extends TestCase
      */
     private function prepareValues(array $overrides = [], bool $hasOwner = true): array
     {
-        $genre = [
+        $genreValues = [
             'id' => 1,
         ];
         Genre::factory()
-            ->create($genre);
+            ->create($genreValues);
         if ($hasOwner) {
-            $owner = [
+            $ownerValues = [
                 'id' => 1,
             ];
             User::factory()
-                ->create($owner);
+                ->create($ownerValues);
         }
         $values = [
             'title' => str_repeat('あ', 255),

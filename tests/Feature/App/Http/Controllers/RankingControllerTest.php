@@ -25,12 +25,12 @@ class RankingControllerTest extends TestCase
 
         $response->assertOk();
         $response->assertViewIs('ranking.index');
-        $passedBookIds = $response->viewData('rankedBooks')
+        $shownBookIds = $response->viewData('rankedBooks')
             ->pluck('id')
             ->all();
         $bookIds = $books->pluck('id')
             ->all();
-        $this->assertEqualsCanonicalizing($bookIds, $passedBookIds);
+        $this->assertEqualsCanonicalizing($bookIds, $shownBookIds);
     }
 
     /**
@@ -48,11 +48,11 @@ class RankingControllerTest extends TestCase
 
         $response->assertOk();
         $response->assertViewIs('ranking.index');
-        $passedBookIds = $response->viewData('rankedBooks')
+        $shownBookIds = $response->viewData('rankedBooks')
             ->pluck('id')
             ->all();
-        $this->assertCount(10, $passedBookIds);
-        $this->assertNotContains($lowestRatedBook->id, $passedBookIds);
+        $this->assertCount(10, $shownBookIds);
+        $this->assertNotContains($lowestRatedBook->id, $shownBookIds);
     }
 
     /**
@@ -66,12 +66,12 @@ class RankingControllerTest extends TestCase
         $createReviewedBook = function (int $rating) {
             $book = Book::factory()
                 ->create();
-            $review = [
+            $reviewValues = [
                 'book_id' => $book->id,
                 'rating' => $rating,
             ];
             Review::factory()
-                ->create($review);
+                ->create($reviewValues);
 
             return $book;
         };

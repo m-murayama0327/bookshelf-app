@@ -21,15 +21,15 @@ class ReviewControllerTest extends TestCase
      */
     public function test_store_redirects_to_book(): void
     {
-        $member = User::factory()->create();
+        $reviewer = User::factory()->create();
         $book = Book::factory()->create();
         $values = $this->prepareValues();
 
-        $response = $this->actingAs($member)->post("/books/{$book->id}/reviews", $values);
+        $response = $this->actingAs($reviewer)->post("/books/{$book->id}/reviews", $values);
 
         $response->assertStatus(302);
         $response->assertRedirect("/books/{$book->id}");
-        $this->assertDatabaseHas('reviews', ['user_id' => $member->id, 'book_id' => $book->id, 'rating' => 4, 'comment' => '面白かった']);
+        $this->assertDatabaseHas('reviews', ['user_id' => $reviewer->id, 'book_id' => $book->id, 'rating' => 4, 'comment' => '面白かった']);
         $response->assertSessionHas('success', 'レビューを投稿しました。');
     }
 
@@ -119,7 +119,7 @@ class ReviewControllerTest extends TestCase
      *
      * @return void 返す値はない
      */
-    public function test_edit_shows_form_to_owner(): void
+    public function test_edit_shows_form_to_reviewer(): void
     {
         $review = Review::factory()->create();
 
@@ -150,7 +150,7 @@ class ReviewControllerTest extends TestCase
      *
      * @return void 返す値はない
      */
-    public function test_update_redirects_owner_to_book(): void
+    public function test_update_redirects_reviewer_to_book(): void
     {
         $review = Review::factory()->create(['rating' => 3, 'comment' => '普通だった']);
         $values = $this->prepareValues();
@@ -202,7 +202,7 @@ class ReviewControllerTest extends TestCase
      *
      * @return void 返す値はない
      */
-    public function test_destroy_redirects_owner_to_book(): void
+    public function test_destroy_redirects_reviewer_to_book(): void
     {
         $review = Review::factory()->create();
         // アプリがほかのレビューまで消したらこのテストが失敗するようにするため、消さないレビューを1件用意する。

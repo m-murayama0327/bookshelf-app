@@ -76,9 +76,9 @@ class ReviewTest extends TestCase
         $reviewedBook = Book::factory()->create(['user_id' => $owner->id, 'id' => max($owner->id, $firstBook->id) + 1]);
         $review = Review::factory()->create(['user_id' => $owner->id, 'book_id' => $reviewedBook->id]);
 
-        $book = $review->book;
+        $returnedBook = $review->book;
 
-        $this->assertSame($reviewedBook->id, $book?->id);
+        $this->assertSame($reviewedBook->id, $returnedBook?->id);
     }
 
     /**
@@ -89,10 +89,10 @@ class ReviewTest extends TestCase
     public function test_liked_by_users_returns_liking_users(): void
     {
         // いいねした会員をレビューを書いた会員と別にするのは、`likedByUsers()` がいいねした会員の代わりに書いた会員を返す誤りを見分けるため。
-        [$reviewer, $liker] = User::factory()->count(2)->create();
-        $book = Book::factory()->create(['user_id' => $reviewer->id]);
+        [$owner, $liker] = User::factory()->count(2)->create();
+        $book = Book::factory()->create(['user_id' => $owner->id]);
         // レビューの番号を会員の番号と違う値にするのは、`likedByUsers()` が会員の番号とレビューの番号を取り違えて探す誤りを見分けるため。
-        $review = Review::factory()->create(['user_id' => $reviewer->id, 'book_id' => $book->id, 'id' => $liker->id + 1]);
+        $review = Review::factory()->create(['user_id' => $owner->id, 'book_id' => $book->id, 'id' => $liker->id + 1]);
         DB::table('review_likes')->insert(['user_id' => $liker->id, 'review_id' => $review->id]);
 
         $likedByUsers = $review->likedByUsers;
@@ -108,11 +108,11 @@ class ReviewTest extends TestCase
      */
     public function test_liked_by_users_excludes_other_reviews_likes(): void
     {
-        [$reviewer, $liker] = User::factory()->count(2)->create();
-        $book = Book::factory()->create(['user_id' => $reviewer->id]);
-        $likedReview = Review::factory()->create(['user_id' => $reviewer->id, 'book_id' => $book->id]);
-        $review = Review::factory()->create(['user_id' => $liker->id, 'book_id' => $book->id]);
-        DB::table('review_likes')->insert(['user_id' => $liker->id, 'review_id' => $likedReview->id]);
+        [$owner, $reviewer] = User::factory()->count(2)->create();
+        $book = Book::factory()->create(['user_id' => $owner->id]);
+        $likedReview = Review::factory()->create(['user_id' => $owner->id, 'book_id' => $book->id]);
+        $review = Review::factory()->create(['user_id' => $reviewer->id, 'book_id' => $book->id]);
+        DB::table('review_likes')->insert(['user_id' => $reviewer->id, 'review_id' => $likedReview->id]);
 
         $likedByUsers = $review->likedByUsers;
 

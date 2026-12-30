@@ -22,11 +22,11 @@ class FavoriteControllerTest extends TestCase
      */
     public function test_index_shows_all_favorites_when_ten_exist(): void
     {
-        $member = User::factory()
+        $favoritingUser = User::factory()
             ->create();
-        $booksByDay = $this->prepareFavoriteBooksByDay($member);
+        $booksByDay = $this->prepareFavoriteBooksByDay($favoritingUser);
 
-        $response = $this->actingAs($member)
+        $response = $this->actingAs($favoritingUser)
             ->get('/favorites');
 
         $response->assertOk();
@@ -47,12 +47,12 @@ class FavoriteControllerTest extends TestCase
      */
     public function test_index_shows_ten_favorites_when_eleven_exist(): void
     {
-        $member = User::factory()
+        $favoritingUser = User::factory()
             ->create();
-        $booksByDay = $this->prepareFavoriteBooksByDay($member, 11);
+        $booksByDay = $this->prepareFavoriteBooksByDay($favoritingUser, 11);
         $oldestBook = $booksByDay[1];
 
-        $response = $this->actingAs($member)
+        $response = $this->actingAs($favoritingUser)
             ->get('/favorites');
 
         $response->assertOk();
@@ -71,10 +71,10 @@ class FavoriteControllerTest extends TestCase
      */
     public function test_index_excludes_other_users_favorites(): void
     {
-        [$member, $otherUser] = User::factory()
+        [$member, $favoritingUser] = User::factory()
             ->count(2)
             ->create();
-        $this->prepareFavoriteBooksByDay($otherUser);
+        $this->prepareFavoriteBooksByDay($favoritingUser);
 
         $response = $this->actingAs($member)
             ->get('/favorites');
@@ -91,7 +91,7 @@ class FavoriteControllerTest extends TestCase
      */
     public function test_index_orders_same_time_by_larger_book_id(): void
     {
-        $member = User::factory()
+        $favoritingUser = User::factory()
             ->create();
         [$smallerIdBook, $largerIdBook] = Book::factory()
             ->count(2)
@@ -100,10 +100,10 @@ class FavoriteControllerTest extends TestCase
         $favoriteDate = [
             'created_at' => '2026-12-01 10:00:00',
         ];
-        $member->favoriteBooks()
+        $favoritingUser->favoriteBooks()
             ->attach([$smallerIdBook->id, $largerIdBook->id], $favoriteDate);
 
-        $response = $this->actingAs($member)
+        $response = $this->actingAs($favoritingUser)
             ->get('/favorites');
 
         $response->assertOk();

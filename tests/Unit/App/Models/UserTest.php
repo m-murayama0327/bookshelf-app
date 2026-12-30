@@ -69,9 +69,9 @@ class UserTest extends TestCase
      */
     public function test_reviews_excludes_other_users_reviews(): void
     {
-        [$user, $reviewer] = User::factory()->count(2)->create();
-        $book = Book::factory()->create(['user_id' => $reviewer->id]);
-        Review::factory()->create(['user_id' => $reviewer->id, 'book_id' => $book->id]);
+        [$user, $owner] = User::factory()->count(2)->create();
+        $book = Book::factory()->create(['user_id' => $owner->id]);
+        Review::factory()->create(['user_id' => $owner->id, 'book_id' => $book->id]);
 
         $reviews = $user->reviews;
 
@@ -109,9 +109,9 @@ class UserTest extends TestCase
      */
     public function test_favorite_books_excludes_other_users_favorites(): void
     {
-        [$user, $favoritingUser] = User::factory()->count(2)->create();
-        $book = Book::factory()->create(['user_id' => $favoritingUser->id]);
-        DB::table('favorites')->insert(['user_id' => $favoritingUser->id, 'book_id' => $book->id]);
+        [$user, $owner] = User::factory()->count(2)->create();
+        $book = Book::factory()->create(['user_id' => $owner->id]);
+        DB::table('favorites')->insert(['user_id' => $owner->id, 'book_id' => $book->id]);
 
         $favoriteBooks = $user->favoriteBooks;
 
@@ -126,10 +126,10 @@ class UserTest extends TestCase
     public function test_liked_reviews_returns_liked_reviews(): void
     {
         // レビューを書いた会員をいいねした会員と別にするのは、`likedReviews()` がいいねしたレビューの代わりに書いたレビューを返す誤りを見分けるため。
-        [$user, $reviewer] = User::factory()->count(2)->create();
-        $book = Book::factory()->create(['user_id' => $reviewer->id]);
+        [$user, $owner] = User::factory()->count(2)->create();
+        $book = Book::factory()->create(['user_id' => $owner->id]);
         // レビューの番号を会員の番号と違う値にするのは、`likedReviews()` が会員の番号とレビューの番号を取り違えて探す誤りを見分けるため。
-        $review = Review::factory()->create(['user_id' => $reviewer->id, 'book_id' => $book->id, 'id' => $reviewer->id + 1]);
+        $review = Review::factory()->create(['user_id' => $owner->id, 'book_id' => $book->id, 'id' => $owner->id + 1]);
         DB::table('review_likes')->insert(['user_id' => $user->id, 'review_id' => $review->id]);
 
         $likedReviews = $user->likedReviews;

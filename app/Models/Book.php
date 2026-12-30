@@ -39,7 +39,9 @@ class Book extends Model
      */
     public function genres(): BelongsToMany
     {
-        return $this->belongsToMany(Genre::class);
+        // データベースは並べ方を指定しない行の順を決めないため、開くたびに同じ並びになるようにジャンルを番号の小さい順に並べる。
+        return $this->belongsToMany(Genre::class)
+            ->orderBy('id');
     }
 
     /**
@@ -49,7 +51,9 @@ class Book extends Model
      */
     public function reviews(): HasMany
     {
-        return $this->hasMany(Review::class);
+        // データベースは並べ方を指定しない行の順を決めないため、開くたびに同じ並びになるようにレビューを番号の小さい順に並べる。
+        return $this->hasMany(Review::class)
+            ->orderBy('id');
     }
 
     /**

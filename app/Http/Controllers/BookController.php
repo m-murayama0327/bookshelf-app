@@ -41,7 +41,14 @@ class BookController extends Controller
      */
     public function create(): View
     {
-        return view('books.create', ['genres' => Genre::all()]);
+        // データベースは並べ方を指定しない行の順を決めないため、開くたびに同じ並びになるようにジャンルを番号の小さい順に並べる。
+        $genres = Genre::orderBy('id')
+            ->get();
+        $viewData = [
+            'genres' => $genres,
+        ];
+
+        return view('books.create', $viewData);
     }
 
     /**
@@ -102,7 +109,15 @@ class BookController extends Controller
     {
         $this->authorize('update', $book);
 
-        return view('books.edit', ['book' => $book, 'genres' => Genre::all()]);
+        // データベースは並べ方を指定しない行の順を決めないため、開くたびに同じ並びになるようにジャンルを番号の小さい順に並べる。
+        $genres = Genre::orderBy('id')
+            ->get();
+        $viewData = [
+            'book' => $book,
+            'genres' => $genres,
+        ];
+
+        return view('books.edit', $viewData);
     }
 
     /**

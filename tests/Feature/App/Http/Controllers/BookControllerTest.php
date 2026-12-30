@@ -513,19 +513,16 @@ class BookControllerTest extends TestCase
      * 送る値が選ぶジャンルを作り、書籍の入力の規則を全部守った値に、渡した値を上書きして返す。
      *
      * @param  array<string, mixed>  $overrides  規則を全部守った値から変える入力項目と値の組
-     * @param  bool  $hasSelectedGenre  送る値が選ぶジャンルを作るか
      * @return array<string, mixed> 書籍の登録で送る値
      */
-    private function prepareValues(array $overrides = [], bool $hasSelectedGenre = true): array
+    private function prepareValues(array $overrides = []): array
     {
         // テストごとにどの項目も止まらない状態から1つだけ変えて試せるように、送る値が選ぶジャンルも値と一緒にここで作る。
-        if ($hasSelectedGenre) {
-            $genreValues = [
-                'id' => 1,
-            ];
-            Genre::factory()
-                ->create($genreValues);
-        }
+        $genreValues = [
+            'id' => 1,
+        ];
+        Genre::factory()
+            ->create($genreValues);
 
         $values = [
             'title' => '吾輩は猫である',

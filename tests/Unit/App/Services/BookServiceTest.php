@@ -227,15 +227,14 @@ class BookServiceTest extends TestCase
     }
 
     /**
-     * 渡す値が選ぶジャンルを作り、書籍を作れる値に、渡した値を上書きして返す。
+     * 渡す値が選ぶジャンルを作り、書籍を作れる値を返す。
      *
-     * @param  array<string, mixed>  $overrides  書籍を作れる値から変える項目と値の組
      * @param  bool  $hasSelectedGenre  渡す値が選ぶジャンルを作るか
      * @return array<string, mixed> `create()` に渡す値
      */
-    private function prepareValues(array $overrides = [], bool $hasSelectedGenre = true): array
+    private function prepareValues(bool $hasSelectedGenre = true): array
     {
-        // テストごとに書籍を作れる状態から1つだけ変えて試せるように、渡す値が選ぶジャンルも値と一緒にここで作る。
+        // 選んだジャンルがないときの動きも試せるように、ジャンルを作るかを引数で選べるようにする。
         if ($hasSelectedGenre) {
             $genreValues = [
                 'id' => 1,
@@ -244,7 +243,7 @@ class BookServiceTest extends TestCase
                 ->create($genreValues);
         }
 
-        $values = [
+        return [
             'title' => '吾輩は猫である',
             'author' => '夏目漱石',
             'isbn' => '9784167158057',
@@ -253,8 +252,6 @@ class BookServiceTest extends TestCase
             'image_url' => 'https://placehold.co/200x300/e2e8f0/475569?text=1',
             'genres' => [1],
         ];
-
-        return array_merge($values, $overrides);
     }
 
     /**

@@ -240,6 +240,34 @@ class ValidatesBookTest extends TestCase
     }
 
     /**
+     * ISBN が配列だと、`isbn` が `string` で止まることを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_array_isbn_gets_isbn_error(): void
+    {
+        $values = $this->prepareValues(['isbn' => ['9784167158057']]);
+
+        $rejectingRules = $this->rejectingRules($values);
+
+        $this->assertContains('String', $rejectingRules['isbn'] ?? []);
+    }
+
+    /**
+     * ISBN が数値だと、`isbn` が `string` で止まることを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_integer_isbn_gets_isbn_error(): void
+    {
+        $values = $this->prepareValues(['isbn' => 9784167158058]);
+
+        $rejectingRules = $this->rejectingRules($values);
+
+        $this->assertContains('String', $rejectingRules['isbn'] ?? []);
+    }
+
+    /**
      * 出版日が空だと、`published_date` が `required` で止まることを確かめる。
      *
      * @return void 返す値はない
@@ -254,7 +282,7 @@ class ValidatesBookTest extends TestCase
     }
 
     /**
-     * 出版日が日付でないと、`published_date` が `date` で止まることを確かめる。
+     * 出版日が日付でないと、`published_date` が `date_format` で止まることを確かめる。
      *
      * @return void 返す値はない
      */
@@ -264,7 +292,21 @@ class ValidatesBookTest extends TestCase
 
         $rejectingRules = $this->rejectingRules($values);
 
-        $this->assertContains('Date', $rejectingRules['published_date'] ?? []);
+        $this->assertContains('DateFormat', $rejectingRules['published_date'] ?? []);
+    }
+
+    /**
+     * 出版日の年が5桁だと、`published_date` が `date_format` で止まることを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_published_date_with_five_digit_year_gets_published_date_error(): void
+    {
+        $values = $this->prepareValues(['published_date' => '12026-12-15']);
+
+        $rejectingRules = $this->rejectingRules($values);
+
+        $this->assertContains('DateFormat', $rejectingRules['published_date'] ?? []);
     }
 
     /**
@@ -413,10 +455,11 @@ class ValidatesBookTest extends TestCase
             'author.string' => '著者は文字で入力してください。',
             'author.max' => '著者は255文字以内で入力してください。',
             'isbn.required' => 'ISBNを入力してください。',
+            'isbn.string' => 'ISBNは13桁の数字で入力してください。',
             'isbn.digits' => 'ISBNは13桁の数字で入力してください。',
             'isbn.unique' => 'このISBNはすでに登録されているため、別のISBNを入力してください。',
             'published_date.required' => '出版日を入力してください。',
-            'published_date.date' => '出版日は正しい日付で入力してください。',
+            'published_date.date_format' => '出版日は正しい日付で入力してください。',
             'description.string' => '説明は文字で入力してください。',
             'description.max' => '説明は10000文字以内で入力してください。',
             'image_url.url' => '画像URLはURLの形で入力してください。',

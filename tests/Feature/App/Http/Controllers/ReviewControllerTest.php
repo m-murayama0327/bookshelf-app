@@ -5,7 +5,9 @@ namespace Tests\Feature\App\Http\Controllers;
 use App\Models\Book;
 use App\Models\Review;
 use App\Models\User;
+use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use PDOException;
 use Tests\TestCase;
 
 class ReviewControllerTest extends TestCase
@@ -85,6 +87,31 @@ class ReviewControllerTest extends TestCase
         $response->assertNotFound();
         $this->assertDatabaseCount('reviews', 0);
         $response->assertSee('ページが見つからないため、書籍一覧から探し直してください。');
+    }
+
+    /**
+     * 書籍の削除でも2件目のレビューでもない理由でデータベースに止められたときに、会員が書籍にレビューを投稿すると、`store()` がサーバーのエラーを返すことを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_store_rethrows_other_query_exception(): void
+    {
+        $member = User::factory()
+            ->create();
+        $book = Book::factory()
+            ->create();
+        $values = $this->prepareValues();
+        // どの例外でも 404 の画面を返す誤りがあるとテストが落ちるため、外部キーの制約の違反でない例外を投げさせる。
+        $message = 'Deadlock found when trying to get lock';
+        $previous = new PDOException($message);
+        $previous->errorInfo = ['40001', 1213, $message];
+        $exception = new QueryException('mysql', 'insert into `reviews`', [], $previous);
+        Review::creating(fn () => throw $exception);
+
+        $response = $this->actingAs($member)
+            ->post("/books/{$book->id}/reviews", $values);
+
+        $response->assertInternalServerError();
     }
 
     /**

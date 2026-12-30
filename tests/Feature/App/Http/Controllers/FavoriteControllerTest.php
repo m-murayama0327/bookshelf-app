@@ -176,6 +176,30 @@ class FavoriteControllerTest extends TestCase
     }
 
     /**
+     * 書籍の削除ではない理由でデータベースに止められたときに、会員がお気に入りのボタンを押すと、`toggle()` がサーバーのエラーを返すことを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_toggle_rethrows_other_query_exception(): void
+    {
+        [$favoritingUser, $book] = $this->prepareFavoritingUserAndBook();
+        // どの例外でも 404 の画面を返す誤りがあるとテストが落ちるため、外部キーの制約の違反でない例外を投げさせる。
+        $message = 'Deadlock found when trying to get lock';
+        $previous = new PDOException($message);
+        $previous->errorInfo = ['40001', 1213, $message];
+        $exception = new QueryException('mysql', 'insert into `favorites`', [], $previous);
+        $this->mock(FavoriteService::class)
+            ->shouldReceive('toggle')
+            ->andThrow($exception);
+
+        $response = $this->actingAs($favoritingUser)
+            ->from("/books/{$book->id}")
+            ->post("/books/{$book->id}/favorites");
+
+        $response->assertInternalServerError();
+    }
+
+    /**
      * 書籍を作って足した日を変えながら会員のお気に入りに足し、足した日を鍵にした書籍を返す。
      *
      * @param  User  $favoritingUser  書籍をお気に入りに足す会員

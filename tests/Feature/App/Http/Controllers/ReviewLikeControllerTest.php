@@ -69,6 +69,30 @@ class ReviewLikeControllerTest extends TestCase
     }
 
     /**
+     * レビューの削除ではない理由でデータベースに止められたときに、会員がいいねを押すと、`toggle()` がサーバーのエラーを返すことを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_toggle_rethrows_other_query_exception(): void
+    {
+        [$liker, $review] = $this->prepareLikerAndReview();
+        // どの例外でも 404 の画面を返す誤りがあるとテストが落ちるため、外部キーの制約の違反でない例外を投げさせる。
+        $message = 'Deadlock found when trying to get lock';
+        $previous = new PDOException($message);
+        $previous->errorInfo = ['40001', 1213, $message];
+        $exception = new QueryException('mysql', 'insert into `review_likes`', [], $previous);
+        $this->mock(ReviewLikeService::class)
+            ->shouldReceive('toggle')
+            ->andThrow($exception);
+
+        $response = $this->actingAs($liker)
+            ->from("/books/{$review->book_id}")
+            ->post("/reviews/{$review->id}/like");
+
+        $response->assertInternalServerError();
+    }
+
+    /**
      * いいねを押す会員といいねされるレビューを1件ずつ作って返す。
      *
      * @return array{0: User, 1: Review} いいねを押す会員と、いいねされるレビュー

@@ -5,9 +5,11 @@ namespace Tests\Feature\App\Http\Controllers;
 use App\Models\Book;
 use App\Models\Genre;
 use App\Models\User;
+use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use PDOException;
 use Tests\TestCase;
 
 class GenreControllerTest extends TestCase
@@ -293,6 +295,30 @@ class GenreControllerTest extends TestCase
         $response->assertRedirect('/genres');
         $this->assertDatabaseHas('genres', ['id' => $genre->id]);
         $response->assertSessionHas('error', '書籍が紐付いているジャンルは削除できません。');
+    }
+
+    /**
+     * 書籍の紐付けではない理由でデータベースに止められたときに、会員が書籍の紐付いていないジャンルを削除すると、`destroy()` がサーバーのエラーを返すことを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_destroy_rethrows_other_query_exception(): void
+    {
+        $member = User::factory()
+            ->create();
+        $genre = Genre::factory()
+            ->create();
+        // どの例外でも書籍が紐付いていると伝える誤りがあるとテストが落ちるため、外部キーの制約の違反でない例外を投げさせる。
+        $message = 'Deadlock found when trying to get lock';
+        $previous = new PDOException($message);
+        $previous->errorInfo = ['40001', 1213, $message];
+        $exception = new QueryException('mysql', 'delete from `genres`', [], $previous);
+        Genre::deleting(fn () => throw $exception);
+
+        $response = $this->actingAs($member)
+            ->delete("/genres/{$genre->id}");
+
+        $response->assertInternalServerError();
     }
 
     /**

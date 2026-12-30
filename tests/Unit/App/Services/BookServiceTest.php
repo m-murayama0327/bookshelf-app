@@ -70,20 +70,29 @@ class BookServiceTest extends TestCase
     }
 
     /**
-     * タイトルだけを変えて更新すると、`update()` が書籍の行をロックしてから、ジャンルの紐付けを残したままタイトルを変えることを確かめる。
+     * ジャンルのほかの値を変えて更新すると、`update()` が書籍の行をロックしてから、ジャンルの紐付けを残したまま渡した値に変えることを確かめる。
      *
      * @return void 返す値はない
      */
     public function test_update_updates_book_and_keeps_unchanged_genre(): void
     {
-        [$book, $values] = $this->prepareBookAndValues(['title' => '坊っちゃん']);
+        [$book, $values] = $this->prepareBookAndValues(['title' => '坊っちゃん', 'isbn' => '9784101010021']);
         $service = new BookService;
         DB::enableQueryLog();
 
         $service->update($book, $values);
         $queries = DB::getQueryLog();
 
-        $this->assertDatabaseHas('books', ['id' => $book->id, 'title' => '坊っちゃん']);
+        $expectedRow = [
+            'id' => $book->id,
+            'title' => '坊っちゃん',
+            'author' => '夏目漱石',
+            'isbn' => '9784101010021',
+            'published_date' => '2026-12-15',
+            'description' => '名前のない猫が、人間たちの暮らしを語る小説。',
+            'image_url' => 'https://placehold.co/200x300/e2e8f0/475569?text=1',
+        ];
+        $this->assertDatabaseHas('books', $expectedRow);
         $this->assertDatabaseHas('book_genre', ['book_id' => $book->id, 'genre_id' => 1]);
         $lockQuery = collect($queries)->first(fn (array $query) => str_ends_with($query['query'], 'for update'));
         $this->assertNotNull($lockQuery);
@@ -213,6 +222,8 @@ class BookServiceTest extends TestCase
             'author' => '夏目漱石',
             'isbn' => $book->isbn,
             'published_date' => '2026-12-15',
+            'description' => '名前のない猫が、人間たちの暮らしを語る小説。',
+            'image_url' => 'https://placehold.co/200x300/e2e8f0/475569?text=1',
             'genres' => [1],
         ], $overrides)];
     }

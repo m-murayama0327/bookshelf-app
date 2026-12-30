@@ -11,6 +11,8 @@ use App\Models\Book;
 use App\Models\User;
 use App\Services\BookService;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
+use Illuminate\Database\QueryException;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
@@ -66,6 +68,9 @@ class BookController extends Controller
      * @param  StoreBookRequest  $request  確かめた公開 API の書籍の登録の入力
      * @param  BookService  $bookService  書籍を作ってジャンルを紐付けるサービス
      * @return JsonResponse 登録した書籍の JSON（ステータスコードは 201）
+     *
+     * @throws ValidationException 確かめの後に、同じ ISBN の書籍ができたか選んだジャンルが消され、データベースの制約に止められたとき
+     * @throws QueryException ISBN の一意の制約でもジャンルの外部キーの制約でもない理由でデータベースが書き込みを止めたとき
      */
     public function store(StoreBookRequest $request, BookService $bookService): JsonResponse
     {
@@ -76,6 +81,18 @@ class BookController extends Controller
         } catch (UniqueConstraintViolationException) {
             // 確かめの後に同じ ISBN が先に登録されたときも 500 のエラーにせず、確かめの `unique` と同じ文言で 422 を返す。
             throw ValidationException::withMessages(['isbn' => $request->messages()['isbn.unique']]);
+        } catch (QueryException $exception) {
+            // MySQL は外部キーの制約がない親の行を指す行を止めるときに 1452 の番号を返すので、ほかの番号の例外はそのまま投げる。
+            if ($exception->errorInfo[1] !== 1452) {
+                throw $exception;
+            }
+
+            // 確かめの後に選んだジャンルが消されたときも 500 のエラーにしないため、確かめの `exists` と同じ文言で 422 を返す。
+            $errors = [
+                'genres' => $request->messages()['genres.*.exists'],
+            ];
+
+            throw ValidationException::withMessages($errors);
         }
 
         // 作った書籍のままだとレビューの件数が書籍詳細の `0` と違う `null` になるため、書籍詳細と同じ `withRatingSummary()` で読み直す。
@@ -96,6 +113,10 @@ class BookController extends Controller
      * @param  Book  $book  URL の番号で引いた書籍
      * @param  BookService  $bookService  書籍を更新してジャンルの紐付けを置き換えるサービス
      * @return BookResource 更新した書籍の JSON
+     *
+     * @throws ValidationException 確かめの後に、同じ ISBN の書籍ができたか選んだジャンルが消され、データベースの制約に止められたとき
+     * @throws ModelNotFoundException 確かめの後に更新する書籍が消されたとき
+     * @throws QueryException ISBN の一意の制約でもジャンルの外部キーの制約でもない理由でデータベースが書き込みを止めたとき
      */
     public function update(UpdateBookRequest $request, Book $book, BookService $bookService): BookResource
     {
@@ -105,6 +126,18 @@ class BookController extends Controller
         } catch (UniqueConstraintViolationException) {
             // 確かめの後に同じ ISBN が先に登録されたときも 500 のエラーにせず、確かめの `unique` と同じ文言で 422 を返す。
             throw ValidationException::withMessages(['isbn' => $request->messages()['isbn.unique']]);
+        } catch (QueryException $exception) {
+            // MySQL は外部キーの制約がない親の行を指す行を止めるときに 1452 の番号を返すので、ほかの番号の例外はそのまま投げる。
+            if ($exception->errorInfo[1] !== 1452) {
+                throw $exception;
+            }
+
+            // 確かめの後に選んだジャンルが消されたときも 500 のエラーにしないため、確かめの `exists` と同じ文言で 422 を返す。
+            $errors = [
+                'genres' => $request->messages()['genres.*.exists'],
+            ];
+
+            throw ValidationException::withMessages($errors);
         }
 
         // ルートの番号で引いた書籍のままだとレビューの平均評価と件数が `null` になるため、書籍詳細と同じ `withRatingSummary()` で読み直す。

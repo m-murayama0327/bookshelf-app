@@ -4,6 +4,8 @@ namespace App\Services;
 
 use App\Models\Book;
 use App\Models\User;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
+use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 
 class BookService
@@ -14,6 +16,8 @@ class BookService
      * @param  User  $owner  書籍を登録する会員
      * @param  array<string, mixed>  $values  確かめた入力（ジャンルの番号の配列 `genres` を含む）
      * @return Book 作った書籍
+     *
+     * @throws QueryException 確かめの後に選んだジャンルが消され、データベースの外部キーの制約に止められたとき
      */
     public function create(User $owner, array $values): Book
     {
@@ -32,11 +36,18 @@ class BookService
      * @param  Book  $book  更新する書籍
      * @param  array<string, mixed>  $values  確かめた入力（ジャンルの番号の配列 `genres` を含む）
      * @return Book 更新した書籍
+     *
+     * @throws ModelNotFoundException 確かめの後に更新する書籍が消されたとき
+     * @throws QueryException 確かめの後に選んだジャンルが消され、データベースの外部キーの制約に止められたとき
      */
     public function update(Book $book, array $values): Book
     {
         // 書籍の行とジャンルの紐付けの片方だけが変わらないように、1つのトランザクションの中で書く。
         return DB::transaction(function () use ($book, $values) {
+            // 同じ書籍の更新が同時に送られても、同じジャンルの紐付けを2つの更新が重ねて書かないように、先に書籍の行をロックして読み直す。
+            $book = Book::lockForUpdate()
+                ->findOrFail($book->id);
+
             $book->update($values);
             $book->genres()->sync($values['genres']);
 

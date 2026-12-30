@@ -553,6 +553,9 @@ class BookControllerTest extends TestCase
     {
         $book = Book::factory()
             ->create();
+        // アプリがほかの書籍まで消したらこのテストが失敗するようにするため、消さない書籍を1件用意する。
+        $otherBook = Book::factory()
+            ->create();
 
         $response = $this->deleteJson("/api/v1/books/{$book->id}");
 
@@ -561,6 +564,10 @@ class BookControllerTest extends TestCase
             'id' => $book->id,
         ];
         $this->assertDatabaseMissing('books', $deletedBook);
+        $remainingBook = [
+            'id' => $otherBook->id,
+        ];
+        $this->assertDatabaseHas('books', $remainingBook);
     }
 
     /**

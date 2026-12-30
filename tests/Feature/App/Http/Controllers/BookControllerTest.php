@@ -382,12 +382,19 @@ class BookControllerTest extends TestCase
     public function test_destroy_redirects_owner_to_index(): void
     {
         $book = $this->prepareBookWithGenre();
+        // アプリがほかの書籍まで消したらこのテストが失敗するようにするため、消さない書籍を1件用意する。
+        $otherBook = Book::factory()
+            ->create();
 
         $response = $this->actingAs($book->user)->from("/books/{$book->id}")->delete("/books/{$book->id}");
 
         $response->assertStatus(302);
         $response->assertRedirect('/books');
         $this->assertDatabaseMissing('books', ['id' => $book->id]);
+        $remainingBook = [
+            'id' => $otherBook->id,
+        ];
+        $this->assertDatabaseHas('books', $remainingBook);
         $response->assertSessionHas('success', '書籍を削除しました。');
     }
 

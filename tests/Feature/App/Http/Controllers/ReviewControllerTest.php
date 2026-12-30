@@ -205,12 +205,19 @@ class ReviewControllerTest extends TestCase
     public function test_destroy_redirects_owner_to_book(): void
     {
         $review = Review::factory()->create();
+        // アプリがほかのレビューまで消したらこのテストが失敗するようにするため、消さないレビューを1件用意する。
+        $otherReview = Review::factory()
+            ->create();
 
         $response = $this->actingAs($review->user)->delete("/reviews/{$review->id}");
 
         $response->assertStatus(302);
         $response->assertRedirect("/books/{$review->book_id}");
         $this->assertDatabaseMissing('reviews', ['id' => $review->id]);
+        $remainingReview = [
+            'id' => $otherReview->id,
+        ];
+        $this->assertDatabaseHas('reviews', $remainingReview);
         $response->assertSessionHas('success', 'レビューを削除しました。');
     }
 

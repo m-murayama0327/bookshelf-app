@@ -249,12 +249,19 @@ class GenreControllerTest extends TestCase
     {
         $member = User::factory()->create();
         $genre = Genre::factory()->create();
+        // アプリがほかのジャンルまで消したらこのテストが失敗するようにするため、消さないジャンルを1件用意する。
+        $otherGenre = Genre::factory()
+            ->create();
 
         $response = $this->actingAs($member)->delete("/genres/{$genre->id}");
 
         $response->assertStatus(302);
         $response->assertRedirect('/genres');
         $this->assertDatabaseMissing('genres', ['id' => $genre->id]);
+        $remainingGenre = [
+            'id' => $otherGenre->id,
+        ];
+        $this->assertDatabaseHas('genres', $remainingGenre);
         $response->assertSessionHas('success', 'ジャンルを削除しました。');
     }
 

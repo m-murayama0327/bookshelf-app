@@ -13,14 +13,7 @@ class Book extends Model
 {
     use HasFactory;
 
-    protected $fillable = [
-        'title',
-        'author',
-        'isbn',
-        'published_date',
-        'description',
-        'image_url',
-    ];
+    protected $fillable = ['title', 'author', 'isbn', 'published_date', 'description', 'image_url'];
 
     /**
      * 書籍を登録した会員を返す。
@@ -39,7 +32,9 @@ class Book extends Model
      */
     public function genres(): BelongsToMany
     {
-        return $this->belongsToMany(Genre::class);
+        // データベースは並べ方を指定しない行の順を決めないため、開くたびに同じ並びになるようにジャンルを番号の小さい順に並べる。
+        return $this->belongsToMany(Genre::class)
+            ->orderBy('id');
     }
 
     /**
@@ -49,7 +44,9 @@ class Book extends Model
      */
     public function reviews(): HasMany
     {
-        return $this->hasMany(Review::class);
+        // データベースは並べ方を指定しない行の順を決めないため、開くたびに同じ並びになるようにレビューを番号の小さい順に並べる。
+        return $this->hasMany(Review::class)
+            ->orderBy('id');
     }
 
     /**
@@ -61,7 +58,8 @@ class Book extends Model
     public function scopeLatestFirst(Builder $query): void
     {
         // データベースは並べる値が同じ行の順を決めないため、開くたびに同じ並びになるように番号でも並べる。
-        $query->latest()->orderByDesc('id');
+        $query->latest()
+            ->orderByDesc('id');
     }
 
     /**
@@ -90,7 +88,8 @@ class Book extends Model
      */
     public function scopeWithRatingSummary(Builder $query): void
     {
-        $query->withAvg('reviews', 'rating')->withCount('reviews');
+        $query->withAvg('reviews', 'rating')
+            ->withCount('reviews');
     }
 
     /**
@@ -102,8 +101,8 @@ class Book extends Model
      */
     public function scopeSearch(Builder $query, string $keyword): void
     {
-        // `LIKE` は `%` と `_` を何でもよい文字として読むため、キーワードの `%` と `_` を文字のまま探すように、前に `\` を付ける。
-        // `LIKE` は `\` を次の記号を文字のまま読む印として読むため、キーワードの `\` も文字のまま探すように、前に `\` を付ける。
+        // `LIKE` は `%` を「何文字でもよい」、`_` を「どの1文字でもよい」という記号として読むため、キーワードの `%` と `_` を文字のまま探すように、前に `\` を付ける。
+        // `LIKE` は `\` を次の記号を文字のまま読ませる印として使うため、キーワードの `\` も文字のまま探すように、前に `\` を付ける。
         $escapedKeyword = addcslashes($keyword, '\\%_');
         $pattern = "%{$escapedKeyword}%";
         $query->where('title', 'like', $pattern)
@@ -111,7 +110,7 @@ class Book extends Model
     }
 
     /**
-     * 渡した番号のジャンルに紐付く書籍に絞る。
+     * 指定されたジャンルに紐付く書籍に絞る。
      *
      * @param  Builder  $query  絞る書籍を読むクエリ
      * @param  int  $genreId  絞るジャンルの番号

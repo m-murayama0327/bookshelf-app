@@ -6,8 +6,10 @@ use App\Models\Book;
 use App\Models\Genre;
 use App\Models\User;
 use App\Services\BookService;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 use Throwable;
 
@@ -16,31 +18,47 @@ class BookServiceTest extends TestCase
     use RefreshDatabase;
 
     /**
-     * 書籍を登録すると、`create()` が渡した会員を登録者にしてジャンルを紐付けることを確かめる。
+     * 書籍の値と登録者にする会員を渡して `create()` を呼ぶと、その会員が登録者の書籍ができ、ジャンルが紐付くことを確かめる。
      *
      * @return void 返す値はない
      */
     public function test_create_creates_book_with_genre(): void
     {
-        $owner = User::factory()->create();
+        $owner = User::factory()
+            ->create();
         $values = $this->prepareValues();
         $service = new BookService;
 
         $book = $service->create($owner, $values);
 
-        $this->assertSame(Book::sole()->id, $book->id);
-        $this->assertDatabaseHas('books', ['id' => $book->id, 'user_id' => $owner->id, 'title' => '吾輩は猫である']);
-        $this->assertDatabaseHas('book_genre', ['book_id' => $book->id, 'genre_id' => 1]);
+        $expectedRow = [
+            'id' => $book->id,
+            'user_id' => $owner->id,
+            'title' => '吾輩は猫である',
+            'author' => '夏目漱石',
+            'isbn' => '9784167158057',
+            'published_date' => '2026-12-15',
+            'description' => '名前のない猫が、人間たちの暮らしを語る小説。',
+            'image_url' => 'https://placehold.co/200x300/e2e8f0/475569?text=1',
+        ];
+        $expectedBookGenre = [
+            'book_id' => $book->id,
+            'genre_id' => 1,
+        ];
+        $this->assertDatabaseCount('books', 1);
+        $this->assertDatabaseHas('books', $expectedRow);
+        $this->assertDatabaseHas('book_genre', $expectedBookGenre);
     }
 
     /**
-     * ないジャンルを選んで登録すると、`create()` が作った書籍も取り消すことを確かめる。
+     * データベースにないジャンルを選んで登録すると、`create()` が作った書籍も取り消すことを確かめる。
      *
      * @return void 返す値はない
      */
     public function test_create_rolls_back_book_when_genre_is_missing(): void
     {
-        $owner = User::factory()->create();
+        $owner = User::factory()
+            ->create();
         $values = $this->prepareValues(hasSelectedGenre: false);
         $service = new BookService;
         $exception = null;
@@ -53,23 +71,47 @@ class BookServiceTest extends TestCase
 
         $this->assertInstanceOf(QueryException::class, $exception);
         $this->assertStringContainsString('foreign key constraint fails', $exception->getMessage());
+        $this->assertSame(1452, $exception->errorInfo[1]);
         $this->assertDatabaseCount('books', 0);
     }
 
     /**
-     * タイトルだけを変えて更新すると、`update()` がジャンルの紐付けを残したままタイトルを変えることを確かめる。
+     * ジャンル以外の値を変えて更新すると、`update()` が書籍の行をロックしてから、ジャンルの紐付けを残したまま渡した値に変えることを確かめる。
      *
      * @return void 返す値はない
      */
     public function test_update_updates_book_and_keeps_unchanged_genre(): void
     {
-        [$book, $values] = $this->prepareBookAndValues(['title' => '坊っちゃん']);
+        $overrides = [
+            'title' => '坊っちゃん',
+            'isbn' => '9784101010021',
+        ];
+        [$book, $values] = $this->prepareBookAndValues($overrides);
         $service = new BookService;
+        DB::enableQueryLog();
 
         $service->update($book, $values);
+        $queries = DB::getQueryLog();
 
-        $this->assertDatabaseHas('books', ['id' => $book->id, 'title' => '坊っちゃん']);
-        $this->assertDatabaseHas('book_genre', ['book_id' => $book->id, 'genre_id' => 1]);
+        $expectedRow = [
+            'id' => $book->id,
+            'title' => '坊っちゃん',
+            'author' => '夏目漱石',
+            'isbn' => '9784101010021',
+            'published_date' => '2026-12-15',
+            'description' => '名前のない猫が、人間たちの暮らしを語る小説。',
+            'image_url' => 'https://placehold.co/200x300/e2e8f0/475569?text=1',
+        ];
+        $expectedBookGenre = [
+            'book_id' => $book->id,
+            'genre_id' => 1,
+        ];
+        $this->assertDatabaseHas('books', $expectedRow);
+        $this->assertDatabaseHas('book_genre', $expectedBookGenre);
+        $lockQuery = collect($queries)->first(fn (array $query) => str_ends_with($query['query'], 'for update'));
+        $this->assertNotNull($lockQuery);
+        $this->assertStringContainsString('select * from `books`', $lockQuery['query']);
+        $this->assertContains($book->id, $lockQuery['bindings']);
     }
 
     /**
@@ -79,24 +121,43 @@ class BookServiceTest extends TestCase
      */
     public function test_update_replaces_genres(): void
     {
-        [$book, $values] = $this->prepareBookAndValues(['genres' => [2]]);
-        Genre::factory()->create(['id' => 2]);
+        $overrides = [
+            'genres' => [2],
+        ];
+        [$book, $values] = $this->prepareBookAndValues($overrides);
+        $genreValues = [
+            'id' => 2,
+        ];
+        Genre::factory()
+            ->create($genreValues);
         $service = new BookService;
 
         $service->update($book, $values);
 
-        $this->assertDatabaseHas('book_genre', ['book_id' => $book->id, 'genre_id' => 2]);
-        $this->assertDatabaseMissing('book_genre', ['book_id' => $book->id, 'genre_id' => 1]);
+        $expectedBookGenre = [
+            'book_id' => $book->id,
+            'genre_id' => 2,
+        ];
+        $deletedBookGenre = [
+            'book_id' => $book->id,
+            'genre_id' => 1,
+        ];
+        $this->assertDatabaseHas('book_genre', $expectedBookGenre);
+        $this->assertDatabaseMissing('book_genre', $deletedBookGenre);
     }
 
     /**
-     * ないジャンルを選んで更新すると、`update()` がタイトルの書き換えも取り消すことを確かめる。
+     * データベースにないジャンルを選んで更新すると、`update()` がタイトルの書き換えも取り消すことを確かめる。
      *
      * @return void 返す値はない
      */
     public function test_update_rolls_back_update_when_genre_is_missing(): void
     {
-        [$book, $values] = $this->prepareBookAndValues(['title' => '坊っちゃん', 'genres' => [2]]);
+        $overrides = [
+            'title' => '坊っちゃん',
+            'genres' => [2],
+        ];
+        [$book, $values] = $this->prepareBookAndValues($overrides);
         $service = new BookService;
         $exception = null;
 
@@ -106,11 +167,42 @@ class BookServiceTest extends TestCase
             $exception = $caught;
         }
 
+        $expectedBook = [
+            'id' => $book->id,
+            'title' => '吾輩は猫である',
+        ];
+        $expectedBookGenre = [
+            'book_id' => $book->id,
+            'genre_id' => 1,
+        ];
         $this->assertInstanceOf(QueryException::class, $exception);
         $this->assertStringContainsString('foreign key constraint fails', $exception->getMessage());
-        // 取り消しはデータベースの行だけを戻し、手元の `$book` は書き換えたタイトルのまま残るので、書き換える前のタイトルと比べる。
-        $this->assertDatabaseHas('books', ['id' => $book->id, 'title' => '吾輩は猫である']);
-        $this->assertDatabaseHas('book_genre', ['book_id' => $book->id, 'genre_id' => 1]);
+        $this->assertSame(1452, $exception->errorInfo[1]);
+        $this->assertDatabaseHas('books', $expectedBook);
+        $this->assertDatabaseHas('book_genre', $expectedBookGenre);
+    }
+
+    /**
+     * 読んだ後に消された書籍を更新すると、`update()` がジャンルを紐付けずに書籍が見つからない例外を投げることを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_update_throws_not_found_when_book_is_deleted(): void
+    {
+        [$book, $values] = $this->prepareBookAndValues();
+        // 手元の `$book` を読んだ後にほかの操作で消された状態にするため、`$book` を使わずに番号で行を消す。
+        Book::destroy($book->id);
+        $service = new BookService;
+        $exception = null;
+
+        try {
+            $service->update($book, $values);
+        } catch (Throwable $caught) {
+            $exception = $caught;
+        }
+
+        $this->assertInstanceOf(ModelNotFoundException::class, $exception);
+        $this->assertStringContainsString('No query results for model', $exception->getMessage());
     }
 
     /**
@@ -120,58 +212,82 @@ class BookServiceTest extends TestCase
      */
     public function test_update_keeps_owner_when_user_id_is_sent(): void
     {
-        $otherUser = User::factory()->create();
-        [$book, $values] = $this->prepareBookAndValues(['user_id' => $otherUser->id]);
-        // `update()` が誤って登録者を書き換えると手元の `$book` も同じ番号になるので、書き換える前の登録者の番号を取っておいて比べる。
-        $ownerId = $book->user_id;
+        $otherUser = User::factory()
+            ->create();
+        $overrides = [
+            'user_id' => $otherUser->id,
+        ];
+        [$book, $values] = $this->prepareBookAndValues($overrides);
         $service = new BookService;
 
         $service->update($book, $values);
 
-        $this->assertDatabaseHas('books', ['id' => $book->id, 'user_id' => $ownerId]);
+        $expectedBook = [
+            'id' => $book->id,
+            'user_id' => $book->user_id,
+        ];
+        $this->assertDatabaseHas('books', $expectedBook);
     }
 
     /**
-     * 渡す値が選ぶジャンルを作り、書籍を作れる値に、渡した値を上書きして返す。
+     * ジャンルを作り、そのジャンルを選んだ正しい書籍の値を返す。
      *
-     * @param  array<string, mixed>  $overrides  書籍を作れる値から変える項目と値の組
-     * @param  bool  $hasSelectedGenre  渡す値が選ぶジャンルを作るか
+     * @param  bool  $hasSelectedGenre  渡す値で選ぶジャンルをデータベースに作るか
      * @return array<string, mixed> `create()` に渡す値
      */
-    private function prepareValues(array $overrides = [], bool $hasSelectedGenre = true): array
+    private function prepareValues(bool $hasSelectedGenre = true): array
     {
-        // テストごとに書籍を作れる状態から1つだけ変えて試せるように、渡す値が選ぶジャンルも値と一緒にここで作る。
+        // 選んだ番号のジャンルがないときも試せるように、ジャンルを作るかを引数で選べるようにする。
         if ($hasSelectedGenre) {
-            Genre::factory()->create(['id' => 1]);
+            $genreValues = [
+                'id' => 1,
+            ];
+            Genre::factory()
+                ->create($genreValues);
         }
 
-        return array_merge([
+        return [
             'title' => '吾輩は猫である',
             'author' => '夏目漱石',
             'isbn' => '9784167158057',
             'published_date' => '2026-12-15',
+            'description' => '名前のない猫が、人間たちの暮らしを語る小説。',
+            'image_url' => 'https://placehold.co/200x300/e2e8f0/475569?text=1',
             'genres' => [1],
-        ], $overrides);
+        ];
     }
 
     /**
-     * ジャンルに紐付いた更新する書籍と、その書籍の更新で渡す値を作って返す。
+     * ジャンルに紐付いた書籍を作り、その書籍と更新で渡す値を返す。
      *
      * @param  array<string, mixed>  $overrides  書籍を更新できる値から変える項目と値の組
-     * @return array{0: Book, 1: array<string, mixed>} 更新する書籍と、`update()` に渡す値
+     * @return array{0: Book, 1: array<string, mixed>} 更新する書籍と `update()` に渡す値
      */
     private function prepareBookAndValues(array $overrides = []): array
     {
-        $genre = Genre::factory()->create(['id' => 1]);
-        $book = Book::factory()->create(['title' => '吾輩は猫である']);
-        $book->genres()->attach($genre);
-
-        return [$book, array_merge([
+        $genreValues = [
+            'id' => 1,
+        ];
+        $genre = Genre::factory()
+            ->create($genreValues);
+        $bookValues = [
+            'title' => '吾輩は猫である',
+        ];
+        $book = Book::factory()
+            ->create($bookValues);
+        $book->genres()
+            ->attach($genre);
+        $validValues = [
             'title' => '吾輩は猫である',
             'author' => '夏目漱石',
             'isbn' => $book->isbn,
             'published_date' => '2026-12-15',
+            'description' => '名前のない猫が、人間たちの暮らしを語る小説。',
+            'image_url' => 'https://placehold.co/200x300/e2e8f0/475569?text=1',
             'genres' => [1],
-        ], $overrides)];
+        ];
+        $values = array_merge($validValues, $overrides);
+
+        return [$book, $values];
     }
 }

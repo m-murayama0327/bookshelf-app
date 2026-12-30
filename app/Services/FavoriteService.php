@@ -10,13 +10,13 @@ use Illuminate\Database\UniqueConstraintViolationException;
 class FavoriteService
 {
     /**
-     * 会員が書籍をお気に入りにしていれば外し、していなければ足して、足したかを返す。
+     * 会員のお気に入りに書籍を足すか外し、足したかどうかを返す。
      *
      * @param  User  $user  お気に入りのボタンを押した会員
      * @param  Book  $book  お気に入りのボタンを押された書籍
      * @return bool お気に入りに足したら `true`、外したら `false`
      *
-     * @throws QueryException 確かめの後に書籍が消され、データベースの外部キーの制約に止められたとき
+     * @throws QueryException 書籍が消されているなどの理由でデータベースが保存を止めたとき
      */
     public function toggle(User $user, Book $book): bool
     {
@@ -35,7 +35,7 @@ class FavoriteService
             $user->favoriteBooks()
                 ->attach($book->id);
         } catch (UniqueConstraintViolationException) {
-            // 確かめた後に同じお気に入りが同時に足されたときは、押した結果のとおりお気に入りにある状態なので、追加として扱う。
+            // お気に入りにないと確かめた後、足す前に同じお気に入りが足されても、書籍はお気に入りに入っているので、追加できたものとして扱う。
         }
 
         return true;

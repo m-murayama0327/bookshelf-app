@@ -13,17 +13,24 @@ return new class extends Migration
      */
     public function up(): void
     {
-        Schema::create('books', function (Blueprint $table) {
+        $defineColumns = function (Blueprint $table) {
             $table->id();
-            $table->foreignId('user_id')->constrained()->restrictOnDelete();
+            $table->foreignId('user_id')
+                ->constrained()
+                ->restrictOnDelete();
             $table->string('title');
             $table->string('author');
-            $table->string('isbn', 13)->unique();
+            $table->string('isbn', 13)
+                ->unique();
             $table->date('published_date');
-            $table->text('description')->nullable();
-            $table->text('image_url')->nullable();
+            $table->text('description')
+                ->nullable();
+            $table->text('image_url')
+                ->nullable();
             $table->timestamps();
-        });
+        };
+
+        Schema::create('books', $defineColumns);
     }
 
     /**

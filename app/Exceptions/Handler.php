@@ -21,7 +21,9 @@ class Handler extends ExceptionHandler
     ];
 
     /**
-     * 例外の報告と、公開 API で見つからないときの応答の決まりを登録する。
+     * 公開 API で書籍や URL が見つからないときに返す応答を登録する。
+     *
+     * @return void 返す値はない
      */
     public function register(): void
     {
@@ -29,7 +31,7 @@ class Handler extends ExceptionHandler
             //
         });
 
-        $renderApiNotFound = function (NotFoundHttpException $e, Request $request) {
+        $renderApiNotFound = function (NotFoundHttpException $exception, Request $request) {
             if ($request->is('api/v1/books/*')) {
                 $body = [
                     'message' => 'この番号の書籍が見つからないため、番号を確かめてください。',

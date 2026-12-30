@@ -25,20 +25,64 @@ class CreateNewUserTest extends TestCase
 
         $createNewUser->create($input);
 
-        $this->assertDatabaseHas('users', ['name' => $input['name'], 'email' => $input['email']]);
+        $expectedUser = [
+            'name' => $input['name'],
+            'email' => $input['email'],
+        ];
+        $this->assertDatabaseHas('users', $expectedUser);
     }
 
     /**
-     * 登録済みのメールアドレスを渡すと、`create()` が `email` の重なりの文言で止めることを確かめる。
+     * 登録済みのメールアドレスを渡すと、`create()` が登録済みであることを知らせる `email` の文言で止めることを確かめる。
      *
      * @return void 返す値はない
      */
     public function test_create_shows_message_when_email_is_taken(): void
     {
-        User::factory()->create(['email' => 'taro@example.com']);
+        $userValues = [
+            'email' => 'taro@example.com',
+        ];
+        User::factory()
+            ->create($userValues);
         $createNewUser = new CreateNewUser;
-        // 登録済みのメールアドレスで止まることを試すため、ほかの会員と同じメールアドレスにする。
-        $input = $this->validInput(['email' => 'taro@example.com']);
+        // 登録済みのメールアドレスでは登録できないことを確かめるため、入力のメールアドレスを登録済みの会員と同じにする。
+        $overrides = [
+            'email' => 'taro@example.com',
+        ];
+        $input = $this->validInput($overrides);
+        $exception = null;
+
+        try {
+            $createNewUser->create($input);
+        } catch (Throwable $caught) {
+            $exception = $caught;
+        }
+
+        $this->assertInstanceOf(ValidationException::class, $exception);
+        $this->assertContains('このメールアドレスはすでに登録されているため、別のメールアドレスを入力してください。', $exception->errors()['email']);
+        // 保存するときの一意の制約で止まっても同じ文言になるので、入力チェックで止まったことは規則の名前で確かめる。
+        $this->assertArrayHasKey('Unique', $exception->validator->failed()['email'] ?? []);
+    }
+
+    /**
+     * `create()` の入力チェックの後、保存する前に同じメールアドレスの会員が登録されると、登録済みであることを知らせる `email` の文言で止めることを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_create_shows_message_when_email_is_taken_after_validation(): void
+    {
+        $createNewUser = new CreateNewUser;
+        $input = $this->validInput();
+        // 入力チェックの後に同じメールアドレスが登録されても、登録済みと知らせる文言を出すことを確かめるため、会員を保存する直前に同じメールアドレスの会員を入れる。
+        $registerSameEmail = function (User $user): void {
+            $otherUserValues = [
+                'email' => $user->email,
+            ];
+            $otherUser = User::factory()
+                ->make($otherUserValues);
+            $otherUser->saveQuietly();
+        };
+        User::creating($registerSameEmail);
         $exception = null;
 
         try {
@@ -52,15 +96,17 @@ class CreateNewUserTest extends TestCase
     }
 
     /**
-     * 名前を空にすると、`create()` が `name` の入力がない文言で止めることを確かめる。
+     * 名前を空にすると、`create()` が入力を求める `name` の文言で止めることを確かめる。
      *
      * @return void 返す値はない
      */
     public function test_create_shows_message_when_name_is_empty(): void
     {
         $createNewUser = new CreateNewUser;
-        // 入力がないときに止まることを試すため、名前を空にする。
-        $input = $this->validInput(['name' => '']);
+        $overrides = [
+            'name' => '',
+        ];
+        $input = $this->validInput($overrides);
         $exception = null;
 
         try {
@@ -74,15 +120,18 @@ class CreateNewUserTest extends TestCase
     }
 
     /**
-     * 名前を上限より長くすると、`create()` が `name` の長さの文言で止めることを確かめる。
+     * 名前を上限より長くすると、`create()` が長すぎることを知らせる `name` の文言で止めることを確かめる。
      *
      * @return void 返す値はない
      */
     public function test_create_shows_message_when_name_is_too_long(): void
     {
         $createNewUser = new CreateNewUser;
-        // 上限の1文字後の長さで止まることを試すため、名前を256文字にする。
-        $input = $this->validInput(['name' => str_repeat('あ', 256)]);
+        // 上限より長い名前では登録できないことを確かめるため、名前を上限より1文字長い256文字にする。
+        $overrides = [
+            'name' => str_repeat('あ', 256),
+        ];
+        $input = $this->validInput($overrides);
         $exception = null;
 
         try {
@@ -96,15 +145,17 @@ class CreateNewUserTest extends TestCase
     }
 
     /**
-     * 名前を文字でない値にすると、`create()` が `name` の文字でない文言で止めることを確かめる。
+     * 名前を文字でない値にすると、`create()` が文字でないことを知らせる `name` の文言で止めることを確かめる。
      *
      * @return void 返す値はない
      */
     public function test_create_shows_message_when_name_is_not_string(): void
     {
         $createNewUser = new CreateNewUser;
-        // 文字でない値で止まることを試すため、名前を数値にする。
-        $input = $this->validInput(['name' => 12345]);
+        $overrides = [
+            'name' => 12345,
+        ];
+        $input = $this->validInput($overrides);
         $exception = null;
 
         try {
@@ -118,15 +169,17 @@ class CreateNewUserTest extends TestCase
     }
 
     /**
-     * メールアドレスを空にすると、`create()` が `email` の入力がない文言で止めることを確かめる。
+     * メールアドレスを空にすると、`create()` が入力を求める `email` の文言で止めることを確かめる。
      *
      * @return void 返す値はない
      */
     public function test_create_shows_message_when_email_is_empty(): void
     {
         $createNewUser = new CreateNewUser;
-        // 入力がないときに止まることを試すため、メールアドレスを空にする。
-        $input = $this->validInput(['email' => '']);
+        $overrides = [
+            'email' => '',
+        ];
+        $input = $this->validInput($overrides);
         $exception = null;
 
         try {
@@ -140,15 +193,17 @@ class CreateNewUserTest extends TestCase
     }
 
     /**
-     * メールアドレスの形でない値にすると、`create()` が `email` の形の文言で止めることを確かめる。
+     * メールアドレスの形でない値にすると、`create()` が正しい形を求める `email` の文言で止めることを確かめる。
      *
      * @return void 返す値はない
      */
     public function test_create_shows_message_when_email_is_invalid(): void
     {
         $createNewUser = new CreateNewUser;
-        // 形の違う値で止まることを試すため、メールアドレスを `@` のない値にする。
-        $input = $this->validInput(['email' => 'taro']);
+        $overrides = [
+            'email' => 'taro',
+        ];
+        $input = $this->validInput($overrides);
         $exception = null;
 
         try {
@@ -162,15 +217,18 @@ class CreateNewUserTest extends TestCase
     }
 
     /**
-     * メールアドレスを上限より長くすると、`create()` が `email` の長さの文言で止めることを確かめる。
+     * メールアドレスを上限より長くすると、`create()` が長すぎることを知らせる `email` の文言で止めることを確かめる。
      *
      * @return void 返す値はない
      */
     public function test_create_shows_message_when_email_is_too_long(): void
     {
         $createNewUser = new CreateNewUser;
-        // 上限の1文字後の長さで止まることを試すため、形の正しいメールアドレスを256文字にする。
-        $input = $this->validInput(['email' => $this->emailOfLength(256)]);
+        // 上限より長いメールアドレスでは登録できないことを確かめるため、形の正しいメールアドレスを上限より1文字長い256文字にする。
+        $overrides = [
+            'email' => $this->emailOfLength(256),
+        ];
+        $input = $this->validInput($overrides);
         $exception = null;
 
         try {
@@ -184,15 +242,17 @@ class CreateNewUserTest extends TestCase
     }
 
     /**
-     * メールアドレスを文字でない値にすると、`create()` が `email` の文字でない文言で止めることを確かめる。
+     * メールアドレスを文字でない値にすると、`create()` が文字でないことを知らせる `email` の文言で止めることを確かめる。
      *
      * @return void 返す値はない
      */
     public function test_create_shows_message_when_email_is_not_string(): void
     {
         $createNewUser = new CreateNewUser;
-        // 文字でない値で止まることを試すため、メールアドレスを数値にする。
-        $input = $this->validInput(['email' => 12345]);
+        $overrides = [
+            'email' => 12345,
+        ];
+        $input = $this->validInput($overrides);
         $exception = null;
 
         try {
@@ -206,15 +266,18 @@ class CreateNewUserTest extends TestCase
     }
 
     /**
-     * パスワードを空にすると、`create()` が `password` の入力がない文言で止めることを確かめる。
+     * パスワードを空にすると、`create()` が入力を求める `password` の文言で止めることを確かめる。
      *
      * @return void 返す値はない
      */
     public function test_create_shows_message_when_password_is_empty(): void
     {
         $createNewUser = new CreateNewUser;
-        // 入力がないときに止まることを試すため、パスワードと確認用のパスワードを空にする。
-        $input = $this->validInput(['password' => '', 'password_confirmation' => '']);
+        $overrides = [
+            'password' => '',
+            'password_confirmation' => '',
+        ];
+        $input = $this->validInput($overrides);
         $exception = null;
 
         try {
@@ -228,15 +291,19 @@ class CreateNewUserTest extends TestCase
     }
 
     /**
-     * パスワードを下限より短くすると、`create()` が `password` の長さの文言で止めることを確かめる。
+     * パスワードを下限より短くすると、`create()` が短すぎることを知らせる `password` の文言で止めることを確かめる。
      *
      * @return void 返す値はない
      */
     public function test_create_shows_message_when_password_is_too_short(): void
     {
         $createNewUser = new CreateNewUser;
-        // 下限の1文字前の長さで止まることを試すため、パスワードと確認用のパスワードを7文字にする。
-        $input = $this->validInput(['password' => 'passwor', 'password_confirmation' => 'passwor']);
+        // 下限より短いパスワードでは登録できないことを確かめるため、パスワードと確認用のパスワードを下限より1文字短い7文字にする。
+        $overrides = [
+            'password' => 'passwor',
+            'password_confirmation' => 'passwor',
+        ];
+        $input = $this->validInput($overrides);
         $exception = null;
 
         try {
@@ -250,15 +317,18 @@ class CreateNewUserTest extends TestCase
     }
 
     /**
-     * パスワードを文字でない値にすると、`create()` が `password` の文字でない文言で止めることを確かめる。
+     * パスワードを文字でない値にすると、`create()` が文字でないことを知らせる `password` の文言で止めることを確かめる。
      *
      * @return void 返す値はない
      */
     public function test_create_shows_message_when_password_is_not_string(): void
     {
         $createNewUser = new CreateNewUser;
-        // 文字でない値で止まることを試すため、パスワードと確認用のパスワードを数値にする。
-        $input = $this->validInput(['password' => 12345678, 'password_confirmation' => 12345678]);
+        $overrides = [
+            'password' => 12345678,
+            'password_confirmation' => 12345678,
+        ];
+        $input = $this->validInput($overrides);
         $exception = null;
 
         try {
@@ -272,15 +342,17 @@ class CreateNewUserTest extends TestCase
     }
 
     /**
-     * 確認用のパスワードをパスワードと違う値にすると、`create()` が `password` の一致しない文言で止めることを確かめる。
+     * 確認用のパスワードをパスワードと違う値にすると、`create()` が確認用と一致しないことを知らせる `password` の文言で止めることを確かめる。
      *
      * @return void 返す値はない
      */
     public function test_create_shows_message_when_password_confirmation_does_not_match(): void
     {
         $createNewUser = new CreateNewUser;
-        // 確認用のパスワードが違うときに止まることを試すため、確認用のパスワードをパスワードと違う値にする。
-        $input = $this->validInput(['password_confirmation' => 'different']);
+        $overrides = [
+            'password_confirmation' => 'different',
+        ];
+        $input = $this->validInput($overrides);
         $exception = null;
 
         try {
@@ -294,35 +366,37 @@ class CreateNewUserTest extends TestCase
     }
 
     /**
-     * 会員登録の規則を全部守った入力に、渡した値を上書きして返す。
+     * 会員登録の入力規則を全部守った入力を作り、渡した値で上書きして返す。
      *
      * @param  array<string, mixed>  $overrides  規則を全部守った入力から変える項目と値の組
      * @return array<string, mixed> `create()` に渡す入力
      */
     private function validInput(array $overrides = []): array
     {
-        return array_merge([
-            // 上限の長さでも通ることを基準の入力で試すため、名前を上限の255文字にする。
+        $values = [
+            // 上限ちょうどの長さでも登録できることを確かめるため、名前を255文字にする。
             'name' => str_repeat('あ', 255),
-            // 上限の長さでも通ることを基準の入力で試すため、形の正しいメールアドレスを上限の255文字にする。
+            // 上限ちょうどの長さでも登録できることを確かめるため、形の正しいメールアドレスを255文字にする。
             'email' => $this->emailOfLength(255),
-            // 下限の長さでも通ることを基準の入力で試すため、パスワードを下限の8文字にする。
+            // 下限ちょうどの長さでも登録できることを確かめるため、パスワードを8文字にする。
             'password' => 'password',
             'password_confirmation' => 'password',
-        ], $overrides);
+        ];
+
+        return array_merge($values, $overrides);
     }
 
     /**
-     * 渡した文字数の、形の正しいメールアドレスを返す。
+     * 渡した文字数で形の正しいメールアドレスを作って返す。
      *
      * @param  int  $length  返すメールアドレスの文字数
      * @return string 形の正しいメールアドレス
      */
     private function emailOfLength(int $length): string
     {
-        // メールアドレスの決まりの上限の長さで形の正しい値にするため、`@` の前を64文字にする。
+        // 255文字や256文字の長いメールアドレスを作るため、`@` の前をメールアドレスで使える上限の64文字にする。
         $localPart = str_repeat('a', 64);
-        // `email` の規則がドメインの2つ目の区切りの63文字を止めたため、区切りを62文字までにする。
+        // `email` の規則は、`@` の後を `.` で区切った2つ目からの部分が63文字だと止めるため、どの部分も62文字までにする。
         $domainHead = str_repeat('b', 62).'.'.str_repeat('c', 62).'.';
         $domainTail = '.com';
         $domainMiddle = str_repeat('d', $length - strlen($localPart.'@'.$domainHead.$domainTail));

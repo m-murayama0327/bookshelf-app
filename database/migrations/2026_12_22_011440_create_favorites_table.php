@@ -13,12 +13,18 @@ return new class extends Migration
      */
     public function up(): void
     {
-        Schema::create('favorites', function (Blueprint $table) {
-            $table->foreignId('user_id')->constrained()->restrictOnDelete();
-            $table->foreignId('book_id')->constrained()->cascadeOnDelete();
+        $defineColumns = function (Blueprint $table) {
+            $table->foreignId('user_id')
+                ->constrained()
+                ->restrictOnDelete();
+            $table->foreignId('book_id')
+                ->constrained()
+                ->cascadeOnDelete();
             $table->timestamps();
             $table->primary(['user_id', 'book_id']);
-        });
+        };
+
+        Schema::create('favorites', $defineColumns);
     }
 
     /**

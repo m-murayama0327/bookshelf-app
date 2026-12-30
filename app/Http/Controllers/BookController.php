@@ -7,6 +7,8 @@ use App\Http\Requests\UpdateBookRequest;
 use App\Models\Book;
 use App\Models\Genre;
 use App\Services\BookService;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
+use Illuminate\Database\QueryException;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Validation\ValidationException;
@@ -18,7 +20,7 @@ class BookController extends Controller
     private const PER_PAGE = 10;
 
     /**
-     * 書籍を登録の新しい順に10件ずつ、ジャンルとレビューの平均評価と一緒に読んで、書籍一覧の画面を返す。
+     * 書籍を1ページ分読んで、書籍一覧の画面を返す。
      *
      * @return View 書籍一覧の画面
      */
@@ -28,8 +30,11 @@ class BookController extends Controller
             ->withAvg('reviews', 'rating')
             ->latestFirst()
             ->paginate(self::PER_PAGE);
+        $viewData = [
+            'books' => $books,
+        ];
 
-        return view('books.index', ['books' => $books]);
+        return view('books.index', $viewData);
     }
 
     /**
@@ -39,46 +44,74 @@ class BookController extends Controller
      */
     public function create(): View
     {
-        return view('books.create', ['genres' => Genre::all()]);
+        // データベースは並べ方を指定しない行の順を決めないため、開くたびに同じ並びになるようにジャンルを番号の小さい順に並べる。
+        $genres = Genre::orderBy('id')
+            ->get();
+        $viewData = [
+            'genres' => $genres,
+        ];
+
+        return view('books.create', $viewData);
     }
 
     /**
-     * 確かめた入力で、ログインしている会員を登録者にして書籍を作り、作った書籍の詳細の画面に移す。
+     * ログイン中の会員を登録者にして書籍を作り、作った書籍の詳細の画面に移す。
      *
-     * @param  StoreBookRequest  $request  確かめた書籍の登録の入力
-     * @param  BookService  $bookService  書籍を作る処理
+     * @param  StoreBookRequest  $request  入力チェックを通った書籍登録の入力
+     * @param  BookService  $bookService  書籍を作るサービス
      * @return RedirectResponse 作った書籍の詳細の画面に移す応答
      *
-     * @throws ValidationException 同じ ISBN の書籍が同時に登録され、データベースの一意の制約に止められたとき
+     * @throws ValidationException 入力チェックの後、保存する前に、同じ ISBN の書籍が登録されたか選んだジャンルが消されたとき
+     * @throws QueryException 一意の制約でも外部キーの制約でもない理由でデータベースが保存を止めたとき
      */
     public function store(StoreBookRequest $request, BookService $bookService): RedirectResponse
     {
         try {
             $book = $bookService->create($request->user(), $request->validated());
         } catch (UniqueConstraintViolationException) {
-            // 確かめの後に同じ ISBN が先に登録されたときも 500 のエラーの画面にせず、確かめの `unique` と同じ文言で入力の画面に戻す。
-            throw ValidationException::withMessages(['isbn' => $request->messages()['isbn.unique']]);
+            // 入力チェックの後、保存する前に同じ ISBN が登録されても 500 のエラーの画面にしないため、入力チェックの `unique` と同じ文言で入力の画面に戻す。
+            $errors = [
+                'isbn' => $request->messages()['isbn.unique'],
+            ];
+
+            throw ValidationException::withMessages($errors);
+        } catch (QueryException $exception) {
+            // 1452 は、存在しない会員やジャンルの番号を保存しようとしたときの MySQL のエラー番号なので、ほかの番号のエラーはここで扱わずにそのまま投げる。
+            if ($exception->errorInfo[1] !== 1452) {
+                throw $exception;
+            }
+
+            // 入力チェックの後、保存する前に選んだジャンルが消されても 500 のエラーの画面にしないため、入力チェックの `exists` と同じ文言で入力の画面に戻す。
+            $errors = [
+                'genres' => $request->messages()['genres.*.exists'],
+            ];
+
+            throw ValidationException::withMessages($errors);
         }
 
-        return redirect()->route('books.show', $book)->with('success', '書籍を登録しました。');
+        return redirect()->route('books.show', $book)
+            ->with('success', '書籍を登録しました。');
     }
 
     /**
-     * 書籍を、ジャンル、レビューを書いた会員、レビューにいいねした会員と一緒に読んで、書籍詳細の画面を返す。
+     * 書籍詳細の画面を返す。
      *
      * @param  Book  $book  URL の番号で引いた書籍
      * @return View 書籍詳細の画面
      */
     public function show(Book $book): View
     {
-        // 画面がレビューごとに書いた会員の名前といいねの数を出すので、レビューごとに読み直さないように先にまとめて読む。
+        // 画面がレビューごとに投稿者の名前といいねの数を出すので、レビューごとに読み直さないように、投稿者といいねを先にまとめて読む。
         $book->load(['genres', 'reviews.user', 'reviews.likedByUsers']);
+        $viewData = [
+            'book' => $book,
+        ];
 
-        return view('books.show', ['book' => $book]);
+        return view('books.show', $viewData);
     }
 
     /**
-     * 登録者だけが開けるように確かめてから、書籍と全部のジャンルを渡して、書籍編集の画面を返す。
+     * 登録者が開いたときだけ、書籍編集の画面を返す。
      *
      * @param  Book  $book  URL の番号で引いた書籍
      * @return View 書籍編集の画面
@@ -87,16 +120,28 @@ class BookController extends Controller
     {
         $this->authorize('update', $book);
 
-        return view('books.edit', ['book' => $book, 'genres' => Genre::all()]);
+        // データベースは並べ方を指定しない行の順を決めないため、開くたびに同じ並びになるようにジャンルを番号の小さい順に並べる。
+        $genres = Genre::orderBy('id')
+            ->get();
+        $viewData = [
+            'book' => $book,
+            'genres' => $genres,
+        ];
+
+        return view('books.edit', $viewData);
     }
 
     /**
-     * 登録者だけが送れるように確かめてから、確かめた値で書籍を更新し、更新した書籍の詳細に成功の文言と一緒に移す。
+     * 登録者の更新だけを受け付けて書籍を更新し、更新した書籍の詳細の画面に移す。
      *
-     * @param  UpdateBookRequest  $request  確かめた書籍の更新の入力
+     * @param  UpdateBookRequest  $request  入力チェックを通った書籍更新の入力
      * @param  Book  $book  URL の番号で引いた書籍
      * @param  BookService  $bookService  書籍を更新するサービス
-     * @return RedirectResponse 更新した書籍の詳細への移動
+     * @return RedirectResponse 更新した書籍の詳細の画面に移す応答
+     *
+     * @throws ValidationException 入力チェックの後、保存する前に、同じ ISBN の書籍が登録されたか選んだジャンルが消されたとき
+     * @throws ModelNotFoundException 入力チェックの後、保存する前に、更新する書籍が消されたとき
+     * @throws QueryException 一意の制約でも外部キーの制約でもない理由でデータベースが保存を止めたとき
      */
     public function update(UpdateBookRequest $request, Book $book, BookService $bookService): RedirectResponse
     {
@@ -105,18 +150,35 @@ class BookController extends Controller
         try {
             $bookService->update($book, $request->validated());
         } catch (UniqueConstraintViolationException) {
-            // 確かめの後に同じ ISBN が先に登録されたときも 500 のエラーの画面にせず、確かめの `unique` と同じ文言で入力の画面に戻す。
-            throw ValidationException::withMessages(['isbn' => $request->messages()['isbn.unique']]);
+            // 入力チェックの後、保存する前に同じ ISBN が登録されても 500 のエラーの画面にしないため、入力チェックの `unique` と同じ文言で入力の画面に戻す。
+            $errors = [
+                'isbn' => $request->messages()['isbn.unique'],
+            ];
+
+            throw ValidationException::withMessages($errors);
+        } catch (QueryException $exception) {
+            // 1452 は、存在しない会員やジャンルの番号を保存しようとしたときの MySQL のエラー番号なので、ほかの番号のエラーはここで扱わずにそのまま投げる。
+            if ($exception->errorInfo[1] !== 1452) {
+                throw $exception;
+            }
+
+            // 入力チェックの後、保存する前に選んだジャンルが消されても 500 のエラーの画面にしないため、入力チェックの `exists` と同じ文言で入力の画面に戻す。
+            $errors = [
+                'genres' => $request->messages()['genres.*.exists'],
+            ];
+
+            throw ValidationException::withMessages($errors);
         }
 
-        return redirect()->route('books.show', $book)->with('success', '書籍を更新しました。');
+        return redirect()->route('books.show', $book)
+            ->with('success', '書籍を更新しました。');
     }
 
     /**
-     * 登録者だけが消せるように確かめてから書籍を消し、書籍一覧に成功の文言と一緒に移す。
+     * 登録者の削除だけを受け付けて書籍を消し、書籍一覧の画面に移す。
      *
      * @param  Book  $book  URL の番号で引いた書籍
-     * @return RedirectResponse 書籍一覧への移動
+     * @return RedirectResponse 書籍一覧の画面に移す応答
      */
     public function destroy(Book $book): RedirectResponse
     {
@@ -125,6 +187,7 @@ class BookController extends Controller
         // ジャンルの紐付け、レビュー、お気に入りは、外部キーの決まりで書籍と一緒に消えるので、ここでは書籍だけを消す。
         $book->delete();
 
-        return redirect()->route('books.index')->with('success', '書籍を削除しました。');
+        return redirect()->route('books.index')
+            ->with('success', '書籍を削除しました。');
     }
 }

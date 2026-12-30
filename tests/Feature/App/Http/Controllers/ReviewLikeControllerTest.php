@@ -23,7 +23,9 @@ class ReviewLikeControllerTest extends TestCase
     {
         [$liker, $review] = $this->prepareLikerAndReview();
 
-        $response = $this->actingAs($liker)->from("/books/{$review->book_id}")->post("/reviews/{$review->id}/like");
+        $response = $this->actingAs($liker)
+            ->from("/books/{$review->book_id}")
+            ->post("/reviews/{$review->id}/like");
 
         $response->assertStatus(302);
         $response->assertRedirect("/books/{$review->book_id}");
@@ -38,9 +40,12 @@ class ReviewLikeControllerTest extends TestCase
     public function test_toggle_removes_like_with_message(): void
     {
         [$liker, $review] = $this->prepareLikerAndReview();
-        $review->likedByUsers()->attach($liker->id);
+        $review->likedByUsers()
+            ->attach($liker->id);
 
-        $response = $this->actingAs($liker)->from("/books/{$review->book_id}")->post("/reviews/{$review->id}/like");
+        $response = $this->actingAs($liker)
+            ->from("/books/{$review->book_id}")
+            ->post("/reviews/{$review->id}/like");
 
         $response->assertStatus(302);
         $response->assertRedirect("/books/{$review->book_id}");
@@ -48,7 +53,7 @@ class ReviewLikeControllerTest extends TestCase
     }
 
     /**
-     * レビューが同時に消されて外部キーの制約に止められたときに、会員がいいねを押すと、`toggle()` が書籍一覧から探し直すよう知らせる 404 の画面を返すことを確かめる。
+     * 会員がいいねを押し、保存する前にレビューが消されると、`toggle()` が書籍一覧から探し直すよう知らせるエラーの画面を返すことを確かめる。
      *
      * @return void 返す値はない
      */
@@ -62,19 +67,50 @@ class ReviewLikeControllerTest extends TestCase
             ->shouldReceive('toggle')
             ->andThrow(new QueryException('mysql', 'insert into `review_likes`', [], $previous));
 
-        $response = $this->actingAs($liker)->from("/books/{$review->book_id}")->post("/reviews/{$review->id}/like");
+        $response = $this->actingAs($liker)
+            ->from("/books/{$review->book_id}")
+            ->post("/reviews/{$review->id}/like");
 
         $response->assertNotFound();
         $response->assertSee('ページが見つからないため、書籍一覧から探し直してください。');
     }
 
     /**
+     * レビューの削除ではない理由でデータベースに止められたときに、会員がいいねを押すと、`toggle()` がサーバーのエラーを返すことを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_toggle_rethrows_other_query_exception(): void
+    {
+        [$liker, $review] = $this->prepareLikerAndReview();
+        // 404 の画面を返すのはレビューが消されたときだけなので、それ以外のエラー（1213）では 500 になることを確かめる。
+        $message = 'Deadlock found when trying to get lock';
+        $previous = new PDOException($message);
+        $previous->errorInfo = ['40001', 1213, $message];
+        $exception = new QueryException('mysql', 'insert into `review_likes`', [], $previous);
+        $this->mock(ReviewLikeService::class)
+            ->shouldReceive('toggle')
+            ->andThrow($exception);
+
+        $response = $this->actingAs($liker)
+            ->from("/books/{$review->book_id}")
+            ->post("/reviews/{$review->id}/like");
+
+        $response->assertInternalServerError();
+    }
+
+    /**
      * いいねを押す会員といいねされるレビューを1件ずつ作って返す。
      *
-     * @return array{0: User, 1: Review} いいねを押す会員と、いいねされるレビュー
+     * @return array{0: User, 1: Review} いいねを押す会員といいねされるレビュー
      */
     private function prepareLikerAndReview(): array
     {
-        return [User::factory()->create(), Review::factory()->create()];
+        $liker = User::factory()
+            ->create();
+        $review = Review::factory()
+            ->create();
+
+        return [$liker, $review];
     }
 }

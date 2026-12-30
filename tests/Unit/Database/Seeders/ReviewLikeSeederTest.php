@@ -19,29 +19,35 @@ class ReviewLikeSeederTest extends TestCase
     use RefreshDatabase;
 
     /**
-     * 会員、ジャンル、書籍、レビューの初期データを入れ、いいねの行がない状態で `run()` を呼ぶと、いいねが0〜3件のレビューが8件ずつでき、どのいいねもレビューを書いた会員のものでないことを確かめる。
+     * 会員、ジャンル、書籍、レビューの初期データを入れた後に `run()` を呼ぶと、いいねの数ごとに数えたレビューの件数がどれも同じになり、レビューを書いた会員のいいねは付かないことを確かめる。
      *
      * @return void 返す値はない
      */
     public function test_review_likes_are_seeded_without_own_reviews(): void
     {
-        // 先に会員、ジャンル、書籍、レビューを入れるのは、`run()` が会員をメールアドレスで探してレビューにいいねを足し、レビューの初期データが会員と書籍を使うため。
+        // `run()` が会員をメールアドレスで探してレビューにいいねを足すため、先に会員とレビューを入れる。
+        // レビューの初期データが会員と書籍を使うため、レビューより先に会員と書籍を入れる。
+        // 書籍の初期データがジャンルを使うため、書籍より先にジャンルを入れる。
         $this->seed([UserSeeder::class, GenreSeeder::class, BookSeeder::class, ReviewSeeder::class]);
 
         $this->seed(ReviewLikeSeeder::class);
 
-        $this->assertSame(
-            [0 => 8, 1 => 8, 2 => 8, 3 => 8],
-            Review::withCount('likedByUsers')->get()
-                ->pluck('liked_by_users_count')
-                ->countBy()
-                ->sortKeys()
-                ->all()
-        );
-        $this->assertSame(
-            0,
-            Review::whereHas('likedByUsers', fn (Builder $query) => $query->whereColumn('review_likes.user_id', 'reviews.user_id'))->count()
-        );
+        $expectedReviewCounts = [
+            0 => 8,
+            1 => 8,
+            2 => 8,
+            3 => 8,
+        ];
+        $reviewCounts = Review::withCount('likedByUsers')
+            ->get()
+            ->pluck('liked_by_users_count')
+            ->countBy()
+            ->sortKeys()
+            ->all();
+        $selfLikedReviewCount = Review::whereHas('likedByUsers', fn (Builder $query) => $query->whereColumn('review_likes.user_id', 'reviews.user_id'))
+            ->count();
+        $this->assertSame($expectedReviewCounts, $reviewCounts);
+        $this->assertSame(0, $selfLikedReviewCount);
     }
 
     /**
@@ -52,12 +58,17 @@ class ReviewLikeSeederTest extends TestCase
     public function test_existing_review_likes_are_kept(): void
     {
         $this->seed([UserSeeder::class, GenreSeeder::class, BookSeeder::class, ReviewSeeder::class]);
+        $userId = User::where('email', 'suzuki@example.com')
+            ->value('id');
+        // 前からあるいいねが `run()` の後も残ることを確かめるため、`run()` がいいねを入れない最初のレビュー（山田が書いた吾輩は猫であるのレビュー）にいいねを入れておく。
+        $reviewId = Review::orderBy('id')
+            ->value('id');
         $row = [
-            'user_id' => User::where('email', 'suzuki@example.com')->value('id'),
-            // 最初のレビュー（山田の吾輩は猫であるのレビュー）を選ぶのは、`run()` がいいねを0件にするレビューで、`run()` が入れ直した行と見分けるため。
-            'review_id' => Review::orderBy('id')->value('id'),
+            'user_id' => $userId,
+            'review_id' => $reviewId,
         ];
-        DB::table('review_likes')->insert($row);
+        DB::table('review_likes')
+            ->insert($row);
 
         $this->seed(ReviewLikeSeeder::class);
 
@@ -65,18 +76,26 @@ class ReviewLikeSeederTest extends TestCase
     }
 
     /**
-     * 会員の初期データにない会員を1人入れた後に初期データを入れて `run()` を呼ぶと、その会員のいいねの行ができないことを確かめる。
+     * 会員の初期データにない会員を1人入れた後に初期データを入れて `run()` を呼ぶと、その会員のいいねが付かないことを確かめる。
      *
      * @return void 返す値はない
      */
     public function test_users_outside_seed_data_do_not_like_reviews(): void
     {
-        // 初期データにない会員を会員の初期データより先に入れるのは、その会員に最初の番号を付け、初期データの会員の番号を1つずつずらしても、`run()` が初期データの5人だけからいいねする会員を選ぶかを見分けるため。
-        $outsider = User::factory()->create(['email' => 'outsider@example.com']);
+        // 初期データにない会員がいいねをしないことを確かめるため、その会員を先に入れる。
+        // 先に入れて最初の番号を付けると、`run()` が会員を番号で選んでいても気づける。
+        $outsiderValues = [
+            'email' => 'outsider@example.com',
+        ];
+        $outsider = User::factory()
+            ->create($outsiderValues);
         $this->seed([UserSeeder::class, GenreSeeder::class, BookSeeder::class, ReviewSeeder::class]);
 
         $this->seed(ReviewLikeSeeder::class);
 
-        $this->assertSame(0, DB::table('review_likes')->where('user_id', $outsider->id)->count());
+        $likeCount = DB::table('review_likes')
+            ->where('user_id', $outsider->id)
+            ->count();
+        $this->assertSame(0, $likeCount);
     }
 }

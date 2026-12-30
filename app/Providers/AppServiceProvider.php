@@ -16,11 +16,14 @@ class AppServiceProvider extends ServiceProvider
     }
 
     /**
-     * Bootstrap any application services.
+     * 本番でない環境で、関係の遅延読み込みをエラーにする。
+     *
+     * @return void 返す値はない
      */
     public function boot(): void
     {
-        // 開発とテストでは関係の読み忘れ（N+1）を見つけ、本番では読み忘れが残っても画面を止めないように、本番でないときだけ遅延読み込みを止める。
+        // 開発とテストで関係の読み忘れ（N+1）に気づけるようにするため、本番でないときは遅延読み込みをエラーにする。
+        // 読み忘れが残っていても画面を出せるようにするため、本番では遅延読み込みをエラーにしない。
         Model::preventLazyLoading(! $this->app->isProduction());
     }
 }

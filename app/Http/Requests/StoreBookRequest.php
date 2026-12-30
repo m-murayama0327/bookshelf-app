@@ -16,12 +16,12 @@ class StoreBookRequest extends FormRequest
      */
     public function authorize(): bool
     {
-        // 書籍の登録はログインしている会員ならだれでも送れ、ログインしているかはルートの `auth` で確かめるので、ここでは止めない。
+        // ログインしているかはルートの `auth` で確かめるので、ここでは止めない。
         return true;
     }
 
     /**
-     * 書籍の登録の入力の規則を返す。
+     * 書籍の登録で使う入力規則を返す。
      *
      * @return array<string, array<int, mixed>> 入力項目の名前と規則の組
      */
@@ -31,9 +31,9 @@ class StoreBookRequest extends FormRequest
     }
 
     /**
-     * 書籍の登録の入力の誤りの文言を返す。
+     * 書籍の登録で、入力の誤りがあるときに出す文言を返す。
      *
-     * @return array<string, string> 入力項目と規則の組と文言
+     * @return array<string, string> 入力項目と規則の組ごとの文言
      */
     public function messages(): array
     {

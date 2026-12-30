@@ -4,7 +4,6 @@ namespace Tests\Unit\App\Models;
 
 use App\Models\Book;
 use App\Models\Genre;
-use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
@@ -20,7 +19,9 @@ class GenreTest extends TestCase
      */
     public function test_name_is_mass_assigned(): void
     {
-        $values = ['name' => '小説'];
+        $values = [
+            'name' => '小説',
+        ];
 
         $genre = new Genre($values);
 
@@ -28,52 +29,78 @@ class GenreTest extends TestCase
     }
 
     /**
-     * 書籍を結んだジャンルの `books` を読むと、結んだ書籍が返ることを確かめる。
+     * 書籍を紐付けたジャンルの `books` を読むと、紐付けた書籍が返ることを確かめる。
      *
      * @return void 返す値はない
      */
     public function test_books_returns_attached_books(): void
     {
-        $owner = User::factory()->create();
-        $genre = Genre::factory()->create();
-        // 書籍の番号をジャンルの番号と違う値にするのは、`books()` が `book_genre` の `book_id` と `genre_id` を取り違える誤りを見分けるため。
-        $book = Book::factory()->create(['user_id' => $owner->id, 'id' => $genre->id + 1]);
-        DB::table('book_genre')->insert(['book_id' => $book->id, 'genre_id' => $genre->id]);
+        $genre = Genre::factory()
+            ->create();
+        // ジャンルと書籍の番号が同じだと、`books()` が2つを取り違えても気づけないため、違う番号にする。
+        $bookValues = [
+            'id' => $genre->id + 1,
+        ];
+        $book = Book::factory()
+            ->create($bookValues);
+        $bookGenre = [
+            'book_id' => $book->id,
+            'genre_id' => $genre->id,
+        ];
+        DB::table('book_genre')
+            ->insert($bookGenre);
 
         $books = $genre->books;
 
+        $bookIds = $books->pluck('id')
+            ->all();
         $this->assertContainsOnlyInstancesOf(Book::class, $books);
-        $this->assertSame([$book->id], $books->pluck('id')->all());
+        $this->assertSame([$book->id], $bookIds);
     }
 
     /**
-     * 書籍を他のジャンルにだけ結んだとき、書籍を結んでいないジャンルの `books` を読むと、書籍が返らないことを確かめる。
+     * 書籍をほかのジャンルにだけ紐付けたとき、書籍を紐付けていないジャンルの `books` を読むと、書籍が返らないことを確かめる。
      *
      * @return void 返す値はない
      */
     public function test_books_excludes_other_genres_books(): void
     {
-        $owner = User::factory()->create();
-        $book = Book::factory()->create(['user_id' => $owner->id]);
-        [$genre, $otherGenre] = Genre::factory()->count(2)->create();
-        DB::table('book_genre')->insert(['book_id' => $book->id, 'genre_id' => $otherGenre->id]);
+        $book = Book::factory()
+            ->create();
+        [$genre, $otherGenre] = Genre::factory()
+            ->count(2)
+            ->create();
+        $bookGenre = [
+            'book_id' => $book->id,
+            'genre_id' => $otherGenre->id,
+        ];
+        DB::table('book_genre')
+            ->insert($bookGenre);
 
         $books = $genre->books;
 
-        $this->assertSame([], $books->pluck('id')->all());
+        $bookIds = $books->pluck('id')
+            ->all();
+        $this->assertSame([], $bookIds);
     }
 
     /**
-     * 書籍を1冊結んだジャンルがあるときに、そのジャンルの `hasBooks()` を呼ぶと、`true` を返すことを確かめる。
+     * 書籍を1冊紐付けたジャンルがあるときに、そのジャンルの `hasBooks()` を呼ぶと、`true` を返すことを確かめる。
      *
      * @return void 返す値はない
      */
     public function test_has_books_returns_true_with_one_book(): void
     {
-        $owner = User::factory()->create();
-        $genre = Genre::factory()->create();
-        $book = Book::factory()->create(['user_id' => $owner->id]);
-        DB::table('book_genre')->insert(['book_id' => $book->id, 'genre_id' => $genre->id]);
+        $genre = Genre::factory()
+            ->create();
+        $book = Book::factory()
+            ->create();
+        $bookGenre = [
+            'book_id' => $book->id,
+            'genre_id' => $genre->id,
+        ];
+        DB::table('book_genre')
+            ->insert($bookGenre);
 
         $hasBooks = $genre->hasBooks();
 
@@ -81,16 +108,23 @@ class GenreTest extends TestCase
     }
 
     /**
-     * 書籍を他のジャンルにだけ結んだときに、書籍を結んでいないジャンルの `hasBooks()` を呼ぶと、`false` を返すことを確かめる。
+     * 書籍をほかのジャンルにだけ紐付けたときに、書籍を紐付けていないジャンルの `hasBooks()` を呼ぶと、`false` を返すことを確かめる。
      *
      * @return void 返す値はない
      */
     public function test_has_books_returns_false_without_books(): void
     {
-        $owner = User::factory()->create();
-        $book = Book::factory()->create(['user_id' => $owner->id]);
-        [$genre, $otherGenre] = Genre::factory()->count(2)->create();
-        DB::table('book_genre')->insert(['book_id' => $book->id, 'genre_id' => $otherGenre->id]);
+        $book = Book::factory()
+            ->create();
+        [$genre, $otherGenre] = Genre::factory()
+            ->count(2)
+            ->create();
+        $bookGenre = [
+            'book_id' => $book->id,
+            'genre_id' => $otherGenre->id,
+        ];
+        DB::table('book_genre')
+            ->insert($bookGenre);
 
         $hasBooks = $genre->hasBooks();
 

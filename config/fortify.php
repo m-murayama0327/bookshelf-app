@@ -3,6 +3,11 @@
 use App\Providers\RouteServiceProvider;
 use Laravel\Fortify\Features;
 
+// 要件ではログアウトした後にログインの画面へ移すので、Fortify が初めに移す `/` ではなく `/login` にする。
+$redirects = [
+    'logout' => '/login',
+];
+
 return [
 
     /*
@@ -68,19 +73,14 @@ return [
     | Home Path
     |--------------------------------------------------------------------------
     |
-    | Here you may configure the path where users will get redirected during
-    | authentication or password reset when the operations are successful
-    | and the user is authenticated. You are free to change this value.
+    | 会員登録とログインの後に移る先のパスを決める。
     |
     */
 
     // 会員登録とログインの後に移る先を `RouteServiceProvider` の `HOME` の1か所で決めるため、`HOME` を読む。
     'home' => RouteServiceProvider::HOME,
 
-    // 要件ではログアウトした後にログインの画面へ移すので、Fortify が初めに移す `/` ではなく `/login` にする。
-    'redirects' => [
-        'logout' => '/login',
-    ],
+    'redirects' => $redirects,
 
     /*
     |--------------------------------------------------------------------------
@@ -144,15 +144,11 @@ return [
     | Features
     |--------------------------------------------------------------------------
     |
-    | Some of the Fortify features are optional. You may disable the features
-    | by removing them from this array. You're free to only remove some of
-    | these features or you can even remove all of these if you need to.
+    | Fortify の選べる機能のうち、有効にするものをこの配列に書く。
     |
     */
 
     // 要件で使う認証の機能は会員登録だけなので、使わない機能の URL を開けたままにしないように、会員登録だけを有効にする。
-    'features' => [
-        Features::registration(),
-    ],
+    'features' => [Features::registration()],
 
 ];

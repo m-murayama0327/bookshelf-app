@@ -15,7 +15,7 @@ class ValidatesBookTest extends TestCase
     use RefreshDatabase;
 
     /**
-     * どの項目も規則を守った値は、`bookRules()` のどの規則でも止まらないことを確かめる。
+     * どの項目も規則を守った値を渡すと、`bookRules()` のどの規則でも止まらないことを確かめる。
      *
      * @return void 返す値はない
      */
@@ -29,13 +29,13 @@ class ValidatesBookTest extends TestCase
     }
 
     /**
-     * 選んだジャンルがないと、`genres.*` が `exists` で止まることを確かめる。
+     * データベースにないジャンルを選ぶと、`genres.*` が `bookRules()` の `exists` で止まることを確かめる。
      *
      * @return void 返す値はない
      */
     public function test_missing_genre_gets_genres_error(): void
     {
-        $values = $this->prepareValues([], hasSelectedGenre: false);
+        $values = $this->prepareValues(hasSelectedGenre: false);
 
         $rejectingRules = $this->rejectingRules($values);
 
@@ -43,13 +43,17 @@ class ValidatesBookTest extends TestCase
     }
 
     /**
-     * 同じ ISBN の書籍がすでにあると、`isbn` が `unique` で止まることを確かめる。
+     * 同じ ISBN の書籍がすでにあると、`isbn` が `bookRules()` の `unique` で止まることを確かめる。
      *
      * @return void 返す値はない
      */
     public function test_registered_isbn_gets_isbn_error(): void
     {
-        Book::factory()->create(['isbn' => '9784167158057']);
+        $bookValues = [
+            'isbn' => '9784167158057',
+        ];
+        Book::factory()
+            ->create($bookValues);
         $values = $this->prepareValues();
 
         $rejectingRules = $this->rejectingRules($values);
@@ -58,13 +62,16 @@ class ValidatesBookTest extends TestCase
     }
 
     /**
-     * 説明が上限ちょうどの文字数なら、止まらないことを確かめる。
+     * 説明が上限ちょうどの文字数だと、`bookRules()` のどの規則でも止まらないことを確かめる。
      *
      * @return void 返す値はない
      */
     public function test_description_of_10000_chars_passes(): void
     {
-        $values = $this->prepareValues(['description' => str_repeat('あ', 10000)]);
+        $overrides = [
+            'description' => str_repeat('あ', 10000),
+        ];
+        $values = $this->prepareValues($overrides);
 
         $rejectingRules = $this->rejectingRules($values);
 
@@ -72,13 +79,16 @@ class ValidatesBookTest extends TestCase
     }
 
     /**
-     * 画像URL が上限ちょうどの文字数なら、止まらないことを確かめる。
+     * 画像URL が上限ちょうどの文字数だと、`bookRules()` のどの規則でも止まらないことを確かめる。
      *
      * @return void 返す値はない
      */
     public function test_image_url_of_2048_chars_passes(): void
     {
-        $values = $this->prepareValues(['image_url' => $this->urlOfLength(2048)]);
+        $overrides = [
+            'image_url' => $this->urlOfLength(2048),
+        ];
+        $values = $this->prepareValues($overrides);
 
         $rejectingRules = $this->rejectingRules($values);
 
@@ -86,13 +96,16 @@ class ValidatesBookTest extends TestCase
     }
 
     /**
-     * タイトルが空だと、`title` が `required` で止まることを確かめる。
+     * タイトルが空だと、`title` が `bookRules()` の `required` で止まることを確かめる。
      *
      * @return void 返す値はない
      */
     public function test_empty_title_gets_title_error(): void
     {
-        $values = $this->prepareValues(['title' => '']);
+        $overrides = [
+            'title' => '',
+        ];
+        $values = $this->prepareValues($overrides);
 
         $rejectingRules = $this->rejectingRules($values);
 
@@ -100,13 +113,16 @@ class ValidatesBookTest extends TestCase
     }
 
     /**
-     * タイトルが上限より1文字長いと、`title` が `max` で止まることを確かめる。
+     * タイトルが上限より1文字長いと、`title` が `bookRules()` の `max` で止まることを確かめる。
      *
      * @return void 返す値はない
      */
     public function test_title_of_256_chars_gets_title_error(): void
     {
-        $values = $this->prepareValues(['title' => str_repeat('あ', 256)]);
+        $overrides = [
+            'title' => str_repeat('あ', 256),
+        ];
+        $values = $this->prepareValues($overrides);
 
         $rejectingRules = $this->rejectingRules($values);
 
@@ -114,13 +130,16 @@ class ValidatesBookTest extends TestCase
     }
 
     /**
-     * タイトルが配列だと、`title` が `string` で止まることを確かめる。
+     * タイトルが配列だと、`title` が `bookRules()` の `string` で止まることを確かめる。
      *
      * @return void 返す値はない
      */
     public function test_array_title_gets_title_error(): void
     {
-        $values = $this->prepareValues(['title' => ['吾輩は猫である']]);
+        $overrides = [
+            'title' => ['吾輩は猫である'],
+        ];
+        $values = $this->prepareValues($overrides);
 
         $rejectingRules = $this->rejectingRules($values);
 
@@ -128,13 +147,16 @@ class ValidatesBookTest extends TestCase
     }
 
     /**
-     * 著者が空だと、`author` が `required` で止まることを確かめる。
+     * 著者が空だと、`author` が `bookRules()` の `required` で止まることを確かめる。
      *
      * @return void 返す値はない
      */
     public function test_empty_author_gets_author_error(): void
     {
-        $values = $this->prepareValues(['author' => '']);
+        $overrides = [
+            'author' => '',
+        ];
+        $values = $this->prepareValues($overrides);
 
         $rejectingRules = $this->rejectingRules($values);
 
@@ -142,13 +164,16 @@ class ValidatesBookTest extends TestCase
     }
 
     /**
-     * 著者が上限より1文字長いと、`author` が `max` で止まることを確かめる。
+     * 著者が上限より1文字長いと、`author` が `bookRules()` の `max` で止まることを確かめる。
      *
      * @return void 返す値はない
      */
     public function test_author_of_256_chars_gets_author_error(): void
     {
-        $values = $this->prepareValues(['author' => str_repeat('あ', 256)]);
+        $overrides = [
+            'author' => str_repeat('あ', 256),
+        ];
+        $values = $this->prepareValues($overrides);
 
         $rejectingRules = $this->rejectingRules($values);
 
@@ -156,13 +181,16 @@ class ValidatesBookTest extends TestCase
     }
 
     /**
-     * 著者が配列だと、`author` が `string` で止まることを確かめる。
+     * 著者が配列だと、`author` が `bookRules()` の `string` で止まることを確かめる。
      *
      * @return void 返す値はない
      */
     public function test_array_author_gets_author_error(): void
     {
-        $values = $this->prepareValues(['author' => ['夏目漱石']]);
+        $overrides = [
+            'author' => ['夏目漱石'],
+        ];
+        $values = $this->prepareValues($overrides);
 
         $rejectingRules = $this->rejectingRules($values);
 
@@ -170,13 +198,16 @@ class ValidatesBookTest extends TestCase
     }
 
     /**
-     * ISBN が空だと、`isbn` が `required` で止まることを確かめる。
+     * ISBN が空だと、`isbn` が `bookRules()` の `required` で止まることを確かめる。
      *
      * @return void 返す値はない
      */
     public function test_empty_isbn_gets_isbn_error(): void
     {
-        $values = $this->prepareValues(['isbn' => '']);
+        $overrides = [
+            'isbn' => '',
+        ];
+        $values = $this->prepareValues($overrides);
 
         $rejectingRules = $this->rejectingRules($values);
 
@@ -184,13 +215,16 @@ class ValidatesBookTest extends TestCase
     }
 
     /**
-     * ISBN の13桁目が計算式に合わないと、`isbn` が `Isbn13` で止まることを確かめる。
+     * ISBN の13桁目が計算式に合わないと、`isbn` が `bookRules()` の `Isbn13` で止まることを確かめる。
      *
      * @return void 返す値はない
      */
     public function test_isbn_with_wrong_check_digit_gets_isbn_error(): void
     {
-        $values = $this->prepareValues(['isbn' => '9784167158058']);
+        $overrides = [
+            'isbn' => '9784167158058',
+        ];
+        $values = $this->prepareValues($overrides);
 
         $rejectingRules = $this->rejectingRules($values);
 
@@ -198,13 +232,16 @@ class ValidatesBookTest extends TestCase
     }
 
     /**
-     * ISBN が1桁少ないと、`isbn` が `digits` で止まることを確かめる。
+     * ISBN が1桁少ないと、`isbn` が `bookRules()` の `digits` で止まることを確かめる。
      *
      * @return void 返す値はない
      */
     public function test_isbn_of_12_digits_gets_isbn_error(): void
     {
-        $values = $this->prepareValues(['isbn' => '978416715805']);
+        $overrides = [
+            'isbn' => '978416715805',
+        ];
+        $values = $this->prepareValues($overrides);
 
         $rejectingRules = $this->rejectingRules($values);
 
@@ -212,13 +249,16 @@ class ValidatesBookTest extends TestCase
     }
 
     /**
-     * ISBN が1桁多いと、`isbn` が `digits` で止まることを確かめる。
+     * ISBN が1桁多いと、`isbn` が `bookRules()` の `digits` で止まることを確かめる。
      *
      * @return void 返す値はない
      */
     public function test_isbn_of_14_digits_gets_isbn_error(): void
     {
-        $values = $this->prepareValues(['isbn' => '97841671580570']);
+        $overrides = [
+            'isbn' => '97841671580570',
+        ];
+        $values = $this->prepareValues($overrides);
 
         $rejectingRules = $this->rejectingRules($values);
 
@@ -226,13 +266,16 @@ class ValidatesBookTest extends TestCase
     }
 
     /**
-     * ISBN に数字でない文字があると、`isbn` が `digits` で止まることを確かめる。
+     * ISBN に数字でない文字があると、`isbn` が `bookRules()` の `digits` で止まることを確かめる。
      *
      * @return void 返す値はない
      */
     public function test_isbn_with_letter_gets_isbn_error(): void
     {
-        $values = $this->prepareValues(['isbn' => '978416715805X']);
+        $overrides = [
+            'isbn' => '978416715805X',
+        ];
+        $values = $this->prepareValues($overrides);
 
         $rejectingRules = $this->rejectingRules($values);
 
@@ -240,13 +283,50 @@ class ValidatesBookTest extends TestCase
     }
 
     /**
-     * 出版日が空だと、`published_date` が `required` で止まることを確かめる。
+     * ISBN が配列だと、`isbn` が `bookRules()` の `string` で止まることを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_array_isbn_gets_isbn_error(): void
+    {
+        $overrides = [
+            'isbn' => ['9784167158057'],
+        ];
+        $values = $this->prepareValues($overrides);
+
+        $rejectingRules = $this->rejectingRules($values);
+
+        $this->assertContains('String', $rejectingRules['isbn'] ?? []);
+    }
+
+    /**
+     * ISBN が数値だと、`isbn` が `bookRules()` の `string` で止まることを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_integer_isbn_gets_isbn_error(): void
+    {
+        $overrides = [
+            'isbn' => 9784167158058,
+        ];
+        $values = $this->prepareValues($overrides);
+
+        $rejectingRules = $this->rejectingRules($values);
+
+        $this->assertContains('String', $rejectingRules['isbn'] ?? []);
+    }
+
+    /**
+     * 出版日が空だと、`published_date` が `bookRules()` の `required` で止まることを確かめる。
      *
      * @return void 返す値はない
      */
     public function test_empty_published_date_gets_published_date_error(): void
     {
-        $values = $this->prepareValues(['published_date' => '']);
+        $overrides = [
+            'published_date' => '',
+        ];
+        $values = $this->prepareValues($overrides);
 
         $rejectingRules = $this->rejectingRules($values);
 
@@ -254,27 +334,50 @@ class ValidatesBookTest extends TestCase
     }
 
     /**
-     * 出版日が日付でないと、`published_date` が `date` で止まることを確かめる。
+     * 出版日が日付でないと、`published_date` が `bookRules()` の `date_format` で止まることを確かめる。
      *
      * @return void 返す値はない
      */
     public function test_invalid_published_date_gets_published_date_error(): void
     {
-        $values = $this->prepareValues(['published_date' => 'abc']);
+        $overrides = [
+            'published_date' => 'abc',
+        ];
+        $values = $this->prepareValues($overrides);
 
         $rejectingRules = $this->rejectingRules($values);
 
-        $this->assertContains('Date', $rejectingRules['published_date'] ?? []);
+        $this->assertContains('DateFormat', $rejectingRules['published_date'] ?? []);
     }
 
     /**
-     * 説明が上限より1文字長いと、`description` が `max` で止まることを確かめる。
+     * 出版日の年が5桁だと、`published_date` が `bookRules()` の `date_format` で止まることを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_published_date_with_five_digit_year_gets_published_date_error(): void
+    {
+        $overrides = [
+            'published_date' => '12026-12-15',
+        ];
+        $values = $this->prepareValues($overrides);
+
+        $rejectingRules = $this->rejectingRules($values);
+
+        $this->assertContains('DateFormat', $rejectingRules['published_date'] ?? []);
+    }
+
+    /**
+     * 説明が上限より1文字長いと、`description` が `bookRules()` の `max` で止まることを確かめる。
      *
      * @return void 返す値はない
      */
     public function test_description_of_10001_chars_gets_description_error(): void
     {
-        $values = $this->prepareValues(['description' => str_repeat('あ', 10001)]);
+        $overrides = [
+            'description' => str_repeat('あ', 10001),
+        ];
+        $values = $this->prepareValues($overrides);
 
         $rejectingRules = $this->rejectingRules($values);
 
@@ -282,13 +385,16 @@ class ValidatesBookTest extends TestCase
     }
 
     /**
-     * 説明が配列だと、`description` が `string` で止まることを確かめる。
+     * 説明が配列だと、`description` が `bookRules()` の `string` で止まることを確かめる。
      *
      * @return void 返す値はない
      */
     public function test_array_description_gets_description_error(): void
     {
-        $values = $this->prepareValues(['description' => ['説明']]);
+        $overrides = [
+            'description' => ['説明'],
+        ];
+        $values = $this->prepareValues($overrides);
 
         $rejectingRules = $this->rejectingRules($values);
 
@@ -296,13 +402,16 @@ class ValidatesBookTest extends TestCase
     }
 
     /**
-     * 画像URL が URL の形でないと、`image_url` が `url` で止まることを確かめる。
+     * 画像URL が URL の形でないと、`image_url` が `bookRules()` の `url` で止まることを確かめる。
      *
      * @return void 返す値はない
      */
     public function test_invalid_image_url_gets_image_url_error(): void
     {
-        $values = $this->prepareValues(['image_url' => 'abc']);
+        $overrides = [
+            'image_url' => 'abc',
+        ];
+        $values = $this->prepareValues($overrides);
 
         $rejectingRules = $this->rejectingRules($values);
 
@@ -310,13 +419,16 @@ class ValidatesBookTest extends TestCase
     }
 
     /**
-     * 画像URL が上限より1文字長いと、`image_url` が `max` で止まることを確かめる。
+     * 画像URL が上限より1文字長いと、`image_url` が `bookRules()` の `max` で止まることを確かめる。
      *
      * @return void 返す値はない
      */
     public function test_image_url_of_2049_chars_gets_image_url_error(): void
     {
-        $values = $this->prepareValues(['image_url' => $this->urlOfLength(2049)]);
+        $overrides = [
+            'image_url' => $this->urlOfLength(2049),
+        ];
+        $values = $this->prepareValues($overrides);
 
         $rejectingRules = $this->rejectingRules($values);
 
@@ -324,13 +436,16 @@ class ValidatesBookTest extends TestCase
     }
 
     /**
-     * ジャンルを選ばないと、`genres` が `required` で止まることを確かめる。
+     * ジャンルを選ばないと、`genres` が `bookRules()` の `required` で止まることを確かめる。
      *
      * @return void 返す値はない
      */
     public function test_missing_genres_get_genres_error(): void
     {
-        $values = $this->prepareValues(['genres' => []]);
+        $overrides = [
+            'genres' => [],
+        ];
+        $values = $this->prepareValues($overrides);
 
         $rejectingRules = $this->rejectingRules($values);
 
@@ -338,13 +453,16 @@ class ValidatesBookTest extends TestCase
     }
 
     /**
-     * ジャンルが配列でないと、`genres` が `array` で止まることを確かめる。
+     * ジャンルが配列でないと、`genres` が `bookRules()` の `array` で止まることを確かめる。
      *
      * @return void 返す値はない
      */
     public function test_non_array_genres_get_genres_error(): void
     {
-        $values = $this->prepareValues(['genres' => 1]);
+        $overrides = [
+            'genres' => 1,
+        ];
+        $values = $this->prepareValues($overrides);
 
         $rejectingRules = $this->rejectingRules($values);
 
@@ -352,14 +470,21 @@ class ValidatesBookTest extends TestCase
     }
 
     /**
-     * 違う2つのジャンルを選んでも、止まらないことを確かめる。
+     * 違う2つのジャンルを選ぶと、`bookRules()` のどの規則でも止まらないことを確かめる。
      *
      * @return void 返す値はない
      */
     public function test_two_different_genres_pass(): void
     {
-        Genre::factory()->create(['id' => 2]);
-        $values = $this->prepareValues(['genres' => [1, 2]]);
+        $genreValues = [
+            'id' => 2,
+        ];
+        Genre::factory()
+            ->create($genreValues);
+        $overrides = [
+            'genres' => [1, 2],
+        ];
+        $values = $this->prepareValues($overrides);
 
         $rejectingRules = $this->rejectingRules($values);
 
@@ -367,13 +492,16 @@ class ValidatesBookTest extends TestCase
     }
 
     /**
-     * 同じジャンルを2つ選ぶと、`genres.*` が `distinct` で止まることを確かめる。
+     * 同じジャンルを2つ選ぶと、`genres.*` が `bookRules()` の `distinct` で止まることを確かめる。
      *
      * @return void 返す値はない
      */
     public function test_duplicated_genres_get_genres_error(): void
     {
-        $values = $this->prepareValues(['genres' => [1, 1]]);
+        $overrides = [
+            'genres' => [1, 1],
+        ];
+        $values = $this->prepareValues($overrides);
 
         $rejectingRules = $this->rejectingRules($values);
 
@@ -381,13 +509,16 @@ class ValidatesBookTest extends TestCase
     }
 
     /**
-     * ジャンルの番号が数字でないと、`genres.*` が `integer` で止まることを確かめる。
+     * ジャンルの番号が数字でないと、`genres.*` が `bookRules()` の `integer` で止まることを確かめる。
      *
      * @return void 返す値はない
      */
     public function test_non_numeric_genre_gets_genres_error(): void
     {
-        $values = $this->prepareValues(['genres' => ['abc']]);
+        $overrides = [
+            'genres' => ['abc'],
+        ];
+        $values = $this->prepareValues($overrides);
 
         $rejectingRules = $this->rejectingRules($values);
 
@@ -395,7 +526,7 @@ class ValidatesBookTest extends TestCase
     }
 
     /**
-     * `bookMessages()` が入力項目と規則ごとの文言を返すことを確かめる。
+     * `bookMessages()` を呼ぶと、入力項目と規則ごとに決めた文言を返すことを確かめる。
      *
      * @return void 返す値はない
      */
@@ -405,7 +536,7 @@ class ValidatesBookTest extends TestCase
 
         $messages = $validatingClass->messages();
 
-        $this->assertSame([
+        $expectedMessages = [
             'title.required' => 'タイトルを入力してください。',
             'title.string' => 'タイトルは文字で入力してください。',
             'title.max' => 'タイトルは255文字以内で入力してください。',
@@ -413,10 +544,11 @@ class ValidatesBookTest extends TestCase
             'author.string' => '著者は文字で入力してください。',
             'author.max' => '著者は255文字以内で入力してください。',
             'isbn.required' => 'ISBNを入力してください。',
+            'isbn.string' => 'ISBNは13桁の数字で入力してください。',
             'isbn.digits' => 'ISBNは13桁の数字で入力してください。',
             'isbn.unique' => 'このISBNはすでに登録されているため、別のISBNを入力してください。',
             'published_date.required' => '出版日を入力してください。',
-            'published_date.date' => '出版日は正しい日付で入力してください。',
+            'published_date.date_format' => '出版日は正しい日付で入力してください。',
             'description.string' => '説明は文字で入力してください。',
             'description.max' => '説明は10000文字以内で入力してください。',
             'image_url.url' => '画像URLはURLの形で入力してください。',
@@ -427,24 +559,30 @@ class ValidatesBookTest extends TestCase
             'genres.*.integer' => '選択したジャンルが見つからないため、選び直してください。',
             'genres.*.exists' => '選択したジャンルが見つからないため、選び直してください。',
             'genres.*.distinct' => '同じジャンルは1回だけ選択してください。',
-        ], $messages);
+        ];
+        $this->assertSame($expectedMessages, $messages);
     }
 
     /**
-     * 送る値が選ぶジャンルを作り、書籍の入力の規則を全部守った値に、渡した値を上書きして返す。
+     * ジャンルを作り、そのジャンルを選んだ正しい書籍の値を用意し、渡した値で上書きして返す。
      *
      * @param  array<string, mixed>  $overrides  規則を全部守った値から変える入力項目と値の組
-     * @param  bool  $hasSelectedGenre  送る値が選ぶジャンルを作るか
+     * @param  bool  $hasSelectedGenre  送る値で選ぶジャンルをデータベースに作るか
      * @return array<string, mixed> `bookRules()` で確かめる値
      */
     private function prepareValues(array $overrides = [], bool $hasSelectedGenre = true): array
     {
-        // テストごとにどの項目も止まらない状態から1つだけ変えて試せるように、送る値が選ぶジャンルも値と一緒にここで作る。
+        // 規則を全部守った値の `genres` には実際にあるジャンルの番号が要るので、ジャンルもここで作る。
+        // 選んだ番号のジャンルがないときも試せるように、ジャンルを作るかを引数で選べるようにする。
         if ($hasSelectedGenre) {
-            Genre::factory()->create(['id' => 1]);
+            $genreValues = [
+                'id' => 1,
+            ];
+            Genre::factory()
+                ->create($genreValues);
         }
 
-        return array_merge([
+        $values = [
             'title' => str_repeat('あ', 255),
             'author' => str_repeat('い', 255),
             'isbn' => '9784167158057',
@@ -452,31 +590,49 @@ class ValidatesBookTest extends TestCase
             'description' => null,
             'image_url' => null,
             'genres' => [1],
-        ], $overrides);
+        ];
+
+        return array_merge($values, $overrides);
     }
 
     /**
      * 渡された値を `bookRules()` の規則で確かめ、止まった入力項目ごとに止めた規則の名前を返す。
      *
-     * @param  array<string, mixed>  $values  確かめる送る値
-     * @return array<string, array<int, string>> 止まった入力項目と、止めた規則の名前の一覧
+     * @param  array<string, mixed>  $values  規則に合うかを確かめる値
+     * @return array<string, array<int, string>> 値を止めた規則の名前の一覧（キーは止まった入力項目の名前）
      */
     private function rejectingRules(array $values): array
     {
-        $validator = Validator::make($values, $this->validatingClass()->rules());
-        // `failed()` は確かめを動かした後でないと空を返すので、結果を使わずに先に確かめを動かす。
+        $validatingClass = $this->validatingClass();
+        $validator = Validator::make($values, $validatingClass->rules());
+        // `failed()` は入力チェックを動かす前だと空を返すので、先に `fails()` で入力チェックを動かす。
         $validator->fails();
 
-        return array_map(fn (array $rules) => array_keys($rules), $validator->failed());
+        return collect($validator->failed())->map(fn (array $rules) => array_keys($rules))
+            ->all();
     }
 
     /**
-     * `ValidatesBook` を使い、規則と文言をテストから呼べるようにしたクラスを返す。
+     * 決めた文字数の URL を返す。
      *
-     * @return object `rules()` と `messages()` を持つクラス
+     * @param  int  $length  URL の文字数
+     * @return string 決めた文字数の URL
+     */
+    private function urlOfLength(int $length): string
+    {
+        $prefix = 'https://example.com/';
+
+        return $prefix.str_repeat('a', $length - strlen($prefix));
+    }
+
+    /**
+     * `ValidatesBook` を使ったクラスのオブジェクトを返す。
+     *
+     * @return object `rules()` と `messages()` を持つオブジェクト
      */
     private function validatingClass(): object
     {
+        // `bookRules()` と `bookMessages()` は `protected` でテストから直に呼べないため、`public` の `rules()` と `messages()` から2つを呼ぶクラスを作る。
         return new class
         {
             use ValidatesBook;
@@ -494,7 +650,7 @@ class ValidatesBookTest extends TestCase
             /**
              * `ValidatesBook` の文言を返す。
              *
-             * @return array<string, string> 入力項目と規則の組と文言
+             * @return array<string, string> 入力項目と規則の組ごとの文言
              */
             public function messages(): array
             {
@@ -502,7 +658,7 @@ class ValidatesBookTest extends TestCase
             }
 
             /**
-             * 書籍登録の画面と同じく、URL に書籍の番号がないことにする。
+             * 書籍登録の画面と同じように、URL に書籍の番号がないことを表す `null` を返す。
              *
              * @param  string  $name  URL の値の名前
              * @return null いつも `null`
@@ -512,18 +668,5 @@ class ValidatesBookTest extends TestCase
                 return null;
             }
         };
-    }
-
-    /**
-     * 決めた文字数の URL を返す。
-     *
-     * @param  int  $length  URL の文字数
-     * @return string 決めた文字数の URL
-     */
-    private function urlOfLength(int $length): string
-    {
-        $prefix = 'https://example.com/';
-
-        return $prefix.str_repeat('a', $length - strlen($prefix));
     }
 }

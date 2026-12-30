@@ -21,13 +21,15 @@ class AuthTest extends TestCase
     /**
      * アプリの言語が日本語のときに、`lang/ja/auth.php` の `throttle` の文言に待つ秒数が入って返ることを確かめる。
      *
-     * 待つ秒数が文言の `:seconds` の場所に入ったかを見分けられるように、文言のほかの部分に出てこない数の60を渡す。
-     *
      * @return void 返す値はない
      */
     public function test_throttle_message_contains_seconds(): void
     {
-        $message = __('auth.throttle', ['seconds' => 60]);
+        $replacements = [
+            // 待つ秒数が `:seconds` の場所に入ることを確かめるため、文言のほかの部分に出てこない 60 を渡す。
+            'seconds' => 60,
+        ];
+        $message = __('auth.throttle', $replacements);
 
         $this->assertSame('ログインの試行回数が多すぎるため、60秒ほど待ってからもう一度お試しください。', $message);
     }

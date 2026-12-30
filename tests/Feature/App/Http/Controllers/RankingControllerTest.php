@@ -13,7 +13,7 @@ class RankingControllerTest extends TestCase
     use RefreshDatabase;
 
     /**
-     * レビューのある書籍が上位の件数ちょうどあるときに、ログインしていない人がランキングを開くと、`index()` が全部の書籍を渡すことを確かめる。
+     * レビューのある書籍がランキングに出す件数ちょうどあるときに、ランキングを開くと、`index()` が全部の書籍を渡すことを確かめる。
      *
      * @return void 返す値はない
      */
@@ -25,34 +25,33 @@ class RankingControllerTest extends TestCase
 
         $response->assertOk();
         $response->assertViewIs('ranking.index');
-        $passedBookIds = $response->viewData('rankedBooks')
+        $shownBookIds = $response->viewData('rankedBooks')
             ->pluck('id')
             ->all();
         $bookIds = $books->pluck('id')
             ->all();
-        $this->assertEqualsCanonicalizing($bookIds, $passedBookIds);
+        $this->assertEqualsCanonicalizing($bookIds, $shownBookIds);
     }
 
     /**
-     * レビューのある書籍が上位の件数より1件多いときに、ログインしていない人がランキングを開くと、`index()` が平均評価のいちばん低い書籍を外して上位の件数だけを渡すことを確かめる。
+     * レビューのある書籍がランキングに出す件数より1件多いときに、ランキングを開くと、`index()` が平均評価のいちばん低い書籍を外して渡すことを確かめる。
      *
      * @return void 返す値はない
      */
     public function test_index_passes_ten_books_when_eleven_exist(): void
     {
-        // 平均評価のいちばん低い書籍を途中の番号にするのは、番号の順に10件を読む誤りでも、その書籍が外れずに残るようにするため。
+        // 平均評価のいちばん低い書籍を最後に作ると、番号の順に10件を読んでも外れて気づけないため、11冊の途中に作る。
         $books = $this->prepareReviewedBooks([5, 5, 5, 5, 5, 1, 5, 5, 5, 5, 5]);
-        $lowestRatedBook = $books[5];
 
         $response = $this->get('/ranking');
 
+        $lowestRatedBook = $books[5];
         $response->assertOk();
         $response->assertViewIs('ranking.index');
-        $passedBookIds = $response->viewData('rankedBooks')
-            ->pluck('id')
-            ->all();
-        $this->assertCount(10, $passedBookIds);
-        $this->assertNotContains($lowestRatedBook->id, $passedBookIds);
+        $shownBookIds = $response->viewData('rankedBooks')
+            ->pluck('id');
+        $this->assertCount(10, $shownBookIds);
+        $this->assertNotContains($lowestRatedBook->id, $shownBookIds);
     }
 
     /**
@@ -66,12 +65,12 @@ class RankingControllerTest extends TestCase
         $createReviewedBook = function (int $rating) {
             $book = Book::factory()
                 ->create();
-            $review = [
+            $reviewValues = [
                 'book_id' => $book->id,
                 'rating' => $rating,
             ];
             Review::factory()
-                ->create($review);
+                ->create($reviewValues);
 
             return $book;
         };

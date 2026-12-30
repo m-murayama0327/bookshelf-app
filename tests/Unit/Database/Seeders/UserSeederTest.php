@@ -14,7 +14,7 @@ class UserSeederTest extends TestCase
     use RefreshDatabase;
 
     /**
-     * `users` が空の状態で `run()` を呼ぶと、要件で決まった5人の会員が入ることを確かめる。
+     * `users` が空の状態で `run()` を呼ぶと、要件で決まった会員が入ることを確かめる。
      *
      * @return void 返す値はない
      */
@@ -22,21 +22,37 @@ class UserSeederTest extends TestCase
     {
         $this->seed(UserSeeder::class);
 
-        $this->assertSame(
-            [
-                ['name' => '山田太郎', 'email' => 'yamada@example.com'],
-                ['name' => '鈴木花子', 'email' => 'suzuki@example.com'],
-                ['name' => '田中一郎', 'email' => 'tanaka@example.com'],
-                ['name' => '佐藤美咲', 'email' => 'sato@example.com'],
-                ['name' => '高橋健太', 'email' => 'takahashi@example.com'],
-            ],
-            User::orderBy('id')->get(['name', 'email'])->toArray()
-        );
-        User::all()->each(fn (User $user) => $this->assertTrue(Hash::check('password', $user->password)));
+        $yamada = [
+            'name' => '山田太郎',
+            'email' => 'yamada@example.com',
+        ];
+        $suzuki = [
+            'name' => '鈴木花子',
+            'email' => 'suzuki@example.com',
+        ];
+        $tanaka = [
+            'name' => '田中一郎',
+            'email' => 'tanaka@example.com',
+        ];
+        $sato = [
+            'name' => '佐藤美咲',
+            'email' => 'sato@example.com',
+        ];
+        $takahashi = [
+            'name' => '高橋健太',
+            'email' => 'takahashi@example.com',
+        ];
+        $expectedUsers = [$yamada, $suzuki, $tanaka, $sato, $takahashi];
+        $users = User::orderBy('id')
+            ->get(['name', 'email'])
+            ->toArray();
+        $this->assertSame($expectedUsers, $users);
+        User::all()
+            ->each(fn (User $user) => $this->assertTrue(Hash::check('password', $user->password)));
     }
 
     /**
-     * `run()` を2回呼んでも、同じメールアドレスの会員が増えず、`users` が1回目の後の件数のままになることを確かめる。
+     * `run()` を2回呼んでも、会員の件数が増えないことを確かめる。
      *
      * @return void 返す値はない
      */

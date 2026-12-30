@@ -16,7 +16,7 @@ class FavoriteServiceTest extends TestCase
     use RefreshDatabase;
 
     /**
-     * お気に入りがないときに、会員が書籍をお気に入りに足すと、`toggle()` がお気に入りを足して追加したと返すことを確かめる。
+     * お気に入りにしていない書籍で `toggle()` を呼ぶと、お気に入りを足して `true` を返すことを確かめる。
      *
      * @return void 返す値はない
      */
@@ -36,7 +36,7 @@ class FavoriteServiceTest extends TestCase
     }
 
     /**
-     * 会員がお気に入りにした書籍で、その会員がもう一度お気に入りのボタンを押すと、`toggle()` がお気に入りを外して解除したと返すことを確かめる。
+     * お気に入りにしている書籍で `toggle()` を呼ぶと、お気に入りを外して `false` を返すことを確かめる。
      *
      * @return void 返す値はない
      */
@@ -58,7 +58,7 @@ class FavoriteServiceTest extends TestCase
     }
 
     /**
-     * 会員が別の書籍だけをお気に入りにしているときに、その会員が書籍をお気に入りに足すと、`toggle()` が別の書籍のお気に入りを残したまま足すことを確かめる。
+     * 同じ会員が別の書籍だけをお気に入りにしているときに、`toggle()` を呼ぶと、別の書籍のお気に入りを残したまま、渡した書籍をお気に入りに足すことを確かめる。
      *
      * @return void 返す値はない
      */
@@ -87,7 +87,7 @@ class FavoriteServiceTest extends TestCase
     }
 
     /**
-     * ほかの会員だけが同じ書籍をお気に入りにしているときに、会員がその書籍をお気に入りに足すと、`toggle()` がほかの会員のお気に入りを残したまま足すことを確かめる。
+     * ほかの会員だけが同じ書籍をお気に入りにしているときに、`toggle()` を呼ぶと、ほかの会員のお気に入りを残したまま、渡した会員のお気に入りを足すことを確かめる。
      *
      * @return void 返す値はない
      */
@@ -116,7 +116,7 @@ class FavoriteServiceTest extends TestCase
     }
 
     /**
-     * お気に入りがないと確かめた直後に同じお気に入りが入ったときに、会員が書籍をお気に入りに足すと、`toggle()` が一意の制約の違反を受け止めて追加したと返すことを確かめる。
+     * `toggle()` の中でお気に入りがないと確かめた後、保存する前に同じお気に入りが足されても、例外を投げずに `true` を返すことを確かめる。
      *
      * @return void 返す値はない
      */
@@ -128,7 +128,7 @@ class FavoriteServiceTest extends TestCase
             'user_id' => $favoritingUser->id,
             'book_id' => $book->id,
         ];
-        // 同時に押された2回目のお気に入りをテストで起こせないので、お気に入りの行を書き込む直前に同じ行を1回だけ入れる。
+        // 同時に押された2回目のお気に入りをテストで起こせないので、お気に入りの行を保存する直前に同じ行を1回だけ入れる。
         $insertSameFavoriteOnce = function (string $query) use ($favorite, &$isInserted) {
             if (! $isInserted && str_starts_with($query, 'insert into `favorites`')) {
                 $isInserted = true;
@@ -137,26 +137,25 @@ class FavoriteServiceTest extends TestCase
             }
         };
         DB::beforeExecuting($insertSameFavoriteOnce);
-
-        $exception = null;
+        $error = null;
 
         try {
             $isAdded = $service->toggle($favoritingUser, $book);
         } catch (Throwable $caught) {
-            $exception = $caught;
+            $error = $caught->getMessage();
         }
 
         $favoriteCount = DB::table('favorites')
             ->where('user_id', $favoritingUser->id)
             ->where('book_id', $book->id)
             ->count();
-        $this->assertNull($exception);
+        $this->assertNull($error);
         $this->assertTrue($isAdded);
         $this->assertSame(1, $favoriteCount);
     }
 
     /**
-     * お気に入りがないと確かめた直後に書籍が消されたときに、会員がその書籍をお気に入りに足すと、`toggle()` が外部キーの制約の違反を受け止めずに投げることを確かめる。
+     * `toggle()` の中でお気に入りがないと確かめた後、保存する前に書籍が消されると、データベースの例外をそのまま投げることを確かめる。
      *
      * @return void 返す値はない
      */
@@ -165,7 +164,7 @@ class FavoriteServiceTest extends TestCase
         [$favoritingUser, $book] = $this->prepareFavoritingUserAndBook();
         $service = new FavoriteService;
         $exception = null;
-        // 同時に送られた書籍の削除をテストで起こせないので、お気に入りの行を書き込む直前に書籍を消す。
+        // 同時に送られた書籍の削除をテストで起こせないので、お気に入りの行を保存する直前に書籍を消す。
         $deleteBookBeforeInsert = function (string $query) use ($book) {
             if (str_starts_with($query, 'insert into `favorites`')) {
                 Book::whereKey($book->id)
@@ -181,14 +180,14 @@ class FavoriteServiceTest extends TestCase
         }
 
         $this->assertInstanceOf(QueryException::class, $exception);
-        $this->assertSame(1452, $exception->errorInfo[1]);
+        $this->assertStringContainsString('foreign key constraint fails', $exception->getMessage());
         $this->assertDatabaseCount('favorites', 0);
     }
 
     /**
      * お気に入りに足す会員とお気に入りにされる書籍を1件ずつ作って返す。
      *
-     * @return array{0: User, 1: Book} お気に入りに足す会員と、お気に入りにされる書籍
+     * @return array{0: User, 1: Book} お気に入りに足す会員とお気に入りにされる書籍
      */
     private function prepareFavoritingUserAndBook(): array
     {

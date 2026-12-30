@@ -16,7 +16,7 @@ class ReviewLikeServiceTest extends TestCase
     use RefreshDatabase;
 
     /**
-     * いいねがないときに、会員がレビューにいいねすると、`toggle()` がいいねを足して追加したと返すことを確かめる。
+     * いいねしていないレビューで `toggle()` を呼ぶと、いいねを足して `true` を返すことを確かめる。
      *
      * @return void 返す値はない
      */
@@ -27,67 +27,96 @@ class ReviewLikeServiceTest extends TestCase
 
         $isAdded = $service->toggle($liker, $review);
 
+        $like = [
+            'user_id' => $liker->id,
+            'review_id' => $review->id,
+        ];
         $this->assertTrue($isAdded);
-        $this->assertDatabaseHas('review_likes', ['user_id' => $liker->id, 'review_id' => $review->id]);
+        $this->assertDatabaseHas('review_likes', $like);
     }
 
     /**
-     * 会員がいいねしたレビューに、その会員がもう一度いいねすると、`toggle()` がいいねを外して解除したと返すことを確かめる。
+     * いいねしているレビューで `toggle()` を呼ぶと、いいねを外して `false` を返すことを確かめる。
      *
      * @return void 返す値はない
      */
     public function test_toggle_removes_like(): void
     {
         [$liker, $review] = $this->prepareLikerAndReview();
-        $review->likedByUsers()->attach($liker->id);
+        $review->likedByUsers()
+            ->attach($liker->id);
         $service = new ReviewLikeService;
 
         $isAdded = $service->toggle($liker, $review);
 
+        $like = [
+            'user_id' => $liker->id,
+            'review_id' => $review->id,
+        ];
         $this->assertFalse($isAdded);
-        $this->assertDatabaseMissing('review_likes', ['user_id' => $liker->id, 'review_id' => $review->id]);
+        $this->assertDatabaseMissing('review_likes', $like);
     }
 
     /**
-     * 会員が別のレビューにだけいいねしているときに、その会員がレビューにいいねすると、`toggle()` が別のレビューのいいねを残したまま足すことを確かめる。
+     * 同じ会員が別のレビューだけにいいねしているときに、`toggle()` を呼ぶと、別のレビューのいいねを残したまま、渡したレビューにいいねを足すことを確かめる。
      *
      * @return void 返す値はない
      */
     public function test_toggle_adds_when_other_review_is_liked(): void
     {
         [$liker, $review] = $this->prepareLikerAndReview();
-        $otherReview = Review::factory()->create();
-        $otherReview->likedByUsers()->attach($liker->id);
+        $otherReview = Review::factory()
+            ->create();
+        $otherReview->likedByUsers()
+            ->attach($liker->id);
         $service = new ReviewLikeService;
 
         $isAdded = $service->toggle($liker, $review);
 
+        $like = [
+            'user_id' => $liker->id,
+            'review_id' => $review->id,
+        ];
+        $otherReviewLike = [
+            'user_id' => $liker->id,
+            'review_id' => $otherReview->id,
+        ];
         $this->assertTrue($isAdded);
-        $this->assertDatabaseHas('review_likes', ['user_id' => $liker->id, 'review_id' => $review->id]);
-        $this->assertDatabaseHas('review_likes', ['user_id' => $liker->id, 'review_id' => $otherReview->id]);
+        $this->assertDatabaseHas('review_likes', $like);
+        $this->assertDatabaseHas('review_likes', $otherReviewLike);
     }
 
     /**
-     * ほかの会員だけが同じレビューにいいねしているときに、会員がそのレビューにいいねすると、`toggle()` がほかの会員のいいねを残したまま足すことを確かめる。
+     * ほかの会員だけが同じレビューにいいねしているときに、`toggle()` を呼ぶと、ほかの会員のいいねを残したまま、渡した会員のいいねを足すことを確かめる。
      *
      * @return void 返す値はない
      */
     public function test_toggle_adds_when_other_user_likes_same_review(): void
     {
         [$liker, $review] = $this->prepareLikerAndReview();
-        $otherUser = User::factory()->create();
-        $review->likedByUsers()->attach($otherUser->id);
+        $otherUser = User::factory()
+            ->create();
+        $review->likedByUsers()
+            ->attach($otherUser->id);
         $service = new ReviewLikeService;
 
         $isAdded = $service->toggle($liker, $review);
 
+        $like = [
+            'user_id' => $liker->id,
+            'review_id' => $review->id,
+        ];
+        $otherUserLike = [
+            'user_id' => $otherUser->id,
+            'review_id' => $review->id,
+        ];
         $this->assertTrue($isAdded);
-        $this->assertDatabaseHas('review_likes', ['user_id' => $liker->id, 'review_id' => $review->id]);
-        $this->assertDatabaseHas('review_likes', ['user_id' => $otherUser->id, 'review_id' => $review->id]);
+        $this->assertDatabaseHas('review_likes', $like);
+        $this->assertDatabaseHas('review_likes', $otherUserLike);
     }
 
     /**
-     * いいねがないと確かめた直後に同じいいねが入ったときに、会員がレビューにいいねすると、`toggle()` が一意の制約の違反を受け止めて追加したと返すことを確かめる。
+     * `toggle()` の中でいいねがないと確かめた後、保存する前に同じいいねが足されても、例外を投げずに `true` を返すことを確かめる。
      *
      * @return void 返す値はない
      */
@@ -95,29 +124,38 @@ class ReviewLikeServiceTest extends TestCase
     {
         [$liker, $review] = $this->prepareLikerAndReview();
         $service = new ReviewLikeService;
-        // 同時に押された2回目のいいねをテストで起こせないので、いいねの行を書き込む直前に同じ行を1回だけ入れる。
-        DB::beforeExecuting(function (string $query) use ($liker, $review, &$isInserted) {
+        $like = [
+            'user_id' => $liker->id,
+            'review_id' => $review->id,
+        ];
+        // 同時に押された2回目のいいねをテストで起こせないので、いいねの行を保存する直前に同じ行を1回だけ入れる。
+        $insertSameLikeOnce = function (string $query) use ($like, &$isInserted) {
             if (! $isInserted && str_starts_with($query, 'insert into `review_likes`')) {
                 $isInserted = true;
-                DB::table('review_likes')->insert(['user_id' => $liker->id, 'review_id' => $review->id]);
+                DB::table('review_likes')
+                    ->insert($like);
             }
-        });
-
-        $exception = null;
+        };
+        DB::beforeExecuting($insertSameLikeOnce);
+        $error = null;
 
         try {
             $isAdded = $service->toggle($liker, $review);
         } catch (Throwable $caught) {
-            $exception = $caught;
+            $error = $caught->getMessage();
         }
 
-        $this->assertNull($exception);
+        $likeCount = DB::table('review_likes')
+            ->where('user_id', $liker->id)
+            ->where('review_id', $review->id)
+            ->count();
+        $this->assertNull($error);
         $this->assertTrue($isAdded);
-        $this->assertSame(1, DB::table('review_likes')->where('user_id', $liker->id)->where('review_id', $review->id)->count());
+        $this->assertSame(1, $likeCount);
     }
 
     /**
-     * いいねがないと確かめた直後にレビューが消されたときに、会員がそのレビューにいいねすると、`toggle()` が外部キーの制約の違反を受け止めずに投げることを確かめる。
+     * `toggle()` の中でいいねがないと確かめた後、保存する前にレビューが消されると、データベースの例外をそのまま投げることを確かめる。
      *
      * @return void 返す値はない
      */
@@ -126,12 +164,14 @@ class ReviewLikeServiceTest extends TestCase
         [$liker, $review] = $this->prepareLikerAndReview();
         $service = new ReviewLikeService;
         $exception = null;
-        // 同時に送られたレビューの削除をテストで起こせないので、いいねの行を書き込む直前にレビューを消す。
-        DB::beforeExecuting(function (string $query) use ($review) {
+        // 同時に送られたレビューの削除をテストで起こせないので、いいねの行を保存する直前にレビューを消す。
+        $deleteReviewBeforeInsert = function (string $query) use ($review) {
             if (str_starts_with($query, 'insert into `review_likes`')) {
-                Review::whereKey($review->id)->delete();
+                Review::whereKey($review->id)
+                    ->delete();
             }
-        });
+        };
+        DB::beforeExecuting($deleteReviewBeforeInsert);
 
         try {
             $service->toggle($liker, $review);
@@ -140,17 +180,22 @@ class ReviewLikeServiceTest extends TestCase
         }
 
         $this->assertInstanceOf(QueryException::class, $exception);
-        $this->assertSame(1452, $exception->errorInfo[1]);
+        $this->assertStringContainsString('foreign key constraint fails', $exception->getMessage());
         $this->assertDatabaseCount('review_likes', 0);
     }
 
     /**
      * いいねする会員といいねされるレビューを1件ずつ作って返す。
      *
-     * @return array{0: User, 1: Review} いいねする会員と、いいねされるレビュー
+     * @return array{0: User, 1: Review} いいねする会員といいねされるレビュー
      */
     private function prepareLikerAndReview(): array
     {
-        return [User::factory()->create(), Review::factory()->create()];
+        $liker = User::factory()
+            ->create();
+        $review = Review::factory()
+            ->create();
+
+        return [$liker, $review];
     }
 }

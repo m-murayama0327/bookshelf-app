@@ -9,7 +9,7 @@ use Tests\TestCase;
 class ValidatesReviewTest extends TestCase
 {
     /**
-     * 評価に下限の1を、コメントに空を渡すと、`reviewRules()` のどの規則でも止まらないことを確かめる。
+     * 下限の評価と空のコメントを渡すと、`reviewRules()` のどの規則でも止まらないことを確かめる。
      *
      * @return void 返す値はない
      */
@@ -23,13 +23,16 @@ class ValidatesReviewTest extends TestCase
     }
 
     /**
-     * 評価に上限の5を渡すと、`reviewRules()` のどの規則でも止まらないことを確かめる。
+     * 上限の評価を渡すと、`reviewRules()` のどの規則でも止まらないことを確かめる。
      *
      * @return void 返す値はない
      */
     public function test_rating_five_passes(): void
     {
-        $values = $this->prepareValues(['rating' => 5]);
+        $overrides = [
+            'rating' => 5,
+        ];
+        $values = $this->prepareValues($overrides);
 
         $rejectingRules = $this->rejectingRules($values);
 
@@ -43,7 +46,10 @@ class ValidatesReviewTest extends TestCase
      */
     public function test_comment_of_10000_chars_passes(): void
     {
-        $values = $this->prepareValues(['comment' => str_repeat('あ', 10000)]);
+        $overrides = [
+            'comment' => str_repeat('あ', 10000),
+        ];
+        $values = $this->prepareValues($overrides);
 
         $rejectingRules = $this->rejectingRules($values);
 
@@ -51,13 +57,16 @@ class ValidatesReviewTest extends TestCase
     }
 
     /**
-     * 空の評価を渡すと、`rating` が `required` で止まることを確かめる。
+     * 空の評価を渡すと、`rating` が `reviewRules()` の `required` で止まることを確かめる。
      *
      * @return void 返す値はない
      */
     public function test_empty_rating_gets_rating_error(): void
     {
-        $values = $this->prepareValues(['rating' => '']);
+        $overrides = [
+            'rating' => '',
+        ];
+        $values = $this->prepareValues($overrides);
 
         $rejectingRules = $this->rejectingRules($values);
 
@@ -65,13 +74,16 @@ class ValidatesReviewTest extends TestCase
     }
 
     /**
-     * 下限より1小さい評価を渡すと、`rating` が `between` で止まることを確かめる。
+     * 下限より1小さい評価を渡すと、`rating` が `reviewRules()` の `between` で止まることを確かめる。
      *
      * @return void 返す値はない
      */
     public function test_rating_zero_gets_rating_error(): void
     {
-        $values = $this->prepareValues(['rating' => 0]);
+        $overrides = [
+            'rating' => 0,
+        ];
+        $values = $this->prepareValues($overrides);
 
         $rejectingRules = $this->rejectingRules($values);
 
@@ -79,13 +91,16 @@ class ValidatesReviewTest extends TestCase
     }
 
     /**
-     * 上限より1大きい評価を渡すと、`rating` が `between` で止まることを確かめる。
+     * 上限より1大きい評価を渡すと、`rating` が `reviewRules()` の `between` で止まることを確かめる。
      *
      * @return void 返す値はない
      */
     public function test_rating_six_gets_rating_error(): void
     {
-        $values = $this->prepareValues(['rating' => 6]);
+        $overrides = [
+            'rating' => 6,
+        ];
+        $values = $this->prepareValues($overrides);
 
         $rejectingRules = $this->rejectingRules($values);
 
@@ -93,13 +108,16 @@ class ValidatesReviewTest extends TestCase
     }
 
     /**
-     * 数字でない評価を渡すと、`rating` が `integer` で止まることを確かめる。
+     * 数字でない評価を渡すと、`rating` が `reviewRules()` の `integer` で止まることを確かめる。
      *
      * @return void 返す値はない
      */
     public function test_non_numeric_rating_gets_rating_error(): void
     {
-        $values = $this->prepareValues(['rating' => 'abc']);
+        $overrides = [
+            'rating' => 'abc',
+        ];
+        $values = $this->prepareValues($overrides);
 
         $rejectingRules = $this->rejectingRules($values);
 
@@ -107,13 +125,16 @@ class ValidatesReviewTest extends TestCase
     }
 
     /**
-     * 上限より1文字長いコメントを渡すと、`comment` が `max` で止まることを確かめる。
+     * 上限より1文字長いコメントを渡すと、`comment` が `reviewRules()` の `max` で止まることを確かめる。
      *
      * @return void 返す値はない
      */
     public function test_comment_of_10001_chars_gets_comment_error(): void
     {
-        $values = $this->prepareValues(['comment' => str_repeat('あ', 10001)]);
+        $overrides = [
+            'comment' => str_repeat('あ', 10001),
+        ];
+        $values = $this->prepareValues($overrides);
 
         $rejectingRules = $this->rejectingRules($values);
 
@@ -121,13 +142,16 @@ class ValidatesReviewTest extends TestCase
     }
 
     /**
-     * 配列のコメントを渡すと、`comment` が `string` で止まることを確かめる。
+     * 配列のコメントを渡すと、`comment` が `reviewRules()` の `string` で止まることを確かめる。
      *
      * @return void 返す値はない
      */
     public function test_array_comment_gets_comment_error(): void
     {
-        $values = $this->prepareValues(['comment' => ['面白かった']]);
+        $overrides = [
+            'comment' => ['面白かった'],
+        ];
+        $values = $this->prepareValues($overrides);
 
         $rejectingRules = $this->rejectingRules($values);
 
@@ -145,51 +169,57 @@ class ValidatesReviewTest extends TestCase
 
         $messages = $validatingClass->messages();
 
-        $this->assertSame([
+        $expectedMessages = [
             'rating.required' => '評価を選択してください。',
             'rating.integer' => '評価は1から5の中から選択してください。',
             'rating.between' => '評価は1から5の中から選択してください。',
             'comment.string' => 'コメントは文字で入力してください。',
             'comment.max' => 'コメントは10000文字以内で入力してください。',
-        ], $messages);
+        ];
+        $this->assertSame($expectedMessages, $messages);
     }
 
     /**
-     * レビューの入力の規則を全部守った値を作り、渡した値で上書きして返す。
+     * レビューの入力規則を全部守った値を作り、渡した値で上書きして返す。
      *
      * @param  array<string, mixed>  $overrides  規則を全部守った値から変える入力項目と値の組
      * @return array<string, mixed> レビューの投稿で送る値
      */
     private function prepareValues(array $overrides = []): array
     {
-        return array_merge([
+        $values = [
             'rating' => 1,
-            'comment' => '',
-        ], $overrides);
+            'comment' => null,
+        ];
+
+        return array_merge($values, $overrides);
     }
 
     /**
      * 渡された値を `reviewRules()` の規則で確かめ、止まった入力項目ごとに止めた規則の名前を返す。
      *
-     * @param  array<string, mixed>  $values  確かめる送る値
-     * @return array<string, array<int, string>> 止まった入力項目ごとに止めた規則の名前の一覧
+     * @param  array<string, mixed>  $values  規則に合うかを確かめる値
+     * @return array<string, array<int, string>> 値を止めた規則の名前の一覧（キーは止まった入力項目の名前）
      */
     private function rejectingRules(array $values): array
     {
-        $validator = Validator::make($values, $this->validatingClass()->rules());
-        // `failed()` は確かめを動かした後でないと空を返すので、結果を使わずに先に確かめを動かす。
+        $validatingClass = $this->validatingClass();
+        $validator = Validator::make($values, $validatingClass->rules());
+        // `failed()` は入力チェックを動かす前だと空を返すので、先に `fails()` で入力チェックを動かす。
         $validator->fails();
 
-        return array_map(fn (array $rules) => array_keys($rules), $validator->failed());
+        return collect($validator->failed())->map(fn (array $rules) => array_keys($rules))
+            ->all();
     }
 
     /**
-     * 規則と文言をテストから呼べるように `ValidatesReview` を使ったクラスを返す。
+     * `ValidatesReview` を使ったクラスのオブジェクトを返す。
      *
-     * @return object `rules()` と `messages()` を持つクラス
+     * @return object `rules()` と `messages()` を持つオブジェクト
      */
     private function validatingClass(): object
     {
+        // `reviewRules()` と `reviewMessages()` は `protected` でテストから直に呼べないため、`public` の `rules()` と `messages()` から2つを呼ぶクラスを作る。
         return new class
         {
             use ValidatesReview;
@@ -207,7 +237,7 @@ class ValidatesReviewTest extends TestCase
             /**
              * `ValidatesReview` の文言を返す。
              *
-             * @return array<string, string> 入力項目と規則の組と文言
+             * @return array<string, string> 入力項目と規則の組ごとの文言
              */
             public function messages(): array
             {

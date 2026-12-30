@@ -11,10 +11,7 @@ class Review extends Model
 {
     use HasFactory;
 
-    protected $fillable = [
-        'rating',
-        'comment',
-    ];
+    protected $fillable = ['rating', 'comment'];
 
     /**
      * レビューを書いた会員を返す。
@@ -39,12 +36,11 @@ class Review extends Model
     /**
      * レビューにいいねした会員を返す。
      *
-     * 中間のテーブルの名前を `review_likes` と渡すのは、Laravel が名前から決める `review_user` ではなく、要件で決まったテーブルを使うため。
-     *
      * @return BelongsToMany レビューにいいねした会員の一覧
      */
     public function likedByUsers(): BelongsToMany
     {
+        // Laravel が名前から決める `review_user` ではなく要件で決まった `review_likes` のテーブルを使うため、中間のテーブルの名前を渡す。
         return $this->belongsToMany(User::class, 'review_likes');
     }
 }

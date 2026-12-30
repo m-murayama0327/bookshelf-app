@@ -2,10 +2,8 @@
 
 namespace Tests\Unit\Database\Migrations;
 
-use App\Models\Book;
 use App\Models\Review;
 use App\Models\User;
-use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -24,22 +22,32 @@ class CreateReviewLikesTableTest extends TestCase
      */
     public function test_base_values_are_accepted(): void
     {
-        [$users, $reviews] = $this->createUsersAndReviews();
-        $row = ['user_id' => $users[0]->id, 'review_id' => $reviews[0]->id];
+        [$row, $otherUser, $otherReview] = $this->prepareRow();
         $error = null;
 
         try {
-            DB::table('review_likes')->insert($row);
-            User::where('id', $users[1]->id)->delete();
-            Review::where('id', $reviews[1]->id)->delete();
+            DB::table('review_likes')
+                ->insert($row);
+            User::where('id', $otherUser->id)
+                ->delete();
+            Review::where('id', $otherReview->id)
+                ->delete();
         } catch (Throwable $caught) {
             $error = $caught->getMessage();
         }
 
+        $deletedUser = [
+            'id' => $otherUser->id,
+        ];
+        $deletedReview = [
+            'id' => $otherReview->id,
+        ];
+        $likeCount = DB::table('review_likes')
+            ->count();
         $this->assertNull($error);
-        $this->assertDatabaseMissing('users', ['id' => $users[1]->id]);
-        $this->assertDatabaseMissing('reviews', ['id' => $reviews[1]->id]);
-        $this->assertSame(1, DB::table('review_likes')->count());
+        $this->assertDatabaseMissing('users', $deletedUser);
+        $this->assertDatabaseMissing('reviews', $deletedReview);
+        $this->assertSame(1, $likeCount);
         $this->assertDatabaseHas('review_likes', $row);
     }
 
@@ -50,19 +58,27 @@ class CreateReviewLikesTableTest extends TestCase
      */
     public function test_review_likes_are_deleted_with_review(): void
     {
-        [$users, $reviews] = $this->createUsersAndReviews();
-        DB::table('review_likes')->insert(['user_id' => $users[0]->id, 'review_id' => $reviews[0]->id]);
+        [$row] = $this->prepareRow();
+        DB::table('review_likes')
+            ->insert($row);
         $error = null;
 
         try {
-            Review::where('id', $reviews[0]->id)->delete();
+            Review::where('id', $row['review_id'])
+                ->delete();
         } catch (Throwable $caught) {
             $error = $caught->getMessage();
         }
 
+        $deletedLike = [
+            'review_id' => $row['review_id'],
+        ];
+        $deletedReview = [
+            'id' => $row['review_id'],
+        ];
         $this->assertNull($error);
-        $this->assertDatabaseMissing('review_likes', ['review_id' => $reviews[0]->id]);
-        $this->assertDatabaseMissing('reviews', ['id' => $reviews[0]->id]);
+        $this->assertDatabaseMissing('review_likes', $deletedLike);
+        $this->assertDatabaseMissing('reviews', $deletedReview);
     }
 
     /**
@@ -72,19 +88,22 @@ class CreateReviewLikesTableTest extends TestCase
      */
     public function test_missing_user_is_rejected(): void
     {
-        [, $reviews] = $this->createUsersAndReviews();
-        $row = ['user_id' => User::max('id') + 1, 'review_id' => $reviews[0]->id];
+        [$row] = $this->prepareRow();
+        $row['user_id'] = User::max('id') + 1;
         $exception = null;
 
         try {
-            DB::table('review_likes')->insert($row);
+            DB::table('review_likes')
+                ->insert($row);
         } catch (Throwable $caught) {
             $exception = $caught;
         }
 
+        $likeCount = DB::table('review_likes')
+            ->count();
         $this->assertInstanceOf(QueryException::class, $exception);
         $this->assertStringContainsString('foreign key constraint fails', $exception->getMessage());
-        $this->assertSame(0, DB::table('review_likes')->count());
+        $this->assertSame(0, $likeCount);
     }
 
     /**
@@ -94,19 +113,22 @@ class CreateReviewLikesTableTest extends TestCase
      */
     public function test_missing_review_is_rejected(): void
     {
-        [$users] = $this->createUsersAndReviews();
-        $row = ['user_id' => $users[0]->id, 'review_id' => Review::max('id') + 1];
+        [$row] = $this->prepareRow();
+        $row['review_id'] = Review::max('id') + 1;
         $exception = null;
 
         try {
-            DB::table('review_likes')->insert($row);
+            DB::table('review_likes')
+                ->insert($row);
         } catch (Throwable $caught) {
             $exception = $caught;
         }
 
+        $likeCount = DB::table('review_likes')
+            ->count();
         $this->assertInstanceOf(QueryException::class, $exception);
         $this->assertStringContainsString('foreign key constraint fails', $exception->getMessage());
-        $this->assertSame(0, DB::table('review_likes')->count());
+        $this->assertSame(0, $likeCount);
     }
 
     /**
@@ -116,20 +138,23 @@ class CreateReviewLikesTableTest extends TestCase
      */
     public function test_duplicate_user_review_pair_is_rejected(): void
     {
-        [$users, $reviews] = $this->createUsersAndReviews();
-        $row = ['user_id' => $users[0]->id, 'review_id' => $reviews[0]->id];
-        DB::table('review_likes')->insert($row);
+        [$row] = $this->prepareRow();
+        DB::table('review_likes')
+            ->insert($row);
         $exception = null;
 
         try {
-            DB::table('review_likes')->insert($row);
+            DB::table('review_likes')
+                ->insert($row);
         } catch (Throwable $caught) {
             $exception = $caught;
         }
 
+        $likeCount = DB::table('review_likes')
+            ->count();
         $this->assertInstanceOf(QueryException::class, $exception);
         $this->assertStringContainsString('Duplicate entry', $exception->getMessage());
-        $this->assertSame(1, DB::table('review_likes')->count());
+        $this->assertSame(1, $likeCount);
     }
 
     /**
@@ -139,23 +164,24 @@ class CreateReviewLikesTableTest extends TestCase
      */
     public function test_user_with_review_likes_cannot_be_deleted(): void
     {
-        [$liker, $reviewer] = User::factory()->count(2)->create();
-        // 書籍とレビューを2件目の会員のものにするのは、書籍とレビューの `user_id` の外部キーではなく、`review_likes` の `user_id` の外部キーで止まることを見分けるため。
-        $book = Book::factory()->create(['user_id' => $reviewer->id]);
-        $review = Review::factory()->create(['user_id' => $reviewer->id, 'book_id' => $book->id]);
-        $row = ['user_id' => $liker->id, 'review_id' => $review->id];
-        DB::table('review_likes')->insert($row);
+        [$row] = $this->prepareRow();
+        DB::table('review_likes')
+            ->insert($row);
         $exception = null;
 
         try {
-            User::where('id', $liker->id)->delete();
+            User::where('id', $row['user_id'])
+                ->delete();
         } catch (Throwable $caught) {
             $exception = $caught;
         }
 
+        $remainingUser = [
+            'id' => $row['user_id'],
+        ];
         $this->assertInstanceOf(QueryException::class, $exception);
         $this->assertStringContainsString('foreign key constraint fails', $exception->getMessage());
-        $this->assertDatabaseHas('users', ['id' => $liker->id]);
+        $this->assertDatabaseHas('users', $remainingUser);
         $this->assertDatabaseHas('review_likes', $row);
     }
 
@@ -166,19 +192,24 @@ class CreateReviewLikesTableTest extends TestCase
      */
     public function test_null_user_id_is_rejected(): void
     {
-        [, $reviews] = $this->createUsersAndReviews();
-        $row = ['user_id' => null, 'review_id' => $reviews[0]->id];
+        $overrides = [
+            'user_id' => null,
+        ];
+        [$row] = $this->prepareRow($overrides);
         $exception = null;
 
         try {
-            DB::table('review_likes')->insert($row);
+            DB::table('review_likes')
+                ->insert($row);
         } catch (Throwable $caught) {
             $exception = $caught;
         }
 
+        $likeCount = DB::table('review_likes')
+            ->count();
         $this->assertInstanceOf(QueryException::class, $exception);
         $this->assertStringContainsString("Column 'user_id' cannot be null", $exception->getMessage());
-        $this->assertSame(0, DB::table('review_likes')->count());
+        $this->assertSame(0, $likeCount);
     }
 
     /**
@@ -188,19 +219,24 @@ class CreateReviewLikesTableTest extends TestCase
      */
     public function test_null_review_id_is_rejected(): void
     {
-        [$users] = $this->createUsersAndReviews();
-        $row = ['user_id' => $users[0]->id, 'review_id' => null];
+        $overrides = [
+            'review_id' => null,
+        ];
+        [$row] = $this->prepareRow($overrides);
         $exception = null;
 
         try {
-            DB::table('review_likes')->insert($row);
+            DB::table('review_likes')
+                ->insert($row);
         } catch (Throwable $caught) {
             $exception = $caught;
         }
 
+        $likeCount = DB::table('review_likes')
+            ->count();
         $this->assertInstanceOf(QueryException::class, $exception);
         $this->assertStringContainsString("Column 'review_id' cannot be null", $exception->getMessage());
-        $this->assertSame(0, DB::table('review_likes')->count());
+        $this->assertSame(0, $likeCount);
     }
 
     /**
@@ -211,10 +247,9 @@ class CreateReviewLikesTableTest extends TestCase
     public function test_down_drops_table(): void
     {
         $migration = require database_path('migrations/2026_12_22_011448_create_review_likes_table.php');
-        // 消したテーブルはテストの後に自動では戻らないため、テストの後にテーブルを作り直す。
-        $this->beforeApplicationDestroyed(function () use ($migration) {
-            $migration->up();
-        });
+        // 消したテーブルは `RefreshDatabase` では元に戻らないため、テストの後にテーブルを作り直す。
+        $recreateTable = fn () => $migration->up();
+        $this->beforeApplicationDestroyed($recreateTable);
 
         $migration->down();
 
@@ -222,16 +257,27 @@ class CreateReviewLikesTableTest extends TestCase
     }
 
     /**
-     * 会員を2件入れ、1件目の会員の書籍を2件と、その2件の書籍への1件目の会員のレビューを1件ずつ入れて返す。
+     * 会員とレビューを2件ずつ作り、1件目の番号で `review_likes` の1行の値を用意し、渡した値で上書きして、2件目の会員とレビューと一緒に返す。
      *
-     * @return array{0: Collection<int, User>, 1: Collection<int, Review>} 入れた2件の会員と2件のレビュー
+     * @param  array<string, mixed>  $overrides  決まりを全部守った1行から変えるカラムと値の組
+     * @return array{0: array<string, mixed>, 1: User, 2: Review} `review_likes` に入れる1行の値、いいねしていない会員、いいねされていないレビュー
      */
-    private function createUsersAndReviews(): array
+    private function prepareRow(array $overrides = []): array
     {
-        $users = User::factory()->count(2)->create();
-        $books = Book::factory()->count(2)->create(['user_id' => $users[0]->id]);
-        $reviews = new Collection($books->map(fn (Book $book) => Review::factory()->create(['user_id' => $users[0]->id, 'book_id' => $book->id]))->all());
+        [$liker, $otherUser] = User::factory()
+            ->count(2)
+            ->create();
+        // いいねのある会員は消せないことを確かめるため、レビューはほかの会員のものにする。
+        // いいねした会員のレビューにすると、レビューの外部キーでも会員を消せなくなり、いいねの外部キーが働いているかを確かめられない。
+        [$review, $otherReview] = Review::factory()
+            ->count(2)
+            ->create();
+        $validValues = [
+            'user_id' => $liker->id,
+            'review_id' => $review->id,
+        ];
+        $row = array_merge($validValues, $overrides);
 
-        return [$users, $reviews];
+        return [$row, $otherUser, $otherReview];
     }
 }

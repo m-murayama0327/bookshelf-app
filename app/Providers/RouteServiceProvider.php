@@ -15,7 +15,7 @@ class RouteServiceProvider extends ServiceProvider
      *
      * @var string
      */
-    // 利用者が結果と成功のメッセージを確かめられる画面に戻すため、書籍一覧（`/`）にする。
+    // このアプリには Laravel が初めに決めている移動先の `/home` の画面がないので、会員登録とログインの後に書籍の一覧と検索から使い始められる書籍一覧（`/`）に移す。
     public const HOME = '/';
 
     /**

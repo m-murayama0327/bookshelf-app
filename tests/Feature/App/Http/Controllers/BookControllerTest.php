@@ -8,8 +8,11 @@ use App\Models\Review;
 use App\Models\User;
 use App\Services\BookService;
 use Exception;
+use Illuminate\Database\QueryException;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use PDOException;
 use Tests\TestCase;
 
 class BookControllerTest extends TestCase
@@ -23,23 +26,51 @@ class BookControllerTest extends TestCase
      */
     public function test_index_shows_all_books_when_ten_exist(): void
     {
-        // 登録日の順を番号の順と関係のない順にするのは、並べ忘れと番号で並べる誤りを、新しい順に並べたかと見分けるため。
-        $booksByDay = collect([3, 10, 1, 7, 5, 9, 2, 8, 4, 6])->mapWithKeys(fn (int $day) => [$day => Book::factory()->create([
-            'created_at' => sprintf('2026-12-%02d 10:00:00', $day),
-        ])]);
+        $createBookOnDay = function (int $day) {
+            $bookValues = [
+                'created_at' => sprintf('2026-12-%02d 10:00:00', $day),
+            ];
+            $book = Book::factory()
+                ->create($bookValues);
+
+            return [
+                $day => $book,
+            ];
+        };
+        // 登録日の新しい順に並ぶことを確かめるため、登録日の順を番号の順と違う順にする。
+        $booksByDay = collect([3, 10, 1, 7, 5, 9, 2, 8, 4, 6])->mapWithKeys($createBookOnDay);
         $ratedBook = $booksByDay[3];
-        Review::factory()->create(['book_id' => $ratedBook->id, 'rating' => 3]);
-        Review::factory()->create(['book_id' => $ratedBook->id, 'rating' => 4]);
-        // ほかの書籍にもレビューを書くのは、ほかの書籍のレビューまで混ぜて平均を出す誤りを見分けるため。
-        Review::factory()->create(['book_id' => $booksByDay[10]->id, 'rating' => 5]);
+        $lowerReviewValues = [
+            'book_id' => $ratedBook->id,
+            'rating' => 3,
+        ];
+        Review::factory()
+            ->create($lowerReviewValues);
+        $higherReviewValues = [
+            'book_id' => $ratedBook->id,
+            'rating' => 4,
+        ];
+        Review::factory()
+            ->create($higherReviewValues);
+        // 平均評価にほかの書籍のレビューが混ざらないことを確かめるため、ほかの書籍にもレビューを書く。
+        $otherBookReviewValues = [
+            'book_id' => $booksByDay[10]->id,
+            'rating' => 5,
+        ];
+        Review::factory()
+            ->create($otherBookReviewValues);
 
         $response = $this->get('/books');
 
         $response->assertOk();
         $response->assertViewIs('books.index');
         $shownBooks = $response->viewData('books');
-        $this->assertSame(collect(range(10, 1))->map(fn (int $day) => $booksByDay[$day]->id)->all(), $shownBooks->pluck('id')->all());
-        // MySQL は平均を小数の文字列（`3.5000`）で返すので、型をそろえずに値で比べる。
+        $expectedBookIds = collect(range(10, 1))->map(fn (int $day) => $booksByDay[$day]->id)
+            ->all();
+        $shownBookIds = $shownBooks->pluck('id')
+            ->all();
+        $this->assertSame($expectedBookIds, $shownBookIds);
+        // PHP の PDO は MySQL の平均を小数の文字列（`3.5000`）で返すので、型をそろえずに値で比べる。
         $this->assertEquals(3.5, $shownBooks->firstWhere('id', $ratedBook->id)->reviews_avg_rating);
     }
 
@@ -50,19 +81,30 @@ class BookControllerTest extends TestCase
      */
     public function test_index_shows_ten_books_when_eleven_exist(): void
     {
-        // いちばん古い書籍を途中で作るのは、並べ忘れか番号で並べる誤りのときに、いちばん古い書籍が1ページ目に入るようにするため。
-        $booksByDay = collect([3, 10, 11, 7, 5, 9, 1, 2, 8, 4, 6])->mapWithKeys(fn (int $day) => [$day => Book::factory()->create([
-            'created_at' => sprintf('2026-12-%02d 10:00:00', $day),
-        ])]);
-        $oldestBook = $booksByDay[1];
+        $createBookOnDay = function (int $day) {
+            $bookValues = [
+                'created_at' => sprintf('2026-12-%02d 10:00:00', $day),
+            ];
+            $book = Book::factory()
+                ->create($bookValues);
+
+            return [
+                $day => $book,
+            ];
+        };
+        // 1ページに10冊までしか出ないことを確かめるため、1冊多い11冊を作る。
+        // いちばん古い12月1日の書籍を最初か最後にすると、番号の順に並べても1ページ目から外れて気づけないため、途中に置く。
+        $booksByDay = collect([3, 10, 11, 7, 5, 9, 1, 2, 8, 4, 6])->mapWithKeys($createBookOnDay);
 
         $response = $this->get('/books');
 
+        $oldestBook = $booksByDay[1];
         $response->assertOk();
         $response->assertViewIs('books.index');
         $shownBooks = $response->viewData('books');
+        $shownBookIds = $shownBooks->pluck('id');
         $this->assertCount(10, $shownBooks);
-        $this->assertNotContains($oldestBook->id, $shownBooks->pluck('id')->all());
+        $this->assertNotContains($oldestBook->id, $shownBookIds);
     }
 
     /**
@@ -72,14 +114,28 @@ class BookControllerTest extends TestCase
      */
     public function test_create_shows_form_with_genres(): void
     {
-        $member = User::factory()->create();
-        $genres = Genre::factory()->count(2)->create();
+        $member = User::factory()
+            ->create();
+        $genres = Genre::factory()
+            ->count(2)
+            ->create();
+        DB::enableQueryLog();
 
-        $response = $this->actingAs($member)->get('/books/create');
+        $response = $this->actingAs($member)
+            ->get('/books/create');
+        $queries = DB::getQueryLog();
 
+        $genreIds = $genres->pluck('id')
+            ->all();
+        $shownGenreIds = $response->viewData('genres')
+            ->pluck('id')
+            ->all();
         $response->assertOk();
         $response->assertViewIs('books.create');
-        $this->assertSame($genres->pluck('id')->all(), $response->viewData('genres')->pluck('id')->all());
+        $this->assertSame($genreIds, $shownGenreIds);
+        $listQuery = collect($queries)->first(fn (array $query) => str_contains($query['query'], 'from `genres`'));
+        $this->assertNotNull($listQuery);
+        $this->assertStringEndsWith('order by `id` asc', $listQuery['query']);
     }
 
     /**
@@ -89,16 +145,95 @@ class BookControllerTest extends TestCase
      */
     public function test_store_sets_logged_in_user_as_owner(): void
     {
-        $owner = User::factory()->create();
+        $owner = User::factory()
+            ->create();
         $values = $this->prepareValues();
 
-        $response = $this->actingAs($owner)->post('/books', $values);
+        $response = $this->actingAs($owner)
+            ->post('/books', $values);
 
-        $book = Book::sole();
+        $this->assertDatabaseCount('books', 1);
+        $book = Book::first();
         $response->assertStatus(302);
         $response->assertRedirect("/books/{$book->id}");
         $this->assertSame($owner->id, $book->user_id);
         $response->assertSessionHas('success', '書籍を登録しました。');
+    }
+
+    /**
+     * 会員が書籍を登録し、入力チェックの後、保存する前に同じ ISBN の書籍が登録されると、`store()` が ISBN の欄の誤りにして書籍登録の画面に戻すことを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_store_returns_isbn_error_on_unique_violation(): void
+    {
+        $member = User::factory()
+            ->create();
+        $values = $this->prepareValues();
+        // 同時に送られた2回目の登録をテストで起こせないので、データベースに拒まれたときと同じ例外を `BookService` に投げさせる。
+        $this->mock(BookService::class)
+            ->shouldReceive('create')
+            ->andThrow(new UniqueConstraintViolationException('mysql', 'insert into books', [], new Exception('Duplicate entry')));
+
+        $response = $this->actingAs($member)
+            ->from('/books/create')
+            ->post('/books', $values);
+
+        $expectedErrors = [
+            'isbn' => 'このISBNはすでに登録されているため、別のISBNを入力してください。',
+        ];
+        $response->assertRedirect('/books/create');
+        $response->assertSessionHasErrors($expectedErrors);
+    }
+
+    /**
+     * 会員が書籍を登録し、入力チェックの後、保存する前に、選んだジャンルが消されると、`store()` がジャンルの欄の誤りにして書籍登録の画面に戻すことを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_store_returns_genres_error_on_foreign_key_violation(): void
+    {
+        $member = User::factory()
+            ->create();
+        $values = $this->prepareValues();
+        // 同時に送られたジャンルの削除をテストで起こせないので、外部キーの制約に止められたときと同じ番号の例外を `BookService` に投げさせる。
+        $exception = $this->prepareQueryException(1452, 'Cannot add or update a child row: a foreign key constraint fails');
+        $this->mock(BookService::class)
+            ->shouldReceive('create')
+            ->andThrow($exception);
+
+        $response = $this->actingAs($member)
+            ->from('/books/create')
+            ->post('/books', $values);
+
+        $expectedErrors = [
+            'genres' => '選択したジャンルが見つからないため、選び直してください。',
+        ];
+        $response->assertRedirect('/books/create');
+        $response->assertSessionHasErrors($expectedErrors);
+    }
+
+    /**
+     * ジャンルの削除でも ISBN の重なりでもない理由でデータベースに止められたときに、会員が書籍を登録すると、`store()` が入力の誤りにせずにサーバーのエラーを返すことを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_store_rethrows_other_query_exception(): void
+    {
+        $member = User::factory()
+            ->create();
+        $values = $this->prepareValues();
+        // ジャンルが見つからないと伝えるのはジャンルが消されたときだけなので、それ以外のエラー（1213）では 500 になることを確かめる。
+        $exception = $this->prepareQueryException(1213, 'Deadlock found when trying to get lock');
+        $this->mock(BookService::class)
+            ->shouldReceive('create')
+            ->andThrow($exception);
+
+        $response = $this->actingAs($member)
+            ->from('/books/create')
+            ->post('/books', $values);
+
+        $response->assertInternalServerError();
     }
 
     /**
@@ -108,34 +243,20 @@ class BookControllerTest extends TestCase
      */
     public function test_store_rejects_invalid_values(): void
     {
-        $member = User::factory()->create();
-        $values = $this->prepareValues(['title' => '']);
+        $member = User::factory()
+            ->create();
+        $overrides = [
+            'title' => '',
+        ];
+        $values = $this->prepareValues($overrides);
 
-        $response = $this->actingAs($member)->from('/books/create')->post('/books', $values);
+        $response = $this->actingAs($member)
+            ->from('/books/create')
+            ->post('/books', $values);
 
         $response->assertStatus(302);
         $response->assertRedirect('/books/create');
         $this->assertDatabaseCount('books', 0);
-    }
-
-    /**
-     * 同時に登録された同じ ISBN の書籍にデータベースで拒まれると、`store()` が ISBN の欄の誤りにして書籍登録の画面に戻すことを確かめる。
-     *
-     * @return void 返す値はない
-     */
-    public function test_store_returns_isbn_error_on_unique_violation(): void
-    {
-        $member = User::factory()->create();
-        $values = $this->prepareValues();
-        // 同時に送られた2回目の登録をテストで起こせないので、データベースに拒まれたときと同じ例外を `BookService` に投げさせる。
-        $this->mock(BookService::class)
-            ->shouldReceive('create')
-            ->andThrow(new UniqueConstraintViolationException('mysql', 'insert into books', [], new Exception('Duplicate entry')));
-
-        $response = $this->actingAs($member)->from('/books/create')->post('/books', $values);
-
-        $response->assertRedirect('/books/create');
-        $response->assertSessionHasErrors(['isbn' => 'このISBNはすでに登録されているため、別のISBNを入力してください。']);
     }
 
     /**
@@ -145,23 +266,41 @@ class BookControllerTest extends TestCase
      */
     public function test_show_passes_book_with_genres_reviews_and_likes(): void
     {
-        $owner = User::factory()->create();
-        $book = Book::factory()->create(['user_id' => $owner->id]);
-        $genre = Genre::factory()->create();
-        $book->genres()->attach($genre);
-        // レビューを2件にするのは、2件以上をまとめて読んだときだけ止まる遅延読み込みで、レビューの会員といいねの読み忘れを見つけるため。
-        [$likedReview, $otherReview] = Review::factory()->count(2)->create(['book_id' => $book->id]);
-        $likedReview->likedByUsers()->attach(User::factory()->create());
+        $book = Book::factory()
+            ->create();
+        $genre = Genre::factory()
+            ->create();
+        $book->genres()
+            ->attach($genre);
+        // レビューの投稿者といいねを先にまとめて読んでいることを確かめるため、レビューを2件書く。
+        // 1件だけだと、投稿者やいいねを読み忘れても `AppServiceProvider` の設定のエラーにならず、気づけない。
+        $reviewValues = [
+            'book_id' => $book->id,
+        ];
+        [$likedReview, $otherReview] = Review::factory()
+            ->count(2)
+            ->create($reviewValues);
+        $liker = User::factory()
+            ->create();
+        $likedReview->likedByUsers()
+            ->attach($liker);
 
         $response = $this->get("/books/{$book->id}");
 
         $response->assertOk();
         $response->assertViewIs('books.show');
         $shownBook = $response->viewData('book');
+        $shownGenreIds = $shownBook->genres->pluck('id')
+            ->all();
+        $shownReviewIds = $shownBook->reviews->pluck('id')
+            ->all();
+        $likeCount = $shownBook->reviews->firstWhere('id', $likedReview->id)
+            ->likedByUsers
+            ->count();
         $this->assertSame($book->id, $shownBook->id);
-        $this->assertSame([$genre->id], $shownBook->genres->pluck('id')->all());
-        $this->assertSame([$likedReview->id, $otherReview->id], $shownBook->reviews->pluck('id')->all());
-        $this->assertSame(1, $shownBook->reviews->firstWhere('id', $likedReview->id)->likedByUsers->count());
+        $this->assertSame([$genre->id], $shownGenreIds);
+        $this->assertSame([$likedReview->id, $otherReview->id], $shownReviewIds);
+        $this->assertSame(1, $likeCount);
     }
 
     /**
@@ -172,14 +311,27 @@ class BookControllerTest extends TestCase
     public function test_edit_shows_form_to_owner(): void
     {
         $book = $this->prepareOwnedBook();
-        $genres = Genre::factory()->count(2)->create();
+        $genres = Genre::factory()
+            ->count(2)
+            ->create();
+        DB::enableQueryLog();
 
-        $response = $this->actingAs($book->user)->get("/books/{$book->id}/edit");
+        $response = $this->actingAs($book->user)
+            ->get("/books/{$book->id}/edit");
+        $queries = DB::getQueryLog();
 
+        $genreIds = $genres->pluck('id')
+            ->all();
+        $shownGenreIds = $response->viewData('genres')
+            ->pluck('id')
+            ->all();
         $response->assertOk();
         $response->assertViewIs('books.edit');
         $this->assertSame($book->id, $response->viewData('book')->id);
-        $this->assertSame($genres->pluck('id')->all(), $response->viewData('genres')->pluck('id')->all());
+        $this->assertSame($genreIds, $shownGenreIds);
+        $listQuery = collect($queries)->first(fn (array $query) => str_contains($query['query'], 'from `genres`'));
+        $this->assertNotNull($listQuery);
+        $this->assertStringEndsWith('order by `id` asc', $listQuery['query']);
     }
 
     /**
@@ -187,12 +339,14 @@ class BookControllerTest extends TestCase
      *
      * @return void 返す値はない
      */
-    public function test_edit_forbids_non_owner(): void
+    public function test_edit_forbids_other_user(): void
     {
         $book = $this->prepareOwnedBook();
-        $otherUser = User::factory()->create();
+        $otherUser = User::factory()
+            ->create();
 
-        $response = $this->actingAs($otherUser)->get("/books/{$book->id}/edit");
+        $response = $this->actingAs($otherUser)
+            ->get("/books/{$book->id}/edit");
 
         $response->assertForbidden();
     }
@@ -204,9 +358,13 @@ class BookControllerTest extends TestCase
      */
     public function test_update_redirects_owner_to_book(): void
     {
-        [$book, $values] = $this->prepareBookAndValues(['title' => '坊っちゃん']);
+        $overrides = [
+            'title' => '坊っちゃん',
+        ];
+        [$book, $values] = $this->prepareBookAndValues($overrides);
 
-        $response = $this->actingAs($book->user)->put("/books/{$book->id}", $values);
+        $response = $this->actingAs($book->user)
+            ->put("/books/{$book->id}", $values);
 
         $response->assertStatus(302);
         $response->assertRedirect("/books/{$book->id}");
@@ -214,39 +372,7 @@ class BookControllerTest extends TestCase
     }
 
     /**
-     * 登録者でない会員が書籍を更新しようとすると、`update()` が書籍を変えないまま更新を拒むことを確かめる。
-     *
-     * @return void 返す値はない
-     */
-    public function test_update_forbids_non_owner(): void
-    {
-        [$book, $values] = $this->prepareBookAndValues(['title' => '坊っちゃん']);
-        $otherUser = User::factory()->create();
-
-        $response = $this->actingAs($otherUser)->put("/books/{$book->id}", $values);
-
-        $response->assertForbidden();
-        $this->assertDatabaseHas('books', ['id' => $book->id, 'title' => $book->title]);
-    }
-
-    /**
-     * 登録者がタイトルを空にして更新すると、`update()` が書籍を変えないまま書籍編集の画面に戻すことを確かめる。
-     *
-     * @return void 返す値はない
-     */
-    public function test_update_rejects_invalid_values(): void
-    {
-        [$book, $values] = $this->prepareBookAndValues(['title' => '']);
-
-        $response = $this->actingAs($book->user)->from("/books/{$book->id}/edit")->put("/books/{$book->id}", $values);
-
-        $response->assertStatus(302);
-        $response->assertRedirect("/books/{$book->id}/edit");
-        $this->assertDatabaseHas('books', ['id' => $book->id, 'title' => $book->title]);
-    }
-
-    /**
-     * 同時に登録された同じ ISBN の書籍にデータベースで拒まれると、`update()` が ISBN の欄の誤りにして書籍編集の画面に戻すことを確かめる。
+     * 登録者が書籍を更新し、入力チェックの後、保存する前に同じ ISBN の書籍が登録されると、`update()` が ISBN の欄の誤りにして書籍編集の画面に戻すことを確かめる。
      *
      * @return void 返す値はない
      */
@@ -258,10 +384,111 @@ class BookControllerTest extends TestCase
             ->shouldReceive('update')
             ->andThrow(new UniqueConstraintViolationException('mysql', 'update books', [], new Exception('Duplicate entry')));
 
-        $response = $this->actingAs($book->user)->from("/books/{$book->id}/edit")->put("/books/{$book->id}", $values);
+        $response = $this->actingAs($book->user)
+            ->from("/books/{$book->id}/edit")
+            ->put("/books/{$book->id}", $values);
 
+        $expectedErrors = [
+            'isbn' => 'このISBNはすでに登録されているため、別のISBNを入力してください。',
+        ];
         $response->assertRedirect("/books/{$book->id}/edit");
-        $response->assertSessionHasErrors(['isbn' => 'このISBNはすでに登録されているため、別のISBNを入力してください。']);
+        $response->assertSessionHasErrors($expectedErrors);
+    }
+
+    /**
+     * 登録者が書籍を更新し、入力チェックの後、保存する前に、選んだジャンルが消されると、`update()` がジャンルの欄の誤りにして書籍編集の画面に戻すことを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_update_returns_genres_error_on_foreign_key_violation(): void
+    {
+        [$book, $values] = $this->prepareBookAndValues();
+        // 同時に送られたジャンルの削除をテストで起こせないので、外部キーの制約に止められたときと同じ番号の例外を `BookService` に投げさせる。
+        $exception = $this->prepareQueryException(1452, 'Cannot add or update a child row: a foreign key constraint fails');
+        $this->mock(BookService::class)
+            ->shouldReceive('update')
+            ->andThrow($exception);
+
+        $response = $this->actingAs($book->user)
+            ->from("/books/{$book->id}/edit")
+            ->put("/books/{$book->id}", $values);
+
+        $expectedErrors = [
+            'genres' => '選択したジャンルが見つからないため、選び直してください。',
+        ];
+        $response->assertRedirect("/books/{$book->id}/edit");
+        $response->assertSessionHasErrors($expectedErrors);
+    }
+
+    /**
+     * ジャンルの削除でも ISBN の重なりでもない理由でデータベースに止められたときに、登録者が書籍を更新すると、`update()` が入力の誤りにせずにサーバーのエラーを返すことを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_update_rethrows_other_query_exception(): void
+    {
+        [$book, $values] = $this->prepareBookAndValues();
+        // ジャンルが見つからないと伝えるのはジャンルが消されたときだけなので、それ以外のエラー（1213）では 500 になることを確かめる。
+        $exception = $this->prepareQueryException(1213, 'Deadlock found when trying to get lock');
+        $this->mock(BookService::class)
+            ->shouldReceive('update')
+            ->andThrow($exception);
+
+        $response = $this->actingAs($book->user)
+            ->from("/books/{$book->id}/edit")
+            ->put("/books/{$book->id}", $values);
+
+        $response->assertInternalServerError();
+    }
+
+    /**
+     * 登録者でない会員が書籍を更新しようとすると、`update()` が書籍を変えないまま更新を拒むことを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_update_forbids_other_user(): void
+    {
+        $overrides = [
+            'title' => '坊っちゃん',
+        ];
+        [$book, $values] = $this->prepareBookAndValues($overrides);
+        $otherUser = User::factory()
+            ->create();
+
+        $response = $this->actingAs($otherUser)
+            ->put("/books/{$book->id}", $values);
+
+        $expectedBook = [
+            'id' => $book->id,
+            'title' => $book->title,
+        ];
+        $response->assertForbidden();
+        $this->assertDatabaseHas('books', $expectedBook);
+    }
+
+    /**
+     * 登録者がタイトルを空にして更新すると、`update()` が書籍を変えないまま書籍編集の画面に戻すことを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_update_rejects_invalid_values(): void
+    {
+        $overrides = [
+            'title' => '',
+        ];
+        [$book, $values] = $this->prepareBookAndValues($overrides);
+
+        $response = $this->actingAs($book->user)
+            ->from("/books/{$book->id}/edit")
+            ->put("/books/{$book->id}", $values);
+
+        $expectedBook = [
+            'id' => $book->id,
+            'title' => $book->title,
+        ];
+        $response->assertStatus(302);
+        $response->assertRedirect("/books/{$book->id}/edit");
+        $this->assertDatabaseHas('books', $expectedBook);
     }
 
     /**
@@ -272,12 +499,24 @@ class BookControllerTest extends TestCase
     public function test_destroy_redirects_owner_to_index(): void
     {
         $book = $this->prepareBookWithGenre();
+        // ほかの書籍は消えないことを確かめるため、消さない書籍を1件用意する。
+        $otherBook = Book::factory()
+            ->create();
 
-        $response = $this->actingAs($book->user)->from("/books/{$book->id}")->delete("/books/{$book->id}");
+        $response = $this->actingAs($book->user)
+            ->from("/books/{$book->id}")
+            ->delete("/books/{$book->id}");
 
+        $deletedBook = [
+            'id' => $book->id,
+        ];
+        $remainingBook = [
+            'id' => $otherBook->id,
+        ];
         $response->assertStatus(302);
         $response->assertRedirect('/books');
-        $this->assertDatabaseMissing('books', ['id' => $book->id]);
+        $this->assertDatabaseMissing('books', $deletedBook);
+        $this->assertDatabaseHas('books', $remainingBook);
         $response->assertSessionHas('success', '書籍を削除しました。');
     }
 
@@ -286,38 +525,62 @@ class BookControllerTest extends TestCase
      *
      * @return void 返す値はない
      */
-    public function test_destroy_forbids_non_owner(): void
+    public function test_destroy_forbids_other_user(): void
     {
         $book = $this->prepareBookWithGenre();
-        $otherUser = User::factory()->create();
+        $otherUser = User::factory()
+            ->create();
 
-        $response = $this->actingAs($otherUser)->delete("/books/{$book->id}");
+        $response = $this->actingAs($otherUser)
+            ->delete("/books/{$book->id}");
 
+        $remainingBook = [
+            'id' => $book->id,
+        ];
         $response->assertForbidden();
-        $this->assertDatabaseHas('books', ['id' => $book->id]);
+        $this->assertDatabaseHas('books', $remainingBook);
     }
 
     /**
-     * 送る値が選ぶジャンルを作り、書籍の入力の規則を全部守った値に、渡した値を上書きして返す。
+     * ジャンルを作り、そのジャンルを選んだ正しい書籍の値を用意し、渡した値で上書きして返す。
      *
      * @param  array<string, mixed>  $overrides  規則を全部守った値から変える入力項目と値の組
-     * @param  bool  $hasSelectedGenre  送る値が選ぶジャンルを作るか
      * @return array<string, mixed> 書籍の登録で送る値
      */
-    private function prepareValues(array $overrides = [], bool $hasSelectedGenre = true): array
+    private function prepareValues(array $overrides = []): array
     {
-        // テストごとにどの項目も止まらない状態から1つだけ変えて試せるように、送る値が選ぶジャンルも値と一緒にここで作る。
-        if ($hasSelectedGenre) {
-            Genre::factory()->create(['id' => 1]);
-        }
+        // 規則を全部守った値の `genres` には実際にあるジャンルの番号が要るので、ジャンルもここで作る。
+        $genreValues = [
+            'id' => 1,
+        ];
+        Genre::factory()
+            ->create($genreValues);
 
-        return array_merge([
+        $values = [
             'title' => '吾輩は猫である',
             'author' => '夏目漱石',
             'isbn' => '9784167158057',
             'published_date' => '2026-12-15',
             'genres' => [1],
-        ], $overrides);
+        ];
+
+        return array_merge($values, $overrides);
+    }
+
+    /**
+     * 渡したエラー番号と文を使って、データベースが保存を止めたときの例外を作って返す。
+     *
+     * @param  int  $errorCode  MySQL のエラー番号
+     * @param  string  $message  MySQL のエラーの文
+     * @return QueryException 作った例外
+     */
+    private function prepareQueryException(int $errorCode, string $message): QueryException
+    {
+        $previous = new PDOException($message);
+        // `QueryException` は MySQL のエラー番号を元の例外の `errorInfo` から写すので、元の例外に番号を入れる。
+        $previous->errorInfo = ['HY000', $errorCode, $message];
+
+        return new QueryException('mysql', 'insert into `book_genre`', [], $previous);
     }
 
     /**
@@ -327,34 +590,40 @@ class BookControllerTest extends TestCase
      */
     private function prepareOwnedBook(): Book
     {
-        $owner = User::factory()->create();
-
-        return Book::factory()->create(['user_id' => $owner->id]);
+        return Book::factory()
+            ->create();
     }
 
     /**
-     * 更新する書籍と、その書籍の更新で送る値を作って返す。
+     * 更新する書籍とその書籍の更新で送る値を作って返す。
      *
      * @param  array<string, mixed>  $overrides  規則を全部守った値から変える入力項目と値の組
-     * @return array{0: Book, 1: array<string, mixed>} 更新する書籍と、書籍の更新で送る値
+     * @return array{0: Book, 1: array<string, mixed>} 更新する書籍とその更新で送る値
      */
     private function prepareBookAndValues(array $overrides = []): array
     {
         $book = $this->prepareOwnedBook();
+        $isbnValues = [
+            'isbn' => $book->isbn,
+        ];
+        $values = $this->prepareValues($overrides + $isbnValues);
 
-        return [$book, $this->prepareValues($overrides + ['isbn' => $book->isbn])];
+        return [$book, $values];
     }
 
     /**
-     * 会員が登録し、ジャンルを1つ紐付けた書籍を作って返す。
+     * ジャンルが1つ紐付いた書籍を作って返す。
      *
      * @return Book 作った書籍
      */
     private function prepareBookWithGenre(): Book
     {
         $book = $this->prepareOwnedBook();
-        // 紐付いた行があっても書籍を消せるかを試すため、ジャンルを1つ紐付ける。
-        $book->genres()->attach(Genre::factory()->create());
+        // ジャンルが紐付いた書籍も消せることを確かめるため、ジャンルを1つ紐付ける。
+        $genre = Genre::factory()
+            ->create();
+        $book->genres()
+            ->attach($genre);
 
         return $book;
     }

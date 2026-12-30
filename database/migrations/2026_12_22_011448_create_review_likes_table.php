@@ -13,11 +13,17 @@ return new class extends Migration
      */
     public function up(): void
     {
-        Schema::create('review_likes', function (Blueprint $table) {
-            $table->foreignId('user_id')->constrained()->restrictOnDelete();
-            $table->foreignId('review_id')->constrained()->cascadeOnDelete();
+        $defineColumns = function (Blueprint $table) {
+            $table->foreignId('user_id')
+                ->constrained()
+                ->restrictOnDelete();
+            $table->foreignId('review_id')
+                ->constrained()
+                ->cascadeOnDelete();
             $table->primary(['user_id', 'review_id']);
-        });
+        };
+
+        Schema::create('review_likes', $defineColumns);
     }
 
     /**

@@ -13,7 +13,7 @@ class BookPolicyTest extends TestCase
     use RefreshDatabase;
 
     /**
-     * 登録者には、`update()` が更新を許すことを確かめる。
+     * 書籍の登録者とその書籍を渡して `update()` を呼ぶと、`true` を返すことを確かめる。
      *
      * @return void 返す値はない
      */
@@ -28,14 +28,15 @@ class BookPolicyTest extends TestCase
     }
 
     /**
-     * 登録者でない会員には、`update()` が更新を許さないことを確かめる。
+     * 書籍の登録者でない会員とその書籍を渡して `update()` を呼ぶと、`false` を返すことを確かめる。
      *
      * @return void 返す値はない
      */
     public function test_update_denies_other_user(): void
     {
         $book = $this->prepareOwnedBook();
-        $otherUser = User::factory()->create();
+        $otherUser = User::factory()
+            ->create();
         $policy = new BookPolicy;
 
         $isAllowed = $policy->update($otherUser, $book);
@@ -44,7 +45,7 @@ class BookPolicyTest extends TestCase
     }
 
     /**
-     * 登録者には、`delete()` が削除を許すことを確かめる。
+     * 書籍の登録者とその書籍を渡して `delete()` を呼ぶと、`true` を返すことを確かめる。
      *
      * @return void 返す値はない
      */
@@ -59,14 +60,15 @@ class BookPolicyTest extends TestCase
     }
 
     /**
-     * 登録者でない会員には、`delete()` が削除を許さないことを確かめる。
+     * 書籍の登録者でない会員とその書籍を渡して `delete()` を呼ぶと、`false` を返すことを確かめる。
      *
      * @return void 返す値はない
      */
     public function test_delete_denies_other_user(): void
     {
         $book = $this->prepareOwnedBook();
-        $otherUser = User::factory()->create();
+        $otherUser = User::factory()
+            ->create();
         $policy = new BookPolicy;
 
         $isAllowed = $policy->delete($otherUser, $book);
@@ -81,8 +83,7 @@ class BookPolicyTest extends TestCase
      */
     private function prepareOwnedBook(): Book
     {
-        $owner = User::factory()->create();
-
-        return Book::factory()->create(['user_id' => $owner->id]);
+        return Book::factory()
+            ->create();
     }
 }

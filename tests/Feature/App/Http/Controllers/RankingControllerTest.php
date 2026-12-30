@@ -42,10 +42,10 @@ class RankingControllerTest extends TestCase
     {
         // 平均評価のいちばん低い書籍を途中の番号にするのは、番号の順に10件を読む誤りでも、その書籍が外れずに残るようにするため。
         $books = $this->prepareReviewedBooks([5, 5, 5, 5, 5, 1, 5, 5, 5, 5, 5]);
-        $lowestRatedBook = $books[5];
 
         $response = $this->get('/ranking');
 
+        $lowestRatedBook = $books[5];
         $response->assertOk();
         $response->assertViewIs('ranking.index');
         $shownBookIds = $response->viewData('rankedBooks')

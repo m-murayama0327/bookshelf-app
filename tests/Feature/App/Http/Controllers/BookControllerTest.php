@@ -94,10 +94,10 @@ class BookControllerTest extends TestCase
         };
         // いちばん古い書籍を途中で作るのは、並べ忘れか番号で並べる誤りのときに、いちばん古い書籍が1ページ目に入るようにするため。
         $booksByDay = collect([3, 10, 11, 7, 5, 9, 1, 2, 8, 4, 6])->mapWithKeys($createBookOnDay);
-        $oldestBook = $booksByDay[1];
 
         $response = $this->get('/books');
 
+        $oldestBook = $booksByDay[1];
         $response->assertOk();
         $response->assertViewIs('books.index');
         $shownBooks = $response->viewData('books');

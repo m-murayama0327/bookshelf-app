@@ -25,10 +25,10 @@ class BookSeederTest extends TestCase
     public function test_books_and_genres_are_seeded(): void
     {
         $this->seed([UserSeeder::class, GenreSeeder::class]);
-        $firstUser = User::orderBy('id')->first();
 
         $this->seed(BookSeeder::class);
 
+        $firstUser = User::orderBy('id')->first();
         $iAmACat = [
             'title' => '吾輩は猫である',
             'author' => '夏目漱石',

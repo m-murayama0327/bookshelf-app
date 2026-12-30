@@ -50,11 +50,11 @@ class FavoriteControllerTest extends TestCase
         $favoritingUser = User::factory()
             ->create();
         $booksByDay = $this->prepareFavoriteBooksByDay($favoritingUser, 11);
-        $oldestBook = $booksByDay[1];
 
         $response = $this->actingAs($favoritingUser)
             ->get('/favorites');
 
+        $oldestBook = $booksByDay[1];
         $response->assertOk();
         $response->assertViewIs('favorites.index');
         $shownBooks = $response->viewData('books');

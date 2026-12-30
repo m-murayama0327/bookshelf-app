@@ -165,10 +165,10 @@ class GenreControllerTest extends TestCase
     {
         $member = User::factory()->create();
         [$openedGenre, $booksByDay] = $this->prepareGenreAndBooks(11);
-        $oldestBook = $booksByDay[1];
 
         $response = $this->actingAs($member)->get("/genres/{$openedGenre->id}");
 
+        $oldestBook = $booksByDay[1];
         $response->assertOk();
         $response->assertViewIs('genres.show');
         $shownBooks = $response->viewData('books');

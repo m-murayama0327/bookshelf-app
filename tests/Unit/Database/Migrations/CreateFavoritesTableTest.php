@@ -236,9 +236,7 @@ class CreateFavoritesTableTest extends TestCase
     {
         $migration = require database_path('migrations/2026_12_22_011440_create_favorites_table.php');
         // 消したテーブルはテストの後に自動では戻らないため、テストの後にテーブルを作り直す。
-        $recreateTable = function () use ($migration) {
-            $migration->up();
-        };
+        $recreateTable = fn () => $migration->up();
         $this->beforeApplicationDestroyed($recreateTable);
 
         $migration->down();

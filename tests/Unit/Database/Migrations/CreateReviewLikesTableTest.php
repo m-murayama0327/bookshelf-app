@@ -236,9 +236,7 @@ class CreateReviewLikesTableTest extends TestCase
     {
         $migration = require database_path('migrations/2026_12_22_011448_create_review_likes_table.php');
         // 消したテーブルはテストの後に自動では戻らないため、テストの後にテーブルを作り直す。
-        $recreateTable = function () use ($migration) {
-            $migration->up();
-        };
+        $recreateTable = fn () => $migration->up();
         $this->beforeApplicationDestroyed($recreateTable);
 
         $migration->down();

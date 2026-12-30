@@ -624,6 +624,42 @@ class WebTest extends TestCase
     }
 
     /**
+     * パスワードの再確認の画面を開こうとすると、ページが見つからない応答が返ることを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_password_confirmation_page_returns_not_found(): void
+    {
+        $response = $this->get('/user/confirm-password');
+
+        $response->assertNotFound();
+    }
+
+    /**
+     * 再確認のためにパスワードを送ると、ページが見つからない応答が返ることを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_password_confirmation_submission_returns_not_found(): void
+    {
+        $response = $this->post('/user/confirm-password');
+
+        $response->assertNotFound();
+    }
+
+    /**
+     * パスワードを再確認したかを調べる URL を開くと、ページが見つからない応答が返ることを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_password_confirmation_status_returns_not_found(): void
+    {
+        $response = $this->get('/user/confirmed-password-status');
+
+        $response->assertNotFound();
+    }
+
+    /**
      * 送る値が選ぶジャンルを作り、書籍の入力の規則を全部守った値に、渡した値を上書きして返す。
      *
      * @param  array<string, mixed>  $overrides  規則を全部守った値から変える入力項目と値の組

@@ -541,7 +541,8 @@ class BookTest extends TestCase
             return $book;
         };
 
-        return array_map($createRatedBook, $ratings);
+        return collect($ratings)->map($createRatedBook)
+            ->all();
     }
 
     /**
@@ -577,7 +578,8 @@ class BookTest extends TestCase
                 ->create($values);
         };
 
-        return array_map($createTitledBook, $titles);
+        return collect($titles)->map($createTitledBook)
+            ->all();
     }
 
     /**

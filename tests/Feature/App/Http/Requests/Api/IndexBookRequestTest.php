@@ -342,6 +342,7 @@ class IndexBookRequestTest extends TestCase
         // `failed()` は確かめを動かした後でないと空を返すので、結果を使わずに先に確かめを動かす。
         $validator->fails();
 
-        return array_map(fn (array $rules) => array_keys($rules), $validator->failed());
+        return collect($validator->failed())->map(fn (array $rules) => array_keys($rules))
+            ->all();
     }
 }

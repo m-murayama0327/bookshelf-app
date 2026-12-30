@@ -105,7 +105,8 @@ class BookSeederTest extends TestCase
         $emptyDescriptionCount = Book::whereNull('description')
             ->orWhere('description', '')
             ->count();
-        $expectedImageUrls = array_map(fn (int $number) => 'https://placehold.co/200x300/e2e8f0/475569?text='.$number, range(1, 11));
+        $expectedImageUrls = collect(range(1, 11))->map(fn (int $number) => 'https://placehold.co/200x300/e2e8f0/475569?text='.$number)
+            ->all();
         $imageUrls = Book::orderBy('id')
             ->pluck('image_url')
             ->all();

@@ -22,9 +22,9 @@ class Isbn13 implements ValidationRule
             return;
         }
 
-        $digits = array_map('intval', str_split($value));
+        $digits = collect(str_split($value))->map(fn (string $digit) => (int) $digit);
         // ISBN-13 の決まりのとおり、左から奇数番目の数に1、偶数番目の数に3を掛けて、12桁目までを足す。
-        $sum = collect(array_slice($digits, 0, 12))
+        $sum = $digits->take(12)
             ->map(fn (int $digit, int $index) => $index % 2 === 0 ? $digit : $digit * 3)
             ->sum();
         // 10 から合計の1の位を引き、10 になったときは 0 にする。

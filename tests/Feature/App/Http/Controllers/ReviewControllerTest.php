@@ -110,8 +110,8 @@ class ReviewControllerTest extends TestCase
         $response = $this->actingAs($member)->post("/books/{$book->id}/reviews", $values);
 
         $response->assertNotFound();
-        $this->assertDatabaseCount('reviews', 0);
         $response->assertSee('ページが見つからないため、書籍一覧から探し直してください。');
+        $this->assertDatabaseCount('reviews', 0);
     }
 
     /**

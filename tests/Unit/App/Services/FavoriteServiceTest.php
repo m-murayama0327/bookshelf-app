@@ -138,19 +138,19 @@ class FavoriteServiceTest extends TestCase
         };
         DB::beforeExecuting($insertSameFavoriteOnce);
 
-        $exception = null;
+        $error = null;
 
         try {
             $isAdded = $service->toggle($favoritingUser, $book);
         } catch (Throwable $caught) {
-            $exception = $caught;
+            $error = $caught->getMessage();
         }
 
         $favoriteCount = DB::table('favorites')
             ->where('user_id', $favoritingUser->id)
             ->where('book_id', $book->id)
             ->count();
-        $this->assertNull($exception);
+        $this->assertNull($error);
         $this->assertTrue($isAdded);
         $this->assertSame(1, $favoriteCount);
     }
@@ -181,7 +181,7 @@ class FavoriteServiceTest extends TestCase
         }
 
         $this->assertInstanceOf(QueryException::class, $exception);
-        $this->assertSame(1452, $exception->errorInfo[1]);
+        $this->assertStringContainsString('foreign key constraint fails', $exception->getMessage());
         $this->assertDatabaseCount('favorites', 0);
     }
 

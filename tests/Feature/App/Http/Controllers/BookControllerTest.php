@@ -102,7 +102,8 @@ class BookControllerTest extends TestCase
 
         $response = $this->actingAs($owner)->post('/books', $values);
 
-        $book = Book::sole();
+        $this->assertDatabaseCount('books', 1);
+        $book = Book::first();
         $response->assertStatus(302);
         $response->assertRedirect("/books/{$book->id}");
         $this->assertSame($owner->id, $book->user_id);

@@ -51,7 +51,9 @@ class WebTest extends TestCase
 
         $response = $this->actingAs($owner)->post('/books', $values);
 
-        $response->assertRedirect('/books/'.Book::sole()->id);
+        $this->assertDatabaseCount('books', 1);
+        $book = Book::first();
+        $response->assertRedirect("/books/{$book->id}");
     }
 
     /**

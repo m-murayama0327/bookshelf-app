@@ -30,7 +30,7 @@ class BookServiceTest extends TestCase
 
         $book = $service->create($owner, $values);
 
-        $this->assertSame(Book::sole()->id, $book->id);
+        $this->assertDatabaseCount('books', 1);
         $this->assertDatabaseHas('books', ['id' => $book->id, 'user_id' => $owner->id, 'title' => '吾輩は猫である']);
         $this->assertDatabaseHas('book_genre', ['book_id' => $book->id, 'genre_id' => 1]);
     }

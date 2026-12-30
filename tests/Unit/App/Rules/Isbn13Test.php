@@ -4,6 +4,7 @@ namespace Tests\Unit\App\Rules;
 
 use App\Rules\Isbn13;
 use Tests\TestCase;
+use Throwable;
 
 class Isbn13Test extends TestCase
 {
@@ -50,8 +51,15 @@ class Isbn13Test extends TestCase
      */
     public function test_array_value_passes(): void
     {
-        $messages = $this->rejectionMessages(['9784062937061']);
+        $error = null;
 
+        try {
+            $messages = $this->rejectionMessages(['9784062937061']);
+        } catch (Throwable $caught) {
+            $error = $caught->getMessage();
+        }
+
+        $this->assertNull($error);
         $this->assertSame([], $messages);
     }
 

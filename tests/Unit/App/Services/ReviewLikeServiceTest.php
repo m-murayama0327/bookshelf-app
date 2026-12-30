@@ -103,15 +103,15 @@ class ReviewLikeServiceTest extends TestCase
             }
         });
 
-        $exception = null;
+        $error = null;
 
         try {
             $isAdded = $service->toggle($liker, $review);
         } catch (Throwable $caught) {
-            $exception = $caught;
+            $error = $caught->getMessage();
         }
 
-        $this->assertNull($exception);
+        $this->assertNull($error);
         $this->assertTrue($isAdded);
         $this->assertSame(1, DB::table('review_likes')->where('user_id', $liker->id)->where('review_id', $review->id)->count());
     }
@@ -140,7 +140,7 @@ class ReviewLikeServiceTest extends TestCase
         }
 
         $this->assertInstanceOf(QueryException::class, $exception);
-        $this->assertSame(1452, $exception->errorInfo[1]);
+        $this->assertStringContainsString('foreign key constraint fails', $exception->getMessage());
         $this->assertDatabaseCount('review_likes', 0);
     }
 

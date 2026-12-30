@@ -6,8 +6,10 @@ use App\Models\Book;
 use App\Models\Genre;
 use App\Models\User;
 use App\Services\BookService;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 use Throwable;
 
@@ -53,11 +55,12 @@ class BookServiceTest extends TestCase
 
         $this->assertInstanceOf(QueryException::class, $exception);
         $this->assertStringContainsString('foreign key constraint fails', $exception->getMessage());
+        $this->assertSame(1452, $exception->errorInfo[1]);
         $this->assertDatabaseCount('books', 0);
     }
 
     /**
-     * タイトルだけを変えて更新すると、`update()` がジャンルの紐付けを残したままタイトルを変えることを確かめる。
+     * タイトルだけを変えて更新すると、`update()` が書籍の行をロックしてから、ジャンルの紐付けを残したままタイトルを変えることを確かめる。
      *
      * @return void 返す値はない
      */
@@ -65,11 +68,17 @@ class BookServiceTest extends TestCase
     {
         [$book, $values] = $this->prepareBookAndValues(['title' => '坊っちゃん']);
         $service = new BookService;
+        DB::enableQueryLog();
 
         $service->update($book, $values);
+        $queries = DB::getQueryLog();
 
         $this->assertDatabaseHas('books', ['id' => $book->id, 'title' => '坊っちゃん']);
         $this->assertDatabaseHas('book_genre', ['book_id' => $book->id, 'genre_id' => 1]);
+        $lockQuery = collect($queries)->first(fn (array $query) => str_ends_with($query['query'], 'for update'));
+        $this->assertNotNull($lockQuery);
+        $this->assertStringContainsString('select * from `books`', $lockQuery['query']);
+        $this->assertContains($book->id, $lockQuery['bindings']);
     }
 
     /**
@@ -108,9 +117,32 @@ class BookServiceTest extends TestCase
 
         $this->assertInstanceOf(QueryException::class, $exception);
         $this->assertStringContainsString('foreign key constraint fails', $exception->getMessage());
-        // 取り消しはデータベースの行だけを戻し、手元の `$book` は書き換えたタイトルのまま残るので、書き換える前のタイトルと比べる。
+        $this->assertSame(1452, $exception->errorInfo[1]);
         $this->assertDatabaseHas('books', ['id' => $book->id, 'title' => '吾輩は猫である']);
         $this->assertDatabaseHas('book_genre', ['book_id' => $book->id, 'genre_id' => 1]);
+    }
+
+    /**
+     * 読んだ後に消された書籍を更新すると、`update()` がジャンルを紐付けずに書籍が見つからない例外を投げることを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_update_throws_not_found_when_book_is_deleted(): void
+    {
+        [$book, $values] = $this->prepareBookAndValues();
+        // 手元の `$book` を読んだ後にほかの操作で消された状態にするため、`$book` を使わずに番号で行を消す。
+        Book::destroy($book->id);
+        $service = new BookService;
+        $exception = null;
+
+        try {
+            $service->update($book, $values);
+        } catch (Throwable $caught) {
+            $exception = $caught;
+        }
+
+        $this->assertInstanceOf(ModelNotFoundException::class, $exception);
+        $this->assertStringContainsString('No query results for model', $exception->getMessage());
     }
 
     /**
@@ -122,13 +154,11 @@ class BookServiceTest extends TestCase
     {
         $otherUser = User::factory()->create();
         [$book, $values] = $this->prepareBookAndValues(['user_id' => $otherUser->id]);
-        // `update()` が誤って登録者を書き換えると手元の `$book` も同じ番号になるので、書き換える前の登録者の番号を取っておいて比べる。
-        $ownerId = $book->user_id;
         $service = new BookService;
 
         $service->update($book, $values);
 
-        $this->assertDatabaseHas('books', ['id' => $book->id, 'user_id' => $ownerId]);
+        $this->assertDatabaseHas('books', ['id' => $book->id, 'user_id' => $book->user_id]);
     }
 
     /**

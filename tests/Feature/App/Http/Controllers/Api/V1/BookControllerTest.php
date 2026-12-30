@@ -9,9 +9,11 @@ use App\Models\User;
 use App\Services\BookService;
 use Exception;
 use Illuminate\Database\Eloquent\Factories\Sequence;
+use Illuminate\Database\QueryException;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Testing\TestResponse;
+use PDOException;
 use Tests\TestCase;
 
 class BookControllerTest extends TestCase
@@ -362,6 +364,49 @@ class BookControllerTest extends TestCase
     }
 
     /**
+     * 確かめの後に選んだジャンルが先に消されたときに、公開 API の書籍登録に送ると、`store()` がジャンルの誤りの文言を入力の誤りとして返すことを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_store_returns_genres_error_on_foreign_key_violation(): void
+    {
+        $owner = User::factory()
+            ->create();
+        $values = $this->prepareStoreValues($owner);
+        // 同時に送られたジャンルの削除をテストで起こせないので、外部キーの制約に止められたときと同じ番号の例外を `BookService` に投げさせる。
+        $exception = $this->prepareQueryException(1452, 'Cannot add or update a child row: a foreign key constraint fails');
+        $this->mock(BookService::class)
+            ->shouldReceive('create')
+            ->andThrow($exception);
+
+        $response = $this->postJson('/api/v1/books', $values);
+
+        $response->assertUnprocessable();
+        $this->assertSame(['選択したジャンルが見つからないため、選び直してください。'], $response->json('errors.genres'));
+    }
+
+    /**
+     * ジャンルの削除でも ISBN の重なりでもない理由でデータベースに止められたときに、公開 API の書籍登録に送ると、`store()` が入力の誤りにせずにサーバーのエラーを返すことを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_store_rethrows_other_query_exception(): void
+    {
+        $owner = User::factory()
+            ->create();
+        $values = $this->prepareStoreValues($owner);
+        // どの例外でもジャンルが見つからないと伝える誤りがあるとテストが落ちるため、外部キーの制約の違反でない例外を投げさせる。
+        $exception = $this->prepareQueryException(1213, 'Deadlock found when trying to get lock');
+        $this->mock(BookService::class)
+            ->shouldReceive('create')
+            ->andThrow($exception);
+
+        $response = $this->postJson('/api/v1/books', $values);
+
+        $response->assertInternalServerError();
+    }
+
+    /**
      * タイトルを空にした値を公開 API の書籍登録に送ると、`store()` が書籍を作らずに 422 を返すことを確かめる。
      *
      * @return void 返す値はない
@@ -434,6 +479,49 @@ class BookControllerTest extends TestCase
 
         $response->assertUnprocessable();
         $this->assertSame(['このISBNはすでに登録されているため、別のISBNを入力してください。'], $response->json('errors.isbn'));
+    }
+
+    /**
+     * 確かめの後に選んだジャンルが先に消されたときに、公開 API の書籍更新に送ると、`update()` がジャンルの誤りの文言を入力の誤りとして返すことを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_update_returns_genres_error_on_foreign_key_violation(): void
+    {
+        $book = Book::factory()
+            ->create();
+        $values = $this->prepareUpdateValues($book);
+        // 同時に送られたジャンルの削除をテストで起こせないので、外部キーの制約に止められたときと同じ番号の例外を `BookService` に投げさせる。
+        $exception = $this->prepareQueryException(1452, 'Cannot add or update a child row: a foreign key constraint fails');
+        $this->mock(BookService::class)
+            ->shouldReceive('update')
+            ->andThrow($exception);
+
+        $response = $this->putJson("/api/v1/books/{$book->id}", $values);
+
+        $response->assertUnprocessable();
+        $this->assertSame(['選択したジャンルが見つからないため、選び直してください。'], $response->json('errors.genres'));
+    }
+
+    /**
+     * ジャンルの削除でも ISBN の重なりでもない理由でデータベースに止められたときに、公開 API の書籍更新に送ると、`update()` が入力の誤りにせずにサーバーのエラーを返すことを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_update_rethrows_other_query_exception(): void
+    {
+        $book = Book::factory()
+            ->create();
+        $values = $this->prepareUpdateValues($book);
+        // どの例外でもジャンルが見つからないと伝える誤りがあるとテストが落ちるため、外部キーの制約の違反でない例外を投げさせる。
+        $exception = $this->prepareQueryException(1213, 'Deadlock found when trying to get lock');
+        $this->mock(BookService::class)
+            ->shouldReceive('update')
+            ->andThrow($exception);
+
+        $response = $this->putJson("/api/v1/books/{$book->id}", $values);
+
+        $response->assertInternalServerError();
     }
 
     /**
@@ -545,5 +633,21 @@ class BookControllerTest extends TestCase
         ];
 
         return $this->prepareStoreValues($book->user, array_merge($bookOverrides, $overrides));
+    }
+
+    /**
+     * データベースが書き込みを止めたときの例外を、MySQL のエラー番号を付けて作って返す。
+     *
+     * @param  int  $errorCode  MySQL のエラー番号
+     * @param  string  $message  MySQL のエラーの文
+     * @return QueryException 作った例外
+     */
+    private function prepareQueryException(int $errorCode, string $message): QueryException
+    {
+        $previous = new PDOException($message);
+        // `QueryException` は MySQL のエラー番号を元の例外の `errorInfo` から写すので、元の例外に番号を入れる。
+        $previous->errorInfo = ['HY000', $errorCode, $message];
+
+        return new QueryException('mysql', 'insert into `book_genre`', [], $previous);
     }
 }

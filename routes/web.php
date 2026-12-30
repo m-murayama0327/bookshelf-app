@@ -42,3 +42,7 @@ Route::put('/reviews/{review}', [ReviewController::class, 'update'])->name('revi
 Route::delete('/reviews/{review}', [ReviewController::class, 'destroy'])->name('reviews.destroy')->middleware('auth');
 Route::get('/reviews/{review}/edit', [ReviewController::class, 'edit'])->name('reviews.edit')->middleware('auth');
 Route::post('/reviews/{review}/like', [ReviewLikeController::class, 'toggle'])->name('reviews.like')->middleware('auth');
+// パスワードの再確認の機能は使わないが、Fortify の設定では外せないため、その URL を 404 にする。
+Route::get('/user/confirm-password', fn () => abort(404));
+Route::post('/user/confirm-password', fn () => abort(404));
+Route::get('/user/confirmed-password-status', fn () => abort(404));

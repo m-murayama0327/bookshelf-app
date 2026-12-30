@@ -62,6 +62,23 @@ class ValidatesBookTest extends TestCase
     }
 
     /**
+     * 出版日が正しい日付だと、`bookRules()` のどの規則でも止まらないことを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_valid_published_date_passes(): void
+    {
+        $overrides = [
+            'published_date' => '2026-12-15',
+        ];
+        $values = $this->prepareValues($overrides);
+
+        $rejectingRules = $this->rejectingRules($values);
+
+        $this->assertSame([], $rejectingRules);
+    }
+
+    /**
      * 説明が上限ちょうどの文字数だと、`bookRules()` のどの規則でも止まらないことを確かめる。
      *
      * @return void 返す値はない
@@ -317,23 +334,6 @@ class ValidatesBookTest extends TestCase
     }
 
     /**
-     * 出版日が空だと、`published_date` が `bookRules()` の `required` で止まることを確かめる。
-     *
-     * @return void 返す値はない
-     */
-    public function test_empty_published_date_gets_published_date_error(): void
-    {
-        $overrides = [
-            'published_date' => '',
-        ];
-        $values = $this->prepareValues($overrides);
-
-        $rejectingRules = $this->rejectingRules($values);
-
-        $this->assertContains('Required', $rejectingRules['published_date'] ?? []);
-    }
-
-    /**
      * 出版日が日付でないと、`published_date` が `bookRules()` の `date_format` で止まることを確かめる。
      *
      * @return void 返す値はない
@@ -547,7 +547,6 @@ class ValidatesBookTest extends TestCase
             'isbn.string' => 'ISBNは13桁の数字で入力してください。',
             'isbn.digits' => 'ISBNは13桁の数字で入力してください。',
             'isbn.unique' => 'このISBNはすでに登録されているため、別のISBNを入力してください。',
-            'published_date.required' => '出版日を入力してください。',
             'published_date.date_format' => '出版日は正しい日付で入力してください。',
             'description.string' => '説明は文字で入力してください。',
             'description.max' => '説明は10000文字以内で入力してください。',
@@ -586,7 +585,7 @@ class ValidatesBookTest extends TestCase
             'title' => str_repeat('あ', 255),
             'author' => str_repeat('い', 255),
             'isbn' => '9784167158057',
-            'published_date' => '2026-12-15',
+            'published_date' => null,
             'description' => null,
             'image_url' => null,
             'genres' => [1],

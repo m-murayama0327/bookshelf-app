@@ -257,27 +257,27 @@ class CreateBooksTableTest extends TestCase
     }
 
     /**
-     * `published_date` を空にした行は、入れようとしてもデータベースに止められることを確かめる。
+     * `published_date` を空にした行が入ることを確かめる。
      *
      * @return void 返す値はない
      */
-    public function test_null_published_date_is_rejected(): void
+    public function test_null_published_date_is_saved(): void
     {
         $overrides = [
             'published_date' => null,
         ];
         [$row] = $this->prepareRow($overrides);
-        $exception = null;
+        $error = null;
 
         try {
             Book::insert($row);
         } catch (Throwable $caught) {
-            $exception = $caught;
+            $error = $caught->getMessage();
         }
 
-        $this->assertInstanceOf(QueryException::class, $exception);
-        $this->assertStringContainsString("Column 'published_date' cannot be null", $exception->getMessage());
-        $this->assertSame(0, Book::count());
+        $this->assertNull($error);
+        $this->assertSame(1, Book::count());
+        $this->assertDatabaseHas('books', $row);
     }
 
     /**

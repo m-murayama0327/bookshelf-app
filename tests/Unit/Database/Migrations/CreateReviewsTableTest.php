@@ -23,7 +23,12 @@ class CreateReviewsTableTest extends TestCase
     public function test_base_values_are_accepted(): void
     {
         [$owner, $otherUser] = User::factory()->count(2)->create();
-        $books = Book::factory()->count(2)->create(['user_id' => $owner->id]);
+        $bookValues = [
+            'user_id' => $owner->id,
+        ];
+        $books = Book::factory()
+            ->count(2)
+            ->create($bookValues);
         $row = $this->reviewRow($owner->id, $books[0]->id);
         $error = null;
 
@@ -35,9 +40,15 @@ class CreateReviewsTableTest extends TestCase
             $error = $caught->getMessage();
         }
 
+        $deletedUser = [
+            'id' => $otherUser->id,
+        ];
+        $deletedBook = [
+            'id' => $books[1]->id,
+        ];
         $this->assertNull($error);
-        $this->assertDatabaseMissing('users', ['id' => $otherUser->id]);
-        $this->assertDatabaseMissing('books', ['id' => $books[1]->id]);
+        $this->assertDatabaseMissing('users', $deletedUser);
+        $this->assertDatabaseMissing('books', $deletedBook);
         $this->assertSame(1, Review::count());
         $this->assertDatabaseHas('reviews', $row);
     }
@@ -59,9 +70,15 @@ class CreateReviewsTableTest extends TestCase
             $error = $caught->getMessage();
         }
 
+        $deletedReview = [
+            'book_id' => $book->id,
+        ];
+        $deletedBook = [
+            'id' => $book->id,
+        ];
         $this->assertNull($error);
-        $this->assertDatabaseMissing('reviews', ['book_id' => $book->id]);
-        $this->assertDatabaseMissing('books', ['id' => $book->id]);
+        $this->assertDatabaseMissing('reviews', $deletedReview);
+        $this->assertDatabaseMissing('books', $deletedBook);
     }
 
     /**
@@ -140,7 +157,11 @@ class CreateReviewsTableTest extends TestCase
     {
         // 書籍を登録した会員は `books` の外部キーでも消せないため、書籍を登録していない2件目の会員がレビューを書いた行で確かめる。
         [$owner, $reviewer] = User::factory()->count(2)->create();
-        $book = Book::factory()->create(['user_id' => $owner->id]);
+        $bookValues = [
+            'user_id' => $owner->id,
+        ];
+        $book = Book::factory()
+            ->create($bookValues);
         $row = $this->reviewRow($reviewer->id, $book->id);
         Review::insert($row);
         $exception = null;
@@ -151,9 +172,12 @@ class CreateReviewsTableTest extends TestCase
             $exception = $caught;
         }
 
+        $remainingUser = [
+            'id' => $reviewer->id,
+        ];
         $this->assertInstanceOf(QueryException::class, $exception);
         $this->assertStringContainsString('foreign key constraint fails', $exception->getMessage());
-        $this->assertDatabaseHas('users', ['id' => $reviewer->id]);
+        $this->assertDatabaseHas('users', $remainingUser);
         $this->assertDatabaseHas('reviews', $row);
     }
 
@@ -165,16 +189,21 @@ class CreateReviewsTableTest extends TestCase
     public function test_maximum_rating_is_inserted(): void
     {
         $book = Book::factory()->create();
+        $overrides = [
+            'rating' => 5,
+        ];
         $error = null;
 
         try {
-            Review::insert($this->reviewRow($book->user_id, $book->id, ['rating' => 5]));
+            Review::insert($this->reviewRow($book->user_id, $book->id, $overrides));
         } catch (Throwable $caught) {
             $error = $caught->getMessage();
         }
 
+        $reviewCount = Review::where('rating', 5)
+            ->count();
         $this->assertNull($error);
-        $this->assertSame(1, Review::where('rating', 5)->count());
+        $this->assertSame(1, $reviewCount);
     }
 
     /**
@@ -186,10 +215,13 @@ class CreateReviewsTableTest extends TestCase
     {
         $book = Book::factory()->create();
         $comment = str_repeat('𠮷', 10000);
+        $overrides = [
+            'comment' => $comment,
+        ];
         $error = null;
 
         try {
-            Review::insert($this->reviewRow($book->user_id, $book->id, ['comment' => $comment]));
+            Review::insert($this->reviewRow($book->user_id, $book->id, $overrides));
         } catch (Throwable $caught) {
             $error = $caught->getMessage();
         }
@@ -248,10 +280,13 @@ class CreateReviewsTableTest extends TestCase
     public function test_null_rating_is_rejected(): void
     {
         $book = Book::factory()->create();
+        $overrides = [
+            'rating' => null,
+        ];
         $exception = null;
 
         try {
-            Review::insert($this->reviewRow($book->user_id, $book->id, ['rating' => null]));
+            Review::insert($this->reviewRow($book->user_id, $book->id, $overrides));
         } catch (Throwable $caught) {
             $exception = $caught;
         }
@@ -269,10 +304,13 @@ class CreateReviewsTableTest extends TestCase
     public function test_zero_rating_is_rejected(): void
     {
         $book = Book::factory()->create();
+        $overrides = [
+            'rating' => 0,
+        ];
         $exception = null;
 
         try {
-            Review::insert($this->reviewRow($book->user_id, $book->id, ['rating' => 0]));
+            Review::insert($this->reviewRow($book->user_id, $book->id, $overrides));
         } catch (Throwable $caught) {
             $exception = $caught;
         }
@@ -290,10 +328,13 @@ class CreateReviewsTableTest extends TestCase
     public function test_rating_above_five_is_rejected(): void
     {
         $book = Book::factory()->create();
+        $overrides = [
+            'rating' => 6,
+        ];
         $exception = null;
 
         try {
-            Review::insert($this->reviewRow($book->user_id, $book->id, ['rating' => 6]));
+            Review::insert($this->reviewRow($book->user_id, $book->id, $overrides));
         } catch (Throwable $caught) {
             $exception = $caught;
         }
@@ -314,11 +355,12 @@ class CreateReviewsTableTest extends TestCase
         // ほかのテーブルの行が `reviews` の行の番号を使っていてそのままでは消せないため、使っているかの確かめを一時的に止めてから消す。
         Schema::disableForeignKeyConstraints();
         // 消したテーブルはテストの後に自動では戻らないため、テストの後にテーブルを作り直す。
-        $this->beforeApplicationDestroyed(function () use ($migration) {
+        $recreateTable = function () use ($migration) {
             $migration->up();
             // 確かめを止めたままでは後のテストで外部キーが働かないため、テストの後に確かめを元に戻す。
             Schema::enableForeignKeyConstraints();
-        });
+        };
+        $this->beforeApplicationDestroyed($recreateTable);
 
         $migration->down();
 
@@ -335,13 +377,15 @@ class CreateReviewsTableTest extends TestCase
      */
     private function reviewRow(?int $userId, ?int $bookId, array $overrides = []): array
     {
-        return array_merge([
+        $row = [
             'user_id' => $userId,
             'book_id' => $bookId,
             // 下限の値でも入ることを基準の行で試すため、`rating` を下限の1にする。
             'rating' => 1,
             // 空にできるカラムが空でも入ることを基準の行で試すため、`comment` を空にする。
             'comment' => null,
-        ], $overrides);
+        ];
+
+        return array_merge($row, $overrides);
     }
 }

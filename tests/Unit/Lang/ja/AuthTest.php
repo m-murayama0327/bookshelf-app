@@ -27,7 +27,10 @@ class AuthTest extends TestCase
      */
     public function test_throttle_message_contains_seconds(): void
     {
-        $message = __('auth.throttle', ['seconds' => 60]);
+        $replacements = [
+            'seconds' => 60,
+        ];
+        $message = __('auth.throttle', $replacements);
 
         $this->assertSame('ログインの試行回数が多すぎるため、60秒ほど待ってからもう一度お試しください。', $message);
     }

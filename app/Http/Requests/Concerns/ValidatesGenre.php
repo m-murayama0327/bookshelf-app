@@ -13,9 +13,12 @@ trait ValidatesGenre
      */
     protected function genreRules(): array
     {
+        // 更新では、名前を変えずに送ったときに自分の行と重なって止まらないように、URL のジャンルの行を重なりの確かめから外す。
+        $uniqueRule = Rule::unique('genres', 'name')
+            ->ignore($this->route('genre'));
+
         return [
-            // 更新では、名前を変えずに送ったときに自分の行と重なって止まらないように、URL のジャンルの行を重なりの確かめから外す。
-            'name' => ['required', 'string', 'max:255', Rule::unique('genres', 'name')->ignore($this->route('genre'))],
+            'name' => ['required', 'string', 'max:255', $uniqueRule],
         ];
     }
 

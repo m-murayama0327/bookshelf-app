@@ -29,7 +29,10 @@ class ValidatesReviewTest extends TestCase
      */
     public function test_rating_five_passes(): void
     {
-        $values = $this->prepareValues(['rating' => 5]);
+        $overrides = [
+            'rating' => 5,
+        ];
+        $values = $this->prepareValues($overrides);
 
         $rejectingRules = $this->rejectingRules($values);
 
@@ -43,7 +46,10 @@ class ValidatesReviewTest extends TestCase
      */
     public function test_comment_of_10000_chars_passes(): void
     {
-        $values = $this->prepareValues(['comment' => str_repeat('あ', 10000)]);
+        $overrides = [
+            'comment' => str_repeat('あ', 10000),
+        ];
+        $values = $this->prepareValues($overrides);
 
         $rejectingRules = $this->rejectingRules($values);
 
@@ -57,7 +63,10 @@ class ValidatesReviewTest extends TestCase
      */
     public function test_empty_rating_gets_rating_error(): void
     {
-        $values = $this->prepareValues(['rating' => '']);
+        $overrides = [
+            'rating' => '',
+        ];
+        $values = $this->prepareValues($overrides);
 
         $rejectingRules = $this->rejectingRules($values);
 
@@ -71,7 +80,10 @@ class ValidatesReviewTest extends TestCase
      */
     public function test_rating_zero_gets_rating_error(): void
     {
-        $values = $this->prepareValues(['rating' => 0]);
+        $overrides = [
+            'rating' => 0,
+        ];
+        $values = $this->prepareValues($overrides);
 
         $rejectingRules = $this->rejectingRules($values);
 
@@ -85,7 +97,10 @@ class ValidatesReviewTest extends TestCase
      */
     public function test_rating_six_gets_rating_error(): void
     {
-        $values = $this->prepareValues(['rating' => 6]);
+        $overrides = [
+            'rating' => 6,
+        ];
+        $values = $this->prepareValues($overrides);
 
         $rejectingRules = $this->rejectingRules($values);
 
@@ -99,7 +114,10 @@ class ValidatesReviewTest extends TestCase
      */
     public function test_non_numeric_rating_gets_rating_error(): void
     {
-        $values = $this->prepareValues(['rating' => 'abc']);
+        $overrides = [
+            'rating' => 'abc',
+        ];
+        $values = $this->prepareValues($overrides);
 
         $rejectingRules = $this->rejectingRules($values);
 
@@ -113,7 +131,10 @@ class ValidatesReviewTest extends TestCase
      */
     public function test_comment_of_10001_chars_gets_comment_error(): void
     {
-        $values = $this->prepareValues(['comment' => str_repeat('あ', 10001)]);
+        $overrides = [
+            'comment' => str_repeat('あ', 10001),
+        ];
+        $values = $this->prepareValues($overrides);
 
         $rejectingRules = $this->rejectingRules($values);
 
@@ -127,7 +148,10 @@ class ValidatesReviewTest extends TestCase
      */
     public function test_array_comment_gets_comment_error(): void
     {
-        $values = $this->prepareValues(['comment' => ['面白かった']]);
+        $overrides = [
+            'comment' => ['面白かった'],
+        ];
+        $values = $this->prepareValues($overrides);
 
         $rejectingRules = $this->rejectingRules($values);
 
@@ -145,13 +169,14 @@ class ValidatesReviewTest extends TestCase
 
         $messages = $validatingClass->messages();
 
-        $this->assertSame([
+        $expectedMessages = [
             'rating.required' => '評価を選択してください。',
             'rating.integer' => '評価は1から5の中から選択してください。',
             'rating.between' => '評価は1から5の中から選択してください。',
             'comment.string' => 'コメントは文字で入力してください。',
             'comment.max' => 'コメントは10000文字以内で入力してください。',
-        ], $messages);
+        ];
+        $this->assertSame($expectedMessages, $messages);
     }
 
     /**
@@ -162,10 +187,12 @@ class ValidatesReviewTest extends TestCase
      */
     private function prepareValues(array $overrides = []): array
     {
-        return array_merge([
+        $values = [
             'rating' => 1,
             'comment' => null,
-        ], $overrides);
+        ];
+
+        return array_merge($values, $overrides);
     }
 
     /**
@@ -176,7 +203,8 @@ class ValidatesReviewTest extends TestCase
      */
     private function rejectingRules(array $values): array
     {
-        $validator = Validator::make($values, $this->validatingClass()->rules());
+        $validatingClass = $this->validatingClass();
+        $validator = Validator::make($values, $validatingClass->rules());
         // `failed()` は確かめを動かした後でないと空を返すので、結果を使わずに先に確かめを動かす。
         $validator->fails();
 

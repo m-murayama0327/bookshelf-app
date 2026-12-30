@@ -20,7 +20,11 @@ class ReviewLikeService
      */
     public function toggle(User $user, Review $review): bool
     {
-        if ($user->likedReviews()->whereKey($review->id)->exists()) {
+        $isLiked = $user->likedReviews()
+            ->whereKey($review->id)
+            ->exists();
+
+        if ($isLiked) {
             $user->likedReviews()->detach($review->id);
 
             return false;

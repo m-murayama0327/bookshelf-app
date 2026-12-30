@@ -34,7 +34,11 @@ class ReviewController extends Controller
             $review->save();
         } catch (UniqueConstraintViolationException) {
             // 同じ会員の同じ書籍の2件目は一意の制約で止めるので、500 のエラーの画面にせず、評価の欄の誤りとして書籍詳細の画面に戻す。
-            throw ValidationException::withMessages(['rating' => 'すでにこの書籍のレビューを投稿しているため、投稿したレビューを編集してください。']);
+            $errors = [
+                'rating' => 'すでにこの書籍のレビューを投稿しているため、投稿したレビューを編集してください。',
+            ];
+
+            throw ValidationException::withMessages($errors);
         } catch (QueryException $exception) {
             // MySQL は外部キーの制約がない親の行を指す行を止めるときに 1452 の番号を返すので、ほかの番号の例外はそのまま投げる。
             if ($exception->errorInfo[1] !== 1452) {
@@ -58,7 +62,11 @@ class ReviewController extends Controller
     {
         $this->authorize('update', $review);
 
-        return view('reviews.edit', ['review' => $review]);
+        $viewData = [
+            'review' => $review,
+        ];
+
+        return view('reviews.edit', $viewData);
     }
 
     /**

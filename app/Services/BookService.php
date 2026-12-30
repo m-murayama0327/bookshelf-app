@@ -21,13 +21,15 @@ class BookService
      */
     public function create(User $owner, array $values): Book
     {
-        // 書籍の行とジャンルの紐付けの片方だけが保存されないように、1つのトランザクションの中で書く。
-        return DB::transaction(function () use ($owner, $values) {
+        $createBook = function () use ($owner, $values) {
             $book = $owner->books()->create($values);
             $book->genres()->attach($values['genres']);
 
             return $book;
-        });
+        };
+
+        // 書籍の行とジャンルの紐付けの片方だけが保存されないように、1つのトランザクションの中で書く。
+        return DB::transaction($createBook);
     }
 
     /**
@@ -42,8 +44,7 @@ class BookService
      */
     public function update(Book $book, array $values): Book
     {
-        // 書籍の行とジャンルの紐付けの片方だけが変わらないように、1つのトランザクションの中で書く。
-        return DB::transaction(function () use ($book, $values) {
+        $updateBook = function () use ($book, $values) {
             // 同じ書籍の更新が同時に送られても、同じジャンルの紐付けを2つの更新が重ねて書かないように、先に書籍の行をロックして読み直す。
             $book = Book::lockForUpdate()
                 ->findOrFail($book->id);
@@ -52,6 +53,9 @@ class BookService
             $book->genres()->sync($values['genres']);
 
             return $book;
-        });
+        };
+
+        // 書籍の行とジャンルの紐付けの片方だけが変わらないように、1つのトランザクションの中で書く。
+        return DB::transaction($updateBook);
     }
 }

@@ -34,7 +34,11 @@ class ValidatesGenreTest extends TestCase
     public function test_registered_name_gets_name_error(): void
     {
         $values = $this->prepareValues();
-        Genre::factory()->create(['name' => $values['name']]);
+        $genreValues = [
+            'name' => $values['name'],
+        ];
+        Genre::factory()
+            ->create($genreValues);
 
         $rejectingRules = $this->rejectingRules($values);
 
@@ -48,7 +52,10 @@ class ValidatesGenreTest extends TestCase
      */
     public function test_empty_name_gets_name_error(): void
     {
-        $values = $this->prepareValues(['name' => '']);
+        $overrides = [
+            'name' => '',
+        ];
+        $values = $this->prepareValues($overrides);
 
         $rejectingRules = $this->rejectingRules($values);
 
@@ -62,7 +69,10 @@ class ValidatesGenreTest extends TestCase
      */
     public function test_name_of_256_chars_gets_name_error(): void
     {
-        $values = $this->prepareValues(['name' => str_repeat('あ', 256)]);
+        $overrides = [
+            'name' => str_repeat('あ', 256),
+        ];
+        $values = $this->prepareValues($overrides);
 
         $rejectingRules = $this->rejectingRules($values);
 
@@ -76,7 +86,10 @@ class ValidatesGenreTest extends TestCase
      */
     public function test_array_name_gets_name_error(): void
     {
-        $values = $this->prepareValues(['name' => ['小説']]);
+        $overrides = [
+            'name' => ['小説'],
+        ];
+        $values = $this->prepareValues($overrides);
 
         $rejectingRules = $this->rejectingRules($values);
 
@@ -94,12 +107,13 @@ class ValidatesGenreTest extends TestCase
 
         $messages = $validatingClass->messages();
 
-        $this->assertSame([
+        $expectedMessages = [
             'name.required' => 'ジャンル名を入力してください。',
             'name.string' => 'ジャンル名は文字で入力してください。',
             'name.max' => 'ジャンル名は255文字以内で入力してください。',
             'name.unique' => 'このジャンル名はすでに登録されているため、別のジャンル名を入力してください。',
-        ], $messages);
+        ];
+        $this->assertSame($expectedMessages, $messages);
     }
 
     /**
@@ -110,9 +124,11 @@ class ValidatesGenreTest extends TestCase
      */
     private function prepareValues(array $overrides = []): array
     {
-        return array_merge([
+        $values = [
             'name' => str_repeat('あ', 255),
-        ], $overrides);
+        ];
+
+        return array_merge($values, $overrides);
     }
 
     /**
@@ -123,7 +139,8 @@ class ValidatesGenreTest extends TestCase
      */
     private function rejectingRules(array $values): array
     {
-        $validator = Validator::make($values, $this->validatingClass()->rules());
+        $validatingClass = $this->validatingClass();
+        $validator = Validator::make($values, $validatingClass->rules());
         // `failed()` は確かめを動かした後でないと空を返すので、結果を使わずに先に確かめを動かす。
         $validator->fails();
 

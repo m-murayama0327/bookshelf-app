@@ -80,7 +80,11 @@ class BookController extends Controller
             $book = $bookService->create($owner, $request->validated());
         } catch (UniqueConstraintViolationException) {
             // 確かめの後に同じ ISBN が先に登録されたときも 500 のエラーにせず、確かめの `unique` と同じ文言で 422 を返す。
-            throw ValidationException::withMessages(['isbn' => $request->messages()['isbn.unique']]);
+            $errors = [
+                'isbn' => $request->messages()['isbn.unique'],
+            ];
+
+            throw ValidationException::withMessages($errors);
         } catch (QueryException $exception) {
             // MySQL は外部キーの制約がない親の行を指す行を止めるときに 1452 の番号を返すので、ほかの番号の例外はそのまま投げる。
             if ($exception->errorInfo[1] !== 1452) {
@@ -125,7 +129,11 @@ class BookController extends Controller
             $bookService->update($book, $request->validated());
         } catch (UniqueConstraintViolationException) {
             // 確かめの後に同じ ISBN が先に登録されたときも 500 のエラーにせず、確かめの `unique` と同じ文言で 422 を返す。
-            throw ValidationException::withMessages(['isbn' => $request->messages()['isbn.unique']]);
+            $errors = [
+                'isbn' => $request->messages()['isbn.unique'],
+            ];
+
+            throw ValidationException::withMessages($errors);
         } catch (QueryException $exception) {
             // MySQL は外部キーの制約がない親の行を指す行を止めるときに 1452 の番号を返すので、ほかの番号の例外はそのまま投げる。
             if ($exception->errorInfo[1] !== 1452) {

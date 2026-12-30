@@ -13,7 +13,7 @@ return new class extends Migration
      */
     public function up(): void
     {
-        Schema::create('books', function (Blueprint $table) {
+        $defineColumns = function (Blueprint $table) {
             $table->id();
             $table->foreignId('user_id')->constrained()->restrictOnDelete();
             $table->string('title');
@@ -23,7 +23,9 @@ return new class extends Migration
             $table->text('description')->nullable();
             $table->text('image_url')->nullable();
             $table->timestamps();
-        });
+        };
+
+        Schema::create('books', $defineColumns);
     }
 
     /**

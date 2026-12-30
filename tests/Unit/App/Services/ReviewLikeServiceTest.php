@@ -27,8 +27,12 @@ class ReviewLikeServiceTest extends TestCase
 
         $isAdded = $service->toggle($liker, $review);
 
+        $like = [
+            'user_id' => $liker->id,
+            'review_id' => $review->id,
+        ];
         $this->assertTrue($isAdded);
-        $this->assertDatabaseHas('review_likes', ['user_id' => $liker->id, 'review_id' => $review->id]);
+        $this->assertDatabaseHas('review_likes', $like);
     }
 
     /**
@@ -44,8 +48,12 @@ class ReviewLikeServiceTest extends TestCase
 
         $isAdded = $service->toggle($liker, $review);
 
+        $like = [
+            'user_id' => $liker->id,
+            'review_id' => $review->id,
+        ];
         $this->assertFalse($isAdded);
-        $this->assertDatabaseMissing('review_likes', ['user_id' => $liker->id, 'review_id' => $review->id]);
+        $this->assertDatabaseMissing('review_likes', $like);
     }
 
     /**
@@ -62,9 +70,17 @@ class ReviewLikeServiceTest extends TestCase
 
         $isAdded = $service->toggle($liker, $review);
 
+        $like = [
+            'user_id' => $liker->id,
+            'review_id' => $review->id,
+        ];
+        $otherReviewLike = [
+            'user_id' => $liker->id,
+            'review_id' => $otherReview->id,
+        ];
         $this->assertTrue($isAdded);
-        $this->assertDatabaseHas('review_likes', ['user_id' => $liker->id, 'review_id' => $review->id]);
-        $this->assertDatabaseHas('review_likes', ['user_id' => $liker->id, 'review_id' => $otherReview->id]);
+        $this->assertDatabaseHas('review_likes', $like);
+        $this->assertDatabaseHas('review_likes', $otherReviewLike);
     }
 
     /**
@@ -81,9 +97,17 @@ class ReviewLikeServiceTest extends TestCase
 
         $isAdded = $service->toggle($liker, $review);
 
+        $like = [
+            'user_id' => $liker->id,
+            'review_id' => $review->id,
+        ];
+        $otherUserLike = [
+            'user_id' => $otherUser->id,
+            'review_id' => $review->id,
+        ];
         $this->assertTrue($isAdded);
-        $this->assertDatabaseHas('review_likes', ['user_id' => $liker->id, 'review_id' => $review->id]);
-        $this->assertDatabaseHas('review_likes', ['user_id' => $otherUser->id, 'review_id' => $review->id]);
+        $this->assertDatabaseHas('review_likes', $like);
+        $this->assertDatabaseHas('review_likes', $otherUserLike);
     }
 
     /**
@@ -95,13 +119,19 @@ class ReviewLikeServiceTest extends TestCase
     {
         [$liker, $review] = $this->prepareLikerAndReview();
         $service = new ReviewLikeService;
+        $like = [
+            'user_id' => $liker->id,
+            'review_id' => $review->id,
+        ];
         // 同時に押された2回目のいいねをテストで起こせないので、いいねの行を書き込む直前に同じ行を1回だけ入れる。
-        DB::beforeExecuting(function (string $query) use ($liker, $review, &$isInserted) {
+        $insertSameLikeOnce = function (string $query) use ($like, &$isInserted) {
             if (! $isInserted && str_starts_with($query, 'insert into `review_likes`')) {
                 $isInserted = true;
-                DB::table('review_likes')->insert(['user_id' => $liker->id, 'review_id' => $review->id]);
+                DB::table('review_likes')
+                    ->insert($like);
             }
-        });
+        };
+        DB::beforeExecuting($insertSameLikeOnce);
 
         $error = null;
 
@@ -111,9 +141,13 @@ class ReviewLikeServiceTest extends TestCase
             $error = $caught->getMessage();
         }
 
+        $likeCount = DB::table('review_likes')
+            ->where('user_id', $liker->id)
+            ->where('review_id', $review->id)
+            ->count();
         $this->assertNull($error);
         $this->assertTrue($isAdded);
-        $this->assertSame(1, DB::table('review_likes')->where('user_id', $liker->id)->where('review_id', $review->id)->count());
+        $this->assertSame(1, $likeCount);
     }
 
     /**
@@ -127,11 +161,12 @@ class ReviewLikeServiceTest extends TestCase
         $service = new ReviewLikeService;
         $exception = null;
         // 同時に送られたレビューの削除をテストで起こせないので、いいねの行を書き込む直前にレビューを消す。
-        DB::beforeExecuting(function (string $query) use ($review) {
+        $deleteReviewBeforeInsert = function (string $query) use ($review) {
             if (str_starts_with($query, 'insert into `review_likes`')) {
                 Review::whereKey($review->id)->delete();
             }
-        });
+        };
+        DB::beforeExecuting($deleteReviewBeforeInsert);
 
         try {
             $service->toggle($liker, $review);
@@ -151,6 +186,11 @@ class ReviewLikeServiceTest extends TestCase
      */
     private function prepareLikerAndReview(): array
     {
-        return [User::factory()->create(), Review::factory()->create()];
+        $liker = User::factory()
+            ->create();
+        $review = Review::factory()
+            ->create();
+
+        return [$liker, $review];
     }
 }

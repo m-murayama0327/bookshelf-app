@@ -32,8 +32,11 @@ class CreateBooksTableTest extends TestCase
             $error = $caught->getMessage();
         }
 
+        $deletedUser = [
+            'id' => $otherUser->id,
+        ];
         $this->assertNull($error);
-        $this->assertDatabaseMissing('users', ['id' => $otherUser->id]);
+        $this->assertDatabaseMissing('users', $deletedUser);
         $this->assertSame(1, Book::count());
         $this->assertDatabaseHas('books', $row);
     }
@@ -99,9 +102,12 @@ class CreateBooksTableTest extends TestCase
             $exception = $caught;
         }
 
+        $remainingUser = [
+            'id' => $owner->id,
+        ];
         $this->assertInstanceOf(QueryException::class, $exception);
         $this->assertStringContainsString('foreign key constraint fails', $exception->getMessage());
-        $this->assertDatabaseHas('users', ['id' => $owner->id]);
+        $this->assertDatabaseHas('users', $remainingUser);
         $this->assertSame(1, Book::count());
     }
 
@@ -114,10 +120,13 @@ class CreateBooksTableTest extends TestCase
     {
         $owner = User::factory()->create();
         $description = str_repeat('𠮷', 10000);
+        $overrides = [
+            'description' => $description,
+        ];
         $error = null;
 
         try {
-            Book::insert($this->bookRow($owner->id, ['description' => $description]));
+            Book::insert($this->bookRow($owner->id, $overrides));
         } catch (Throwable $caught) {
             $error = $caught->getMessage();
         }
@@ -135,10 +144,13 @@ class CreateBooksTableTest extends TestCase
     {
         $owner = User::factory()->create();
         $imageUrl = 'https://example.com/'.str_repeat('𠮷', 2048 - 20);
+        $overrides = [
+            'image_url' => $imageUrl,
+        ];
         $error = null;
 
         try {
-            Book::insert($this->bookRow($owner->id, ['image_url' => $imageUrl]));
+            Book::insert($this->bookRow($owner->id, $overrides));
         } catch (Throwable $caught) {
             $error = $caught->getMessage();
         }
@@ -176,7 +188,10 @@ class CreateBooksTableTest extends TestCase
     public function test_null_title_is_rejected(): void
     {
         $owner = User::factory()->create();
-        $row = $this->bookRow($owner->id, ['title' => null]);
+        $overrides = [
+            'title' => null,
+        ];
+        $row = $this->bookRow($owner->id, $overrides);
         $exception = null;
 
         try {
@@ -198,7 +213,10 @@ class CreateBooksTableTest extends TestCase
     public function test_null_author_is_rejected(): void
     {
         $owner = User::factory()->create();
-        $row = $this->bookRow($owner->id, ['author' => null]);
+        $overrides = [
+            'author' => null,
+        ];
+        $row = $this->bookRow($owner->id, $overrides);
         $exception = null;
 
         try {
@@ -220,7 +238,10 @@ class CreateBooksTableTest extends TestCase
     public function test_null_isbn_is_rejected(): void
     {
         $owner = User::factory()->create();
-        $row = $this->bookRow($owner->id, ['isbn' => null]);
+        $overrides = [
+            'isbn' => null,
+        ];
+        $row = $this->bookRow($owner->id, $overrides);
         $exception = null;
 
         try {
@@ -242,7 +263,10 @@ class CreateBooksTableTest extends TestCase
     public function test_null_published_date_is_rejected(): void
     {
         $owner = User::factory()->create();
-        $row = $this->bookRow($owner->id, ['published_date' => null]);
+        $overrides = [
+            'published_date' => null,
+        ];
+        $row = $this->bookRow($owner->id, $overrides);
         $exception = null;
 
         try {
@@ -267,11 +291,12 @@ class CreateBooksTableTest extends TestCase
         // ほかのテーブルの行が `books` の行の番号を使っていてそのままでは消せないため、使っているかの確かめを一時的に止めてから消す。
         Schema::disableForeignKeyConstraints();
         // 消したテーブルはテストの後に自動では戻らないため、テストの後にテーブルを作り直す。
-        $this->beforeApplicationDestroyed(function () use ($migration) {
+        $recreateTable = function () use ($migration) {
             $migration->up();
             // 確かめを止めたままでは後のテストで外部キーが働かないため、テストの後に確かめを元に戻す。
             Schema::enableForeignKeyConstraints();
-        });
+        };
+        $this->beforeApplicationDestroyed($recreateTable);
 
         $migration->down();
 
@@ -287,7 +312,7 @@ class CreateBooksTableTest extends TestCase
      */
     private function bookRow(?int $userId, array $overrides = []): array
     {
-        return array_merge([
+        $row = [
             'user_id' => $userId,
             // 上限の長さでも入ることを基準の行で試すため、`title` と `author` を上限の255文字にする。
             'title' => str_repeat('あ', 255),
@@ -297,6 +322,8 @@ class CreateBooksTableTest extends TestCase
             // 空にできるカラムが空でも入ることを基準の行で試すため、`description` と `image_url` を空にする。
             'description' => null,
             'image_url' => null,
-        ], $overrides);
+        ];
+
+        return array_merge($row, $overrides);
     }
 }

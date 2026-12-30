@@ -35,10 +35,12 @@ class GenreControllerTest extends TestCase
         $response->assertOk();
         $response->assertViewIs('genres.index');
         $shownGenres = $response->viewData('genres');
+        $shownGenreIds = $shownGenres->pluck('id')
+            ->all();
         $this->assertCount(2, $shownGenres);
         $this->assertSame(1, $shownGenres->firstWhere('id', $genreWithBook->id)->books_count);
         $this->assertSame(0, $shownGenres->firstWhere('id', $genreWithoutBook->id)->books_count);
-        $this->assertSame([$genreWithBook->id, $genreWithoutBook->id], $shownGenres->pluck('id')->all());
+        $this->assertSame([$genreWithBook->id, $genreWithoutBook->id], $shownGenreIds);
         $listQuery = collect($queries)->first(fn (array $query) => str_contains($query['query'], 'from `genres`'));
         $this->assertNotNull($listQuery);
         $this->assertStringEndsWith('order by `id` asc', $listQuery['query']);
@@ -71,9 +73,12 @@ class GenreControllerTest extends TestCase
 
         $response = $this->actingAs($member)->post('/genres', $values);
 
+        $expectedGenre = [
+            'name' => '小説',
+        ];
         $response->assertStatus(302);
         $response->assertRedirect('/genres');
-        $this->assertDatabaseHas('genres', ['name' => '小説']);
+        $this->assertDatabaseHas('genres', $expectedGenre);
         $response->assertSessionHas('success', 'ジャンルを登録しました。');
     }
 
@@ -85,7 +90,10 @@ class GenreControllerTest extends TestCase
     public function test_store_rejects_invalid_values(): void
     {
         $member = User::factory()->create();
-        $values = $this->prepareValues(['name' => '']);
+        $overrides = [
+            'name' => '',
+        ];
+        $values = $this->prepareValues($overrides);
 
         $response = $this->actingAs($member)->from('/genres/create')->post('/genres', $values);
 
@@ -104,12 +112,23 @@ class GenreControllerTest extends TestCase
         $member = User::factory()->create();
         $values = $this->prepareValues();
         // 同時に送られた2回目の登録をテストで起こせないので、確かめの後でジャンルを書き込む直前に同じ名前のジャンルを入れる。
-        Genre::creating(fn (Genre $genre) => Genre::withoutEvents(fn () => Genre::factory()->create(['name' => $genre->name])));
+        $addSameNameGenre = function (Genre $genre) {
+            $sameNameGenreValues = [
+                'name' => $genre->name,
+            ];
+            $createGenre = fn () => Genre::factory()
+                ->create($sameNameGenreValues);
+            Genre::withoutEvents($createGenre);
+        };
+        Genre::creating($addSameNameGenre);
 
         $response = $this->actingAs($member)->from('/genres/create')->post('/genres', $values);
 
+        $expectedErrors = [
+            'name' => 'このジャンル名はすでに登録されているため、別のジャンル名を入力してください。',
+        ];
         $response->assertRedirect('/genres/create');
-        $response->assertSessionHasErrors(['name' => 'このジャンル名はすでに登録されているため、別のジャンル名を入力してください。']);
+        $response->assertSessionHasErrors($expectedErrors);
     }
 
     /**
@@ -124,10 +143,17 @@ class GenreControllerTest extends TestCase
 
         $response = $this->actingAs($member)->get("/genres/{$openedGenre->id}");
 
+        $shownGenre = $response->viewData('genre');
+        $expectedBookIds = $booksByDay->sortKeysDesc()
+            ->pluck('id')
+            ->all();
+        $shownBookIds = $response->viewData('books')
+            ->pluck('id')
+            ->all();
         $response->assertOk();
         $response->assertViewIs('genres.show');
-        $this->assertTrue($response->viewData('genre')->is($openedGenre));
-        $this->assertSame($booksByDay->sortKeysDesc()->pluck('id')->all(), $response->viewData('books')->pluck('id')->all());
+        $this->assertTrue($shownGenre->is($openedGenre));
+        $this->assertSame($expectedBookIds, $shownBookIds);
     }
 
     /**
@@ -146,8 +172,10 @@ class GenreControllerTest extends TestCase
         $response->assertOk();
         $response->assertViewIs('genres.show');
         $shownBooks = $response->viewData('books');
+        $shownBookIds = $shownBooks->pluck('id')
+            ->all();
         $this->assertCount(10, $shownBooks);
-        $this->assertNotContains($oldestBook->id, $shownBooks->pluck('id')->all());
+        $this->assertNotContains($oldestBook->id, $shownBookIds);
     }
 
     /**
@@ -192,14 +220,25 @@ class GenreControllerTest extends TestCase
     public function test_update_renames_genre(): void
     {
         $member = User::factory()->create();
-        $genre = Genre::factory()->create(['name' => '小説']);
-        $values = $this->prepareValues(['name' => '文学']);
+        $genreValues = [
+            'name' => '小説',
+        ];
+        $genre = Genre::factory()
+            ->create($genreValues);
+        $overrides = [
+            'name' => '文学',
+        ];
+        $values = $this->prepareValues($overrides);
 
         $response = $this->actingAs($member)->put("/genres/{$genre->id}", $values);
 
+        $expectedGenre = [
+            'id' => $genre->id,
+            'name' => '文学',
+        ];
         $response->assertStatus(302);
         $response->assertRedirect('/genres');
-        $this->assertDatabaseHas('genres', ['id' => $genre->id, 'name' => '文学']);
+        $this->assertDatabaseHas('genres', $expectedGenre);
         $response->assertSessionHas('success', 'ジャンルを更新しました。');
     }
 
@@ -211,14 +250,25 @@ class GenreControllerTest extends TestCase
     public function test_update_rejects_invalid_values(): void
     {
         $member = User::factory()->create();
-        $genre = Genre::factory()->create(['name' => '小説']);
-        $values = $this->prepareValues(['name' => '']);
+        $genreValues = [
+            'name' => '小説',
+        ];
+        $genre = Genre::factory()
+            ->create($genreValues);
+        $overrides = [
+            'name' => '',
+        ];
+        $values = $this->prepareValues($overrides);
 
         $response = $this->actingAs($member)->from("/genres/{$genre->id}/edit")->put("/genres/{$genre->id}", $values);
 
+        $expectedGenre = [
+            'id' => $genre->id,
+            'name' => '小説',
+        ];
         $response->assertStatus(302);
         $response->assertRedirect("/genres/{$genre->id}/edit");
-        $this->assertDatabaseHas('genres', ['id' => $genre->id, 'name' => '小説']);
+        $this->assertDatabaseHas('genres', $expectedGenre);
     }
 
     /**
@@ -229,15 +279,33 @@ class GenreControllerTest extends TestCase
     public function test_update_returns_name_error_on_unique_violation(): void
     {
         $member = User::factory()->create();
-        $genre = Genre::factory()->create(['name' => '小説']);
-        $values = $this->prepareValues(['name' => '文学']);
+        $genreValues = [
+            'name' => '小説',
+        ];
+        $genre = Genre::factory()
+            ->create($genreValues);
+        $overrides = [
+            'name' => '文学',
+        ];
+        $values = $this->prepareValues($overrides);
         // ほかのジャンルの名前を同時に変える操作をテストで起こせないので、確かめの後でジャンルを書き込む直前に同じ名前のほかのジャンルを入れる。
-        Genre::updating(fn (Genre $updatingGenre) => Genre::withoutEvents(fn () => Genre::factory()->create(['name' => $updatingGenre->name])));
+        $addSameNameGenre = function (Genre $updatingGenre) {
+            $sameNameGenreValues = [
+                'name' => $updatingGenre->name,
+            ];
+            $createGenre = fn () => Genre::factory()
+                ->create($sameNameGenreValues);
+            Genre::withoutEvents($createGenre);
+        };
+        Genre::updating($addSameNameGenre);
 
         $response = $this->actingAs($member)->from("/genres/{$genre->id}/edit")->put("/genres/{$genre->id}", $values);
 
+        $expectedErrors = [
+            'name' => 'このジャンル名はすでに登録されているため、別のジャンル名を入力してください。',
+        ];
         $response->assertRedirect("/genres/{$genre->id}/edit");
-        $response->assertSessionHasErrors(['name' => 'このジャンル名はすでに登録されているため、別のジャンル名を入力してください。']);
+        $response->assertSessionHasErrors($expectedErrors);
     }
 
     /**
@@ -255,12 +323,15 @@ class GenreControllerTest extends TestCase
 
         $response = $this->actingAs($member)->delete("/genres/{$genre->id}");
 
-        $response->assertStatus(302);
-        $response->assertRedirect('/genres');
-        $this->assertDatabaseMissing('genres', ['id' => $genre->id]);
+        $deletedGenre = [
+            'id' => $genre->id,
+        ];
         $remainingGenre = [
             'id' => $otherGenre->id,
         ];
+        $response->assertStatus(302);
+        $response->assertRedirect('/genres');
+        $this->assertDatabaseMissing('genres', $deletedGenre);
         $this->assertDatabaseHas('genres', $remainingGenre);
         $response->assertSessionHas('success', 'ジャンルを削除しました。');
     }
@@ -278,9 +349,12 @@ class GenreControllerTest extends TestCase
 
         $response = $this->actingAs($member)->delete("/genres/{$genre->id}");
 
+        $remainingGenre = [
+            'id' => $genre->id,
+        ];
         $response->assertStatus(302);
         $response->assertRedirect('/genres');
-        $this->assertDatabaseHas('genres', ['id' => $genre->id]);
+        $this->assertDatabaseHas('genres', $remainingGenre);
         $response->assertSessionHas('error', '書籍が紐付いているジャンルは削除できません。');
     }
 
@@ -295,12 +369,17 @@ class GenreControllerTest extends TestCase
         $genre = Genre::factory()->create();
         $book = Book::factory()->create();
         // 同時に送られた書籍の紐付けをテストで起こせないので、確かめの後でジャンルを消す直前に書籍を紐付ける。
-        Genre::deleting(fn (Genre $deletingGenre) => $book->genres()->attach($deletingGenre->id));
+        $attachBook = fn (Genre $deletingGenre) => $book->genres()
+            ->attach($deletingGenre->id);
+        Genre::deleting($attachBook);
 
         $response = $this->actingAs($member)->delete("/genres/{$genre->id}");
 
+        $remainingGenre = [
+            'id' => $genre->id,
+        ];
         $response->assertRedirect('/genres');
-        $this->assertDatabaseHas('genres', ['id' => $genre->id]);
+        $this->assertDatabaseHas('genres', $remainingGenre);
         $response->assertSessionHas('error', '書籍が紐付いているジャンルは削除できません。');
     }
 
@@ -336,9 +415,11 @@ class GenreControllerTest extends TestCase
      */
     private function prepareValues(array $overrides = []): array
     {
-        return array_merge([
+        $values = [
             'name' => '小説',
-        ], $overrides);
+        ];
+
+        return array_merge($values, $overrides);
     }
 
     /**
@@ -352,11 +433,22 @@ class GenreControllerTest extends TestCase
     {
         [$openedGenre, $otherGenre] = Genre::factory()->count(2)->create();
         $linkedGenre = $isLinkedToOpenedGenre ? $openedGenre : $otherGenre;
+        $createBookOnDay = function (int $day) use ($linkedGenre) {
+            $bookValues = [
+                'created_at' => sprintf('2026-12-%02d 10:00:00', $day),
+            ];
+            $book = Book::factory()
+                ->hasAttached($linkedGenre)
+                ->create($bookValues);
+
+            return [
+                $day => $book,
+            ];
+        };
         // 登録日の順を番号の順と関係のない順にするのは、`show()` が番号の順に並べたときに、登録の新しい順と違う並びになるようにするため。
         // いちばん古い12月1日を途中に置くのは、`show()` が番号の大きい順か小さい順に並べたときに、どちらでも12月1日の書籍が1ページ目に入るようにするため。
-        $booksByDay = collect([3, 10, 11, 7, 5, 9, 1, 2, 8, 4, 6])->take($bookCount)->mapWithKeys(fn (int $day) => [$day => Book::factory()->hasAttached($linkedGenre)->create([
-            'created_at' => sprintf('2026-12-%02d 10:00:00', $day),
-        ])]);
+        $booksByDay = collect([3, 10, 11, 7, 5, 9, 1, 2, 8, 4, 6])->take($bookCount)
+            ->mapWithKeys($createBookOnDay);
 
         return [$openedGenre, $booksByDay];
     }

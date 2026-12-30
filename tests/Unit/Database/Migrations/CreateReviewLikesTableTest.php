@@ -36,10 +36,18 @@ class CreateReviewLikesTableTest extends TestCase
             $error = $caught->getMessage();
         }
 
+        $deletedUser = [
+            'id' => $users[1]->id,
+        ];
+        $deletedReview = [
+            'id' => $reviews[1]->id,
+        ];
+        $likeCount = DB::table('review_likes')
+            ->count();
         $this->assertNull($error);
-        $this->assertDatabaseMissing('users', ['id' => $users[1]->id]);
-        $this->assertDatabaseMissing('reviews', ['id' => $reviews[1]->id]);
-        $this->assertSame(1, DB::table('review_likes')->count());
+        $this->assertDatabaseMissing('users', $deletedUser);
+        $this->assertDatabaseMissing('reviews', $deletedReview);
+        $this->assertSame(1, $likeCount);
         $this->assertDatabaseHas('review_likes', $row);
     }
 
@@ -51,7 +59,12 @@ class CreateReviewLikesTableTest extends TestCase
     public function test_review_likes_are_deleted_with_review(): void
     {
         [$users, $reviews] = $this->createUsersAndReviews();
-        DB::table('review_likes')->insert(['user_id' => $users[0]->id, 'review_id' => $reviews[0]->id]);
+        $row = [
+            'user_id' => $users[0]->id,
+            'review_id' => $reviews[0]->id,
+        ];
+        DB::table('review_likes')
+            ->insert($row);
         $error = null;
 
         try {
@@ -60,9 +73,15 @@ class CreateReviewLikesTableTest extends TestCase
             $error = $caught->getMessage();
         }
 
+        $deletedLike = [
+            'review_id' => $reviews[0]->id,
+        ];
+        $deletedReview = [
+            'id' => $reviews[0]->id,
+        ];
         $this->assertNull($error);
-        $this->assertDatabaseMissing('review_likes', ['review_id' => $reviews[0]->id]);
-        $this->assertDatabaseMissing('reviews', ['id' => $reviews[0]->id]);
+        $this->assertDatabaseMissing('review_likes', $deletedLike);
+        $this->assertDatabaseMissing('reviews', $deletedReview);
     }
 
     /**
@@ -82,9 +101,11 @@ class CreateReviewLikesTableTest extends TestCase
             $exception = $caught;
         }
 
+        $likeCount = DB::table('review_likes')
+            ->count();
         $this->assertInstanceOf(QueryException::class, $exception);
         $this->assertStringContainsString('foreign key constraint fails', $exception->getMessage());
-        $this->assertSame(0, DB::table('review_likes')->count());
+        $this->assertSame(0, $likeCount);
     }
 
     /**
@@ -104,9 +125,11 @@ class CreateReviewLikesTableTest extends TestCase
             $exception = $caught;
         }
 
+        $likeCount = DB::table('review_likes')
+            ->count();
         $this->assertInstanceOf(QueryException::class, $exception);
         $this->assertStringContainsString('foreign key constraint fails', $exception->getMessage());
-        $this->assertSame(0, DB::table('review_likes')->count());
+        $this->assertSame(0, $likeCount);
     }
 
     /**
@@ -127,9 +150,11 @@ class CreateReviewLikesTableTest extends TestCase
             $exception = $caught;
         }
 
+        $likeCount = DB::table('review_likes')
+            ->count();
         $this->assertInstanceOf(QueryException::class, $exception);
         $this->assertStringContainsString('Duplicate entry', $exception->getMessage());
-        $this->assertSame(1, DB::table('review_likes')->count());
+        $this->assertSame(1, $likeCount);
     }
 
     /**
@@ -141,8 +166,17 @@ class CreateReviewLikesTableTest extends TestCase
     {
         [$liker, $owner] = User::factory()->count(2)->create();
         // 書籍とレビューを2件目の会員のものにするのは、書籍とレビューの `user_id` の外部キーではなく、`review_likes` の `user_id` の外部キーで止まることを見分けるため。
-        $book = Book::factory()->create(['user_id' => $owner->id]);
-        $review = Review::factory()->create(['user_id' => $owner->id, 'book_id' => $book->id]);
+        $bookValues = [
+            'user_id' => $owner->id,
+        ];
+        $book = Book::factory()
+            ->create($bookValues);
+        $reviewValues = [
+            'user_id' => $owner->id,
+            'book_id' => $book->id,
+        ];
+        $review = Review::factory()
+            ->create($reviewValues);
         $row = ['user_id' => $liker->id, 'review_id' => $review->id];
         DB::table('review_likes')->insert($row);
         $exception = null;
@@ -153,9 +187,12 @@ class CreateReviewLikesTableTest extends TestCase
             $exception = $caught;
         }
 
+        $remainingUser = [
+            'id' => $liker->id,
+        ];
         $this->assertInstanceOf(QueryException::class, $exception);
         $this->assertStringContainsString('foreign key constraint fails', $exception->getMessage());
-        $this->assertDatabaseHas('users', ['id' => $liker->id]);
+        $this->assertDatabaseHas('users', $remainingUser);
         $this->assertDatabaseHas('review_likes', $row);
     }
 
@@ -176,9 +213,11 @@ class CreateReviewLikesTableTest extends TestCase
             $exception = $caught;
         }
 
+        $likeCount = DB::table('review_likes')
+            ->count();
         $this->assertInstanceOf(QueryException::class, $exception);
         $this->assertStringContainsString("Column 'user_id' cannot be null", $exception->getMessage());
-        $this->assertSame(0, DB::table('review_likes')->count());
+        $this->assertSame(0, $likeCount);
     }
 
     /**
@@ -198,9 +237,11 @@ class CreateReviewLikesTableTest extends TestCase
             $exception = $caught;
         }
 
+        $likeCount = DB::table('review_likes')
+            ->count();
         $this->assertInstanceOf(QueryException::class, $exception);
         $this->assertStringContainsString("Column 'review_id' cannot be null", $exception->getMessage());
-        $this->assertSame(0, DB::table('review_likes')->count());
+        $this->assertSame(0, $likeCount);
     }
 
     /**
@@ -212,9 +253,10 @@ class CreateReviewLikesTableTest extends TestCase
     {
         $migration = require database_path('migrations/2026_12_22_011448_create_review_likes_table.php');
         // 消したテーブルはテストの後に自動では戻らないため、テストの後にテーブルを作り直す。
-        $this->beforeApplicationDestroyed(function () use ($migration) {
+        $recreateTable = function () use ($migration) {
             $migration->up();
-        });
+        };
+        $this->beforeApplicationDestroyed($recreateTable);
 
         $migration->down();
 
@@ -229,8 +271,24 @@ class CreateReviewLikesTableTest extends TestCase
     private function createUsersAndReviews(): array
     {
         $users = User::factory()->count(2)->create();
-        $books = Book::factory()->count(2)->create(['user_id' => $users[0]->id]);
-        $reviews = new Collection($books->map(fn (Book $book) => Review::factory()->create(['user_id' => $users[0]->id, 'book_id' => $book->id]))->all());
+        $bookValues = [
+            'user_id' => $users[0]->id,
+        ];
+        $books = Book::factory()
+            ->count(2)
+            ->create($bookValues);
+        $createReview = function (Book $book) use ($users) {
+            $reviewValues = [
+                'user_id' => $users[0]->id,
+                'book_id' => $book->id,
+            ];
+
+            return Review::factory()
+                ->create($reviewValues);
+        };
+        $createdReviews = $books->map($createReview)
+            ->all();
+        $reviews = new Collection($createdReviews);
 
         return [$users, $reviews];
     }

@@ -18,11 +18,12 @@ class DatabaseTest extends TestCase
         $_SERVER['MYSQL_ATTR_SSL_CA'] = '/etc/ssl/certs/ca.pem';
         $deprecations = [];
         // 非推奨の警告：PHPUnit は非推奨の警告ではテストを落とさないため、出た警告の文を集めて、確かめの行で警告がなかったことを見る。
-        set_error_handler(function (int $level, string $message) use (&$deprecations): bool {
+        $collectDeprecation = function (int $level, string $message) use (&$deprecations): bool {
             $deprecations[] = $message;
 
             return true;
-        }, E_DEPRECATED);
+        };
+        set_error_handler($collectDeprecation, E_DEPRECATED);
 
         try {
             $config = require base_path('config/database.php');
@@ -31,10 +32,7 @@ class DatabaseTest extends TestCase
             unset($_ENV['MYSQL_ATTR_SSL_CA'], $_SERVER['MYSQL_ATTR_SSL_CA']);
         }
 
-        $this->assertSame(
-            '/etc/ssl/certs/ca.pem',
-            $config['connections']['mysql']['options'][Mysql::ATTR_SSL_CA]
-        );
+        $this->assertSame('/etc/ssl/certs/ca.pem', $config['connections']['mysql']['options'][Mysql::ATTR_SSL_CA]);
         $this->assertSame([], $deprecations);
     }
 }

@@ -14,12 +14,15 @@ trait ValidatesBook
      */
     protected function bookRules(): array
     {
+        // 更新では、ISBN を変えずに送ったときに自分の行と重なって止まらないように、URL の書籍の行を重なりの確かめから外す。
+        $uniqueRule = Rule::unique('books', 'isbn')
+            ->ignore($this->route('book'));
+
         return [
             'title' => ['required', 'string', 'max:255'],
             'author' => ['required', 'string', 'max:255'],
-            // 更新では、ISBN を変えずに送ったときに自分の行と重なって止まらないように、URL の書籍の行を重なりの確かめから外す。
             // 文字列でない値を `digits:13` に渡すと例外になることがあるため、`bail` を付けて、`string` で誤りになったら後の規則を確かめない。
-            'isbn' => ['bail', 'required', 'string', 'digits:13', new Isbn13, Rule::unique('books', 'isbn')->ignore($this->route('book'))],
+            'isbn' => ['bail', 'required', 'string', 'digits:13', new Isbn13, $uniqueRule],
             // `date` の規則はデータベースに入らない5桁の年なども通すため、画面の日付の欄が送る形だけを受け取る。
             'published_date' => ['required', 'date_format:Y-m-d'],
             'description' => ['nullable', 'string', 'max:10000'],

@@ -99,6 +99,11 @@ class ReviewLikeControllerTest extends TestCase
      */
     private function prepareLikerAndReview(): array
     {
-        return [User::factory()->create(), Review::factory()->create()];
+        $liker = User::factory()
+            ->create();
+        $review = Review::factory()
+            ->create();
+
+        return [$liker, $review];
     }
 }

@@ -49,7 +49,11 @@ class ValidatesBookTest extends TestCase
      */
     public function test_registered_isbn_gets_isbn_error(): void
     {
-        Book::factory()->create(['isbn' => '9784167158057']);
+        $bookValues = [
+            'isbn' => '9784167158057',
+        ];
+        Book::factory()
+            ->create($bookValues);
         $values = $this->prepareValues();
 
         $rejectingRules = $this->rejectingRules($values);
@@ -64,7 +68,10 @@ class ValidatesBookTest extends TestCase
      */
     public function test_description_of_10000_chars_passes(): void
     {
-        $values = $this->prepareValues(['description' => str_repeat('あ', 10000)]);
+        $overrides = [
+            'description' => str_repeat('あ', 10000),
+        ];
+        $values = $this->prepareValues($overrides);
 
         $rejectingRules = $this->rejectingRules($values);
 
@@ -78,7 +85,10 @@ class ValidatesBookTest extends TestCase
      */
     public function test_image_url_of_2048_chars_passes(): void
     {
-        $values = $this->prepareValues(['image_url' => $this->urlOfLength(2048)]);
+        $overrides = [
+            'image_url' => $this->urlOfLength(2048),
+        ];
+        $values = $this->prepareValues($overrides);
 
         $rejectingRules = $this->rejectingRules($values);
 
@@ -92,7 +102,10 @@ class ValidatesBookTest extends TestCase
      */
     public function test_empty_title_gets_title_error(): void
     {
-        $values = $this->prepareValues(['title' => '']);
+        $overrides = [
+            'title' => '',
+        ];
+        $values = $this->prepareValues($overrides);
 
         $rejectingRules = $this->rejectingRules($values);
 
@@ -106,7 +119,10 @@ class ValidatesBookTest extends TestCase
      */
     public function test_title_of_256_chars_gets_title_error(): void
     {
-        $values = $this->prepareValues(['title' => str_repeat('あ', 256)]);
+        $overrides = [
+            'title' => str_repeat('あ', 256),
+        ];
+        $values = $this->prepareValues($overrides);
 
         $rejectingRules = $this->rejectingRules($values);
 
@@ -120,7 +136,10 @@ class ValidatesBookTest extends TestCase
      */
     public function test_array_title_gets_title_error(): void
     {
-        $values = $this->prepareValues(['title' => ['吾輩は猫である']]);
+        $overrides = [
+            'title' => ['吾輩は猫である'],
+        ];
+        $values = $this->prepareValues($overrides);
 
         $rejectingRules = $this->rejectingRules($values);
 
@@ -134,7 +153,10 @@ class ValidatesBookTest extends TestCase
      */
     public function test_empty_author_gets_author_error(): void
     {
-        $values = $this->prepareValues(['author' => '']);
+        $overrides = [
+            'author' => '',
+        ];
+        $values = $this->prepareValues($overrides);
 
         $rejectingRules = $this->rejectingRules($values);
 
@@ -148,7 +170,10 @@ class ValidatesBookTest extends TestCase
      */
     public function test_author_of_256_chars_gets_author_error(): void
     {
-        $values = $this->prepareValues(['author' => str_repeat('あ', 256)]);
+        $overrides = [
+            'author' => str_repeat('あ', 256),
+        ];
+        $values = $this->prepareValues($overrides);
 
         $rejectingRules = $this->rejectingRules($values);
 
@@ -162,7 +187,10 @@ class ValidatesBookTest extends TestCase
      */
     public function test_array_author_gets_author_error(): void
     {
-        $values = $this->prepareValues(['author' => ['夏目漱石']]);
+        $overrides = [
+            'author' => ['夏目漱石'],
+        ];
+        $values = $this->prepareValues($overrides);
 
         $rejectingRules = $this->rejectingRules($values);
 
@@ -176,7 +204,10 @@ class ValidatesBookTest extends TestCase
      */
     public function test_empty_isbn_gets_isbn_error(): void
     {
-        $values = $this->prepareValues(['isbn' => '']);
+        $overrides = [
+            'isbn' => '',
+        ];
+        $values = $this->prepareValues($overrides);
 
         $rejectingRules = $this->rejectingRules($values);
 
@@ -190,7 +221,10 @@ class ValidatesBookTest extends TestCase
      */
     public function test_isbn_with_wrong_check_digit_gets_isbn_error(): void
     {
-        $values = $this->prepareValues(['isbn' => '9784167158058']);
+        $overrides = [
+            'isbn' => '9784167158058',
+        ];
+        $values = $this->prepareValues($overrides);
 
         $rejectingRules = $this->rejectingRules($values);
 
@@ -204,7 +238,10 @@ class ValidatesBookTest extends TestCase
      */
     public function test_isbn_of_12_digits_gets_isbn_error(): void
     {
-        $values = $this->prepareValues(['isbn' => '978416715805']);
+        $overrides = [
+            'isbn' => '978416715805',
+        ];
+        $values = $this->prepareValues($overrides);
 
         $rejectingRules = $this->rejectingRules($values);
 
@@ -218,7 +255,10 @@ class ValidatesBookTest extends TestCase
      */
     public function test_isbn_of_14_digits_gets_isbn_error(): void
     {
-        $values = $this->prepareValues(['isbn' => '97841671580570']);
+        $overrides = [
+            'isbn' => '97841671580570',
+        ];
+        $values = $this->prepareValues($overrides);
 
         $rejectingRules = $this->rejectingRules($values);
 
@@ -232,7 +272,10 @@ class ValidatesBookTest extends TestCase
      */
     public function test_isbn_with_letter_gets_isbn_error(): void
     {
-        $values = $this->prepareValues(['isbn' => '978416715805X']);
+        $overrides = [
+            'isbn' => '978416715805X',
+        ];
+        $values = $this->prepareValues($overrides);
 
         $rejectingRules = $this->rejectingRules($values);
 
@@ -246,7 +289,10 @@ class ValidatesBookTest extends TestCase
      */
     public function test_array_isbn_gets_isbn_error(): void
     {
-        $values = $this->prepareValues(['isbn' => ['9784167158057']]);
+        $overrides = [
+            'isbn' => ['9784167158057'],
+        ];
+        $values = $this->prepareValues($overrides);
 
         $rejectingRules = $this->rejectingRules($values);
 
@@ -260,7 +306,10 @@ class ValidatesBookTest extends TestCase
      */
     public function test_integer_isbn_gets_isbn_error(): void
     {
-        $values = $this->prepareValues(['isbn' => 9784167158058]);
+        $overrides = [
+            'isbn' => 9784167158058,
+        ];
+        $values = $this->prepareValues($overrides);
 
         $rejectingRules = $this->rejectingRules($values);
 
@@ -274,7 +323,10 @@ class ValidatesBookTest extends TestCase
      */
     public function test_empty_published_date_gets_published_date_error(): void
     {
-        $values = $this->prepareValues(['published_date' => '']);
+        $overrides = [
+            'published_date' => '',
+        ];
+        $values = $this->prepareValues($overrides);
 
         $rejectingRules = $this->rejectingRules($values);
 
@@ -288,7 +340,10 @@ class ValidatesBookTest extends TestCase
      */
     public function test_invalid_published_date_gets_published_date_error(): void
     {
-        $values = $this->prepareValues(['published_date' => 'abc']);
+        $overrides = [
+            'published_date' => 'abc',
+        ];
+        $values = $this->prepareValues($overrides);
 
         $rejectingRules = $this->rejectingRules($values);
 
@@ -302,7 +357,10 @@ class ValidatesBookTest extends TestCase
      */
     public function test_published_date_with_five_digit_year_gets_published_date_error(): void
     {
-        $values = $this->prepareValues(['published_date' => '12026-12-15']);
+        $overrides = [
+            'published_date' => '12026-12-15',
+        ];
+        $values = $this->prepareValues($overrides);
 
         $rejectingRules = $this->rejectingRules($values);
 
@@ -316,7 +374,10 @@ class ValidatesBookTest extends TestCase
      */
     public function test_description_of_10001_chars_gets_description_error(): void
     {
-        $values = $this->prepareValues(['description' => str_repeat('あ', 10001)]);
+        $overrides = [
+            'description' => str_repeat('あ', 10001),
+        ];
+        $values = $this->prepareValues($overrides);
 
         $rejectingRules = $this->rejectingRules($values);
 
@@ -330,7 +391,10 @@ class ValidatesBookTest extends TestCase
      */
     public function test_array_description_gets_description_error(): void
     {
-        $values = $this->prepareValues(['description' => ['説明']]);
+        $overrides = [
+            'description' => ['説明'],
+        ];
+        $values = $this->prepareValues($overrides);
 
         $rejectingRules = $this->rejectingRules($values);
 
@@ -344,7 +408,10 @@ class ValidatesBookTest extends TestCase
      */
     public function test_invalid_image_url_gets_image_url_error(): void
     {
-        $values = $this->prepareValues(['image_url' => 'abc']);
+        $overrides = [
+            'image_url' => 'abc',
+        ];
+        $values = $this->prepareValues($overrides);
 
         $rejectingRules = $this->rejectingRules($values);
 
@@ -358,7 +425,10 @@ class ValidatesBookTest extends TestCase
      */
     public function test_image_url_of_2049_chars_gets_image_url_error(): void
     {
-        $values = $this->prepareValues(['image_url' => $this->urlOfLength(2049)]);
+        $overrides = [
+            'image_url' => $this->urlOfLength(2049),
+        ];
+        $values = $this->prepareValues($overrides);
 
         $rejectingRules = $this->rejectingRules($values);
 
@@ -372,7 +442,10 @@ class ValidatesBookTest extends TestCase
      */
     public function test_missing_genres_get_genres_error(): void
     {
-        $values = $this->prepareValues(['genres' => []]);
+        $overrides = [
+            'genres' => [],
+        ];
+        $values = $this->prepareValues($overrides);
 
         $rejectingRules = $this->rejectingRules($values);
 
@@ -386,7 +459,10 @@ class ValidatesBookTest extends TestCase
      */
     public function test_non_array_genres_get_genres_error(): void
     {
-        $values = $this->prepareValues(['genres' => 1]);
+        $overrides = [
+            'genres' => 1,
+        ];
+        $values = $this->prepareValues($overrides);
 
         $rejectingRules = $this->rejectingRules($values);
 
@@ -400,8 +476,15 @@ class ValidatesBookTest extends TestCase
      */
     public function test_two_different_genres_pass(): void
     {
-        Genre::factory()->create(['id' => 2]);
-        $values = $this->prepareValues(['genres' => [1, 2]]);
+        $genreValues = [
+            'id' => 2,
+        ];
+        Genre::factory()
+            ->create($genreValues);
+        $overrides = [
+            'genres' => [1, 2],
+        ];
+        $values = $this->prepareValues($overrides);
 
         $rejectingRules = $this->rejectingRules($values);
 
@@ -415,7 +498,10 @@ class ValidatesBookTest extends TestCase
      */
     public function test_duplicated_genres_get_genres_error(): void
     {
-        $values = $this->prepareValues(['genres' => [1, 1]]);
+        $overrides = [
+            'genres' => [1, 1],
+        ];
+        $values = $this->prepareValues($overrides);
 
         $rejectingRules = $this->rejectingRules($values);
 
@@ -429,7 +515,10 @@ class ValidatesBookTest extends TestCase
      */
     public function test_non_numeric_genre_gets_genres_error(): void
     {
-        $values = $this->prepareValues(['genres' => ['abc']]);
+        $overrides = [
+            'genres' => ['abc'],
+        ];
+        $values = $this->prepareValues($overrides);
 
         $rejectingRules = $this->rejectingRules($values);
 
@@ -447,7 +536,7 @@ class ValidatesBookTest extends TestCase
 
         $messages = $validatingClass->messages();
 
-        $this->assertSame([
+        $expectedMessages = [
             'title.required' => 'タイトルを入力してください。',
             'title.string' => 'タイトルは文字で入力してください。',
             'title.max' => 'タイトルは255文字以内で入力してください。',
@@ -470,7 +559,8 @@ class ValidatesBookTest extends TestCase
             'genres.*.integer' => '選択したジャンルが見つからないため、選び直してください。',
             'genres.*.exists' => '選択したジャンルが見つからないため、選び直してください。',
             'genres.*.distinct' => '同じジャンルは1回だけ選択してください。',
-        ], $messages);
+        ];
+        $this->assertSame($expectedMessages, $messages);
     }
 
     /**
@@ -484,10 +574,14 @@ class ValidatesBookTest extends TestCase
     {
         // テストごとにどの項目も止まらない状態から1つだけ変えて試せるように、送る値が選ぶジャンルも値と一緒にここで作る。
         if ($hasSelectedGenre) {
-            Genre::factory()->create(['id' => 1]);
+            $genreValues = [
+                'id' => 1,
+            ];
+            Genre::factory()
+                ->create($genreValues);
         }
 
-        return array_merge([
+        $values = [
             'title' => str_repeat('あ', 255),
             'author' => str_repeat('い', 255),
             'isbn' => '9784167158057',
@@ -495,7 +589,9 @@ class ValidatesBookTest extends TestCase
             'description' => null,
             'image_url' => null,
             'genres' => [1],
-        ], $overrides);
+        ];
+
+        return array_merge($values, $overrides);
     }
 
     /**
@@ -506,7 +602,8 @@ class ValidatesBookTest extends TestCase
      */
     private function rejectingRules(array $values): array
     {
-        $validator = Validator::make($values, $this->validatingClass()->rules());
+        $validatingClass = $this->validatingClass();
+        $validator = Validator::make($values, $validatingClass->rules());
         // `failed()` は確かめを動かした後でないと空を返すので、結果を使わずに先に確かめを動かす。
         $validator->fails();
 

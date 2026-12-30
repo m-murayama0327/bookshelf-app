@@ -27,9 +27,11 @@ class StoreBookRequest extends FormRequest
      */
     public function rules(): array
     {
-        return array_merge($this->bookRules(), [
+        $userIdRules = [
             'user_id' => ['required', 'integer', 'exists:users,id'],
-        ]);
+        ];
+
+        return array_merge($this->bookRules(), $userIdRules);
     }
 
     /**
@@ -39,10 +41,12 @@ class StoreBookRequest extends FormRequest
      */
     public function messages(): array
     {
-        return array_merge($this->bookMessages(), [
+        $userIdMessages = [
             'user_id.required' => '登録者IDを入力してください。',
             'user_id.integer' => '登録者IDは数字で入力してください。',
             'user_id.exists' => '指定した登録者が見つからないため、登録者IDを確かめてください。',
-        ]);
+        ];
+
+        return array_merge($this->bookMessages(), $userIdMessages);
     }
 }

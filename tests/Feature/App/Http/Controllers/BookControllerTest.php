@@ -26,22 +26,50 @@ class BookControllerTest extends TestCase
      */
     public function test_index_shows_all_books_when_ten_exist(): void
     {
+        $createBookOnDay = function (int $day) {
+            $bookValues = [
+                'created_at' => sprintf('2026-12-%02d 10:00:00', $day),
+            ];
+            $book = Book::factory()
+                ->create($bookValues);
+
+            return [
+                $day => $book,
+            ];
+        };
         // 登録日の順を番号の順と関係のない順にするのは、並べ忘れと番号で並べる誤りを、新しい順に並べたかと見分けるため。
-        $booksByDay = collect([3, 10, 1, 7, 5, 9, 2, 8, 4, 6])->mapWithKeys(fn (int $day) => [$day => Book::factory()->create([
-            'created_at' => sprintf('2026-12-%02d 10:00:00', $day),
-        ])]);
+        $booksByDay = collect([3, 10, 1, 7, 5, 9, 2, 8, 4, 6])->mapWithKeys($createBookOnDay);
         $ratedBook = $booksByDay[3];
-        Review::factory()->create(['book_id' => $ratedBook->id, 'rating' => 3]);
-        Review::factory()->create(['book_id' => $ratedBook->id, 'rating' => 4]);
+        $lowerReviewValues = [
+            'book_id' => $ratedBook->id,
+            'rating' => 3,
+        ];
+        Review::factory()
+            ->create($lowerReviewValues);
+        $higherReviewValues = [
+            'book_id' => $ratedBook->id,
+            'rating' => 4,
+        ];
+        Review::factory()
+            ->create($higherReviewValues);
         // ほかの書籍にもレビューを書くのは、ほかの書籍のレビューまで混ぜて平均を出す誤りを見分けるため。
-        Review::factory()->create(['book_id' => $booksByDay[10]->id, 'rating' => 5]);
+        $otherBookReviewValues = [
+            'book_id' => $booksByDay[10]->id,
+            'rating' => 5,
+        ];
+        Review::factory()
+            ->create($otherBookReviewValues);
 
         $response = $this->get('/books');
 
         $response->assertOk();
         $response->assertViewIs('books.index');
         $shownBooks = $response->viewData('books');
-        $this->assertSame(collect(range(10, 1))->map(fn (int $day) => $booksByDay[$day]->id)->all(), $shownBooks->pluck('id')->all());
+        $expectedBookIds = collect(range(10, 1))->map(fn (int $day) => $booksByDay[$day]->id)
+            ->all();
+        $shownBookIds = $shownBooks->pluck('id')
+            ->all();
+        $this->assertSame($expectedBookIds, $shownBookIds);
         // MySQL は平均を小数の文字列（`3.5000`）で返すので、型をそろえずに値で比べる。
         $this->assertEquals(3.5, $shownBooks->firstWhere('id', $ratedBook->id)->reviews_avg_rating);
     }
@@ -53,10 +81,19 @@ class BookControllerTest extends TestCase
      */
     public function test_index_shows_ten_books_when_eleven_exist(): void
     {
+        $createBookOnDay = function (int $day) {
+            $bookValues = [
+                'created_at' => sprintf('2026-12-%02d 10:00:00', $day),
+            ];
+            $book = Book::factory()
+                ->create($bookValues);
+
+            return [
+                $day => $book,
+            ];
+        };
         // いちばん古い書籍を途中で作るのは、並べ忘れか番号で並べる誤りのときに、いちばん古い書籍が1ページ目に入るようにするため。
-        $booksByDay = collect([3, 10, 11, 7, 5, 9, 1, 2, 8, 4, 6])->mapWithKeys(fn (int $day) => [$day => Book::factory()->create([
-            'created_at' => sprintf('2026-12-%02d 10:00:00', $day),
-        ])]);
+        $booksByDay = collect([3, 10, 11, 7, 5, 9, 1, 2, 8, 4, 6])->mapWithKeys($createBookOnDay);
         $oldestBook = $booksByDay[1];
 
         $response = $this->get('/books');
@@ -64,8 +101,10 @@ class BookControllerTest extends TestCase
         $response->assertOk();
         $response->assertViewIs('books.index');
         $shownBooks = $response->viewData('books');
+        $shownBookIds = $shownBooks->pluck('id')
+            ->all();
         $this->assertCount(10, $shownBooks);
-        $this->assertNotContains($oldestBook->id, $shownBooks->pluck('id')->all());
+        $this->assertNotContains($oldestBook->id, $shownBookIds);
     }
 
     /**
@@ -82,9 +121,14 @@ class BookControllerTest extends TestCase
         $response = $this->actingAs($member)->get('/books/create');
         $queries = DB::getQueryLog();
 
+        $genreIds = $genres->pluck('id')
+            ->all();
+        $shownGenreIds = $response->viewData('genres')
+            ->pluck('id')
+            ->all();
         $response->assertOk();
         $response->assertViewIs('books.create');
-        $this->assertSame($genres->pluck('id')->all(), $response->viewData('genres')->pluck('id')->all());
+        $this->assertSame($genreIds, $shownGenreIds);
         $listQuery = collect($queries)->first(fn (array $query) => str_contains($query['query'], 'from `genres`'));
         $this->assertNotNull($listQuery);
         $this->assertStringEndsWith('order by `id` asc', $listQuery['query']);
@@ -118,7 +162,10 @@ class BookControllerTest extends TestCase
     public function test_store_rejects_invalid_values(): void
     {
         $member = User::factory()->create();
-        $values = $this->prepareValues(['title' => '']);
+        $overrides = [
+            'title' => '',
+        ];
+        $values = $this->prepareValues($overrides);
 
         $response = $this->actingAs($member)->from('/books/create')->post('/books', $values);
 
@@ -143,8 +190,11 @@ class BookControllerTest extends TestCase
 
         $response = $this->actingAs($member)->from('/books/create')->post('/books', $values);
 
+        $expectedErrors = [
+            'isbn' => 'このISBNはすでに登録されているため、別のISBNを入力してください。',
+        ];
         $response->assertRedirect('/books/create');
-        $response->assertSessionHasErrors(['isbn' => 'このISBNはすでに登録されているため、別のISBNを入力してください。']);
+        $response->assertSessionHasErrors($expectedErrors);
     }
 
     /**
@@ -205,22 +255,41 @@ class BookControllerTest extends TestCase
     public function test_show_passes_book_with_genres_reviews_and_likes(): void
     {
         $owner = User::factory()->create();
-        $book = Book::factory()->create(['user_id' => $owner->id]);
+        $bookValues = [
+            'user_id' => $owner->id,
+        ];
+        $book = Book::factory()
+            ->create($bookValues);
         $genre = Genre::factory()->create();
         $book->genres()->attach($genre);
         // レビューを2件にするのは、2件以上をまとめて読んだときだけ止まる遅延読み込みで、レビューの会員といいねの読み忘れを見つけるため。
-        [$likedReview, $otherReview] = Review::factory()->count(2)->create(['book_id' => $book->id]);
-        $likedReview->likedByUsers()->attach(User::factory()->create());
+        $reviewValues = [
+            'book_id' => $book->id,
+        ];
+        [$likedReview, $otherReview] = Review::factory()
+            ->count(2)
+            ->create($reviewValues);
+        $liker = User::factory()
+            ->create();
+        $likedReview->likedByUsers()
+            ->attach($liker);
 
         $response = $this->get("/books/{$book->id}");
 
         $response->assertOk();
         $response->assertViewIs('books.show');
         $shownBook = $response->viewData('book');
+        $shownGenreIds = $shownBook->genres->pluck('id')
+            ->all();
+        $shownReviewIds = $shownBook->reviews->pluck('id')
+            ->all();
+        $likeCount = $shownBook->reviews->firstWhere('id', $likedReview->id)
+            ->likedByUsers
+            ->count();
         $this->assertSame($book->id, $shownBook->id);
-        $this->assertSame([$genre->id], $shownBook->genres->pluck('id')->all());
-        $this->assertSame([$likedReview->id, $otherReview->id], $shownBook->reviews->pluck('id')->all());
-        $this->assertSame(1, $shownBook->reviews->firstWhere('id', $likedReview->id)->likedByUsers->count());
+        $this->assertSame([$genre->id], $shownGenreIds);
+        $this->assertSame([$likedReview->id, $otherReview->id], $shownReviewIds);
+        $this->assertSame(1, $likeCount);
     }
 
     /**
@@ -237,10 +306,15 @@ class BookControllerTest extends TestCase
         $response = $this->actingAs($book->user)->get("/books/{$book->id}/edit");
         $queries = DB::getQueryLog();
 
+        $genreIds = $genres->pluck('id')
+            ->all();
+        $shownGenreIds = $response->viewData('genres')
+            ->pluck('id')
+            ->all();
         $response->assertOk();
         $response->assertViewIs('books.edit');
         $this->assertSame($book->id, $response->viewData('book')->id);
-        $this->assertSame($genres->pluck('id')->all(), $response->viewData('genres')->pluck('id')->all());
+        $this->assertSame($genreIds, $shownGenreIds);
         $listQuery = collect($queries)->first(fn (array $query) => str_contains($query['query'], 'from `genres`'));
         $this->assertNotNull($listQuery);
         $this->assertStringEndsWith('order by `id` asc', $listQuery['query']);
@@ -268,7 +342,10 @@ class BookControllerTest extends TestCase
      */
     public function test_update_redirects_owner_to_book(): void
     {
-        [$book, $values] = $this->prepareBookAndValues(['title' => '坊っちゃん']);
+        $overrides = [
+            'title' => '坊っちゃん',
+        ];
+        [$book, $values] = $this->prepareBookAndValues($overrides);
 
         $response = $this->actingAs($book->user)->put("/books/{$book->id}", $values);
 
@@ -284,13 +361,20 @@ class BookControllerTest extends TestCase
      */
     public function test_update_forbids_other_user(): void
     {
-        [$book, $values] = $this->prepareBookAndValues(['title' => '坊っちゃん']);
+        $overrides = [
+            'title' => '坊っちゃん',
+        ];
+        [$book, $values] = $this->prepareBookAndValues($overrides);
         $otherUser = User::factory()->create();
 
         $response = $this->actingAs($otherUser)->put("/books/{$book->id}", $values);
 
+        $expectedBook = [
+            'id' => $book->id,
+            'title' => $book->title,
+        ];
         $response->assertForbidden();
-        $this->assertDatabaseHas('books', ['id' => $book->id, 'title' => $book->title]);
+        $this->assertDatabaseHas('books', $expectedBook);
     }
 
     /**
@@ -300,13 +384,20 @@ class BookControllerTest extends TestCase
      */
     public function test_update_rejects_invalid_values(): void
     {
-        [$book, $values] = $this->prepareBookAndValues(['title' => '']);
+        $overrides = [
+            'title' => '',
+        ];
+        [$book, $values] = $this->prepareBookAndValues($overrides);
 
         $response = $this->actingAs($book->user)->from("/books/{$book->id}/edit")->put("/books/{$book->id}", $values);
 
+        $expectedBook = [
+            'id' => $book->id,
+            'title' => $book->title,
+        ];
         $response->assertStatus(302);
         $response->assertRedirect("/books/{$book->id}/edit");
-        $this->assertDatabaseHas('books', ['id' => $book->id, 'title' => $book->title]);
+        $this->assertDatabaseHas('books', $expectedBook);
     }
 
     /**
@@ -324,8 +415,11 @@ class BookControllerTest extends TestCase
 
         $response = $this->actingAs($book->user)->from("/books/{$book->id}/edit")->put("/books/{$book->id}", $values);
 
+        $expectedErrors = [
+            'isbn' => 'このISBNはすでに登録されているため、別のISBNを入力してください。',
+        ];
         $response->assertRedirect("/books/{$book->id}/edit");
-        $response->assertSessionHasErrors(['isbn' => 'このISBNはすでに登録されているため、別のISBNを入力してください。']);
+        $response->assertSessionHasErrors($expectedErrors);
     }
 
     /**
@@ -388,12 +482,15 @@ class BookControllerTest extends TestCase
 
         $response = $this->actingAs($book->user)->from("/books/{$book->id}")->delete("/books/{$book->id}");
 
-        $response->assertStatus(302);
-        $response->assertRedirect('/books');
-        $this->assertDatabaseMissing('books', ['id' => $book->id]);
+        $deletedBook = [
+            'id' => $book->id,
+        ];
         $remainingBook = [
             'id' => $otherBook->id,
         ];
+        $response->assertStatus(302);
+        $response->assertRedirect('/books');
+        $this->assertDatabaseMissing('books', $deletedBook);
         $this->assertDatabaseHas('books', $remainingBook);
         $response->assertSessionHas('success', '書籍を削除しました。');
     }
@@ -410,8 +507,11 @@ class BookControllerTest extends TestCase
 
         $response = $this->actingAs($otherUser)->delete("/books/{$book->id}");
 
+        $remainingBook = [
+            'id' => $book->id,
+        ];
         $response->assertForbidden();
-        $this->assertDatabaseHas('books', ['id' => $book->id]);
+        $this->assertDatabaseHas('books', $remainingBook);
     }
 
     /**
@@ -425,16 +525,22 @@ class BookControllerTest extends TestCase
     {
         // テストごとにどの項目も止まらない状態から1つだけ変えて試せるように、送る値が選ぶジャンルも値と一緒にここで作る。
         if ($hasSelectedGenre) {
-            Genre::factory()->create(['id' => 1]);
+            $genreValues = [
+                'id' => 1,
+            ];
+            Genre::factory()
+                ->create($genreValues);
         }
 
-        return array_merge([
+        $values = [
             'title' => '吾輩は猫である',
             'author' => '夏目漱石',
             'isbn' => '9784167158057',
             'published_date' => '2026-12-15',
             'genres' => [1],
-        ], $overrides);
+        ];
+
+        return array_merge($values, $overrides);
     }
 
     /**
@@ -446,7 +552,12 @@ class BookControllerTest extends TestCase
     {
         $owner = User::factory()->create();
 
-        return Book::factory()->create(['user_id' => $owner->id]);
+        $bookValues = [
+            'user_id' => $owner->id,
+        ];
+
+        return Book::factory()
+            ->create($bookValues);
     }
 
     /**
@@ -458,8 +569,12 @@ class BookControllerTest extends TestCase
     private function prepareBookAndValues(array $overrides = []): array
     {
         $book = $this->prepareOwnedBook();
+        $isbnValues = [
+            'isbn' => $book->isbn,
+        ];
+        $values = $this->prepareValues($overrides + $isbnValues);
 
-        return [$book, $this->prepareValues($overrides + ['isbn' => $book->isbn])];
+        return [$book, $values];
     }
 
     /**
@@ -471,7 +586,10 @@ class BookControllerTest extends TestCase
     {
         $book = $this->prepareOwnedBook();
         // 紐付いた行があっても書籍を消せるかを試すため、ジャンルを1つ紐付ける。
-        $book->genres()->attach(Genre::factory()->create());
+        $genre = Genre::factory()
+            ->create();
+        $book->genres()
+            ->attach($genre);
 
         return $book;
     }

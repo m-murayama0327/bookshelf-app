@@ -35,10 +35,13 @@ class FavoriteSeeder extends Seeder
         $usersByEmail = User::all()->keyBy('email');
         $bookIdsByIsbn = Book::pluck('id', 'isbn');
 
-        DB::transaction(fn () => collect($favoriteIsbnsByEmail)->each(
-            fn (array $isbns, string $email) => $usersByEmail[$email]
-                ->favoriteBooks()
-                ->syncWithoutDetaching($bookIdsByIsbn->only($isbns)->values())
-        ));
+        $addFavorites = function (array $isbns, string $email) use ($usersByEmail, $bookIdsByIsbn) {
+            $bookIds = $bookIdsByIsbn->only($isbns)
+                ->values();
+            $usersByEmail[$email]->favoriteBooks()
+                ->syncWithoutDetaching($bookIds);
+        };
+
+        DB::transaction(fn () => collect($favoriteIsbnsByEmail)->each($addFavorites));
     }
 }

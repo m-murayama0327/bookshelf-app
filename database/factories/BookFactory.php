@@ -18,11 +18,14 @@ class BookFactory extends Factory
      */
     public function definition(): array
     {
+        $isbn = fake()->unique()
+            ->isbn13();
+
         return [
             'user_id' => User::factory(),
             'title' => fake()->sentence(3),
             'author' => fake()->name(),
-            'isbn' => fake()->unique()->isbn13(),
+            'isbn' => $isbn,
             'published_date' => fake()->date(),
             'description' => fake()->paragraph(),
         ];

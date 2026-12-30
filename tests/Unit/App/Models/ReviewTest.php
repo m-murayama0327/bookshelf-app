@@ -53,8 +53,18 @@ class ReviewTest extends TestCase
         // レビューを書いていない1人目の会員も作るのは、`user()` が書いた会員と違う会員を返す誤りを見分けるため。
         [$owner, $reviewer] = User::factory()->count(2)->create();
         // 書籍の番号を2人目の会員の番号と違う値にするのは、`user()` が会員の番号の代わりに書籍の番号で探す誤りを見分けるため。
-        $book = Book::factory()->create(['user_id' => $owner->id, 'id' => $reviewer->id + 1]);
-        $review = Review::factory()->create(['user_id' => $reviewer->id, 'book_id' => $book->id]);
+        $bookValues = [
+            'user_id' => $owner->id,
+            'id' => $reviewer->id + 1,
+        ];
+        $book = Book::factory()
+            ->create($bookValues);
+        $reviewValues = [
+            'user_id' => $reviewer->id,
+            'book_id' => $book->id,
+        ];
+        $review = Review::factory()
+            ->create($reviewValues);
 
         $returnedUser = $review->user;
 
@@ -70,11 +80,25 @@ class ReviewTest extends TestCase
     {
         $owner = User::factory()->create();
         // レビューのない1冊目の書籍も作るのは、`book()` がレビューした書籍と違う書籍を返す誤りを見分けるため。
-        $firstBook = Book::factory()->create(['user_id' => $owner->id]);
+        $firstBookValues = [
+            'user_id' => $owner->id,
+        ];
+        $firstBook = Book::factory()
+            ->create($firstBookValues);
         // 2冊目の書籍の番号を会員の番号と違う値にするのは、`book()` が書籍の番号の代わりに会員の番号で探す誤りを見分けるため。
         // 2冊目の書籍の番号を1冊目の書籍の番号とも違う値にするのは、同じ番号の書籍を2冊作ろうとしてテストが止まらないようにするため。
-        $reviewedBook = Book::factory()->create(['user_id' => $owner->id, 'id' => max($owner->id, $firstBook->id) + 1]);
-        $review = Review::factory()->create(['user_id' => $owner->id, 'book_id' => $reviewedBook->id]);
+        $reviewedBookValues = [
+            'user_id' => $owner->id,
+            'id' => max($owner->id, $firstBook->id) + 1,
+        ];
+        $reviewedBook = Book::factory()
+            ->create($reviewedBookValues);
+        $reviewValues = [
+            'user_id' => $owner->id,
+            'book_id' => $reviewedBook->id,
+        ];
+        $review = Review::factory()
+            ->create($reviewValues);
 
         $returnedBook = $review->book;
 
@@ -90,15 +114,32 @@ class ReviewTest extends TestCase
     {
         // いいねした会員をレビューを書いた会員と別にするのは、`likedByUsers()` がいいねした会員の代わりに書いた会員を返す誤りを見分けるため。
         [$owner, $liker] = User::factory()->count(2)->create();
-        $book = Book::factory()->create(['user_id' => $owner->id]);
+        $bookValues = [
+            'user_id' => $owner->id,
+        ];
+        $book = Book::factory()
+            ->create($bookValues);
         // レビューの番号を会員の番号と違う値にするのは、`likedByUsers()` が会員の番号とレビューの番号を取り違えて探す誤りを見分けるため。
-        $review = Review::factory()->create(['user_id' => $owner->id, 'book_id' => $book->id, 'id' => $liker->id + 1]);
-        DB::table('review_likes')->insert(['user_id' => $liker->id, 'review_id' => $review->id]);
+        $reviewValues = [
+            'user_id' => $owner->id,
+            'book_id' => $book->id,
+            'id' => $liker->id + 1,
+        ];
+        $review = Review::factory()
+            ->create($reviewValues);
+        $like = [
+            'user_id' => $liker->id,
+            'review_id' => $review->id,
+        ];
+        DB::table('review_likes')
+            ->insert($like);
 
         $likedByUsers = $review->likedByUsers;
 
+        $likedByUserIds = $likedByUsers->pluck('id')
+            ->all();
         $this->assertContainsOnlyInstancesOf(User::class, $likedByUsers);
-        $this->assertSame([$liker->id], $likedByUsers->pluck('id')->all());
+        $this->assertSame([$liker->id], $likedByUserIds);
     }
 
     /**
@@ -109,13 +150,34 @@ class ReviewTest extends TestCase
     public function test_liked_by_users_excludes_other_reviews_likes(): void
     {
         [$owner, $reviewer] = User::factory()->count(2)->create();
-        $book = Book::factory()->create(['user_id' => $owner->id]);
-        $likedReview = Review::factory()->create(['user_id' => $owner->id, 'book_id' => $book->id]);
-        $review = Review::factory()->create(['user_id' => $reviewer->id, 'book_id' => $book->id]);
-        DB::table('review_likes')->insert(['user_id' => $reviewer->id, 'review_id' => $likedReview->id]);
+        $bookValues = [
+            'user_id' => $owner->id,
+        ];
+        $book = Book::factory()
+            ->create($bookValues);
+        $likedReviewValues = [
+            'user_id' => $owner->id,
+            'book_id' => $book->id,
+        ];
+        $likedReview = Review::factory()
+            ->create($likedReviewValues);
+        $reviewValues = [
+            'user_id' => $reviewer->id,
+            'book_id' => $book->id,
+        ];
+        $review = Review::factory()
+            ->create($reviewValues);
+        $like = [
+            'user_id' => $reviewer->id,
+            'review_id' => $likedReview->id,
+        ];
+        DB::table('review_likes')
+            ->insert($like);
 
         $likedByUsers = $review->likedByUsers;
 
-        $this->assertSame([], $likedByUsers->pluck('id')->all());
+        $likedByUserIds = $likedByUsers->pluck('id')
+            ->all();
+        $this->assertSame([], $likedByUserIds);
     }
 }

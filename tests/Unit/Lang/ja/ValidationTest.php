@@ -15,7 +15,10 @@ class ValidationTest extends TestCase
      */
     public function test_required_message_is_japanese(): void
     {
-        $message = __('validation.required', ['attribute' => 'メールアドレス']);
+        $replacements = [
+            'attribute' => 'メールアドレス',
+        ];
+        $message = __('validation.required', $replacements);
 
         $this->assertSame('メールアドレスを入力してください。', $message);
     }
@@ -29,7 +32,10 @@ class ValidationTest extends TestCase
      */
     public function test_string_message_is_japanese(): void
     {
-        $message = __('validation.string', ['attribute' => 'パスワード']);
+        $replacements = [
+            'attribute' => 'パスワード',
+        ];
+        $message = __('validation.string', $replacements);
 
         $this->assertSame('パスワードは文字で入力してください。', $message);
     }

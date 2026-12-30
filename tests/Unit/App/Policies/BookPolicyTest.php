@@ -83,6 +83,11 @@ class BookPolicyTest extends TestCase
     {
         $owner = User::factory()->create();
 
-        return Book::factory()->create(['user_id' => $owner->id]);
+        $bookValues = [
+            'user_id' => $owner->id,
+        ];
+
+        return Book::factory()
+            ->create($bookValues);
     }
 }

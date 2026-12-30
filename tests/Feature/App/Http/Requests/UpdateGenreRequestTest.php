@@ -63,7 +63,10 @@ class UpdateGenreRequestTest extends TestCase
      */
     public function test_empty_name_gets_name_error(): void
     {
-        [$genre, $values] = $this->prepareGenreAndValues(['name' => '']);
+        $overrides = [
+            'name' => '',
+        ];
+        [$genre, $values] = $this->prepareGenreAndValues($overrides);
 
         $rejectingRules = $this->rejectingRules($genre, $values);
 
@@ -77,7 +80,10 @@ class UpdateGenreRequestTest extends TestCase
      */
     public function test_name_of_256_chars_gets_name_error(): void
     {
-        [$genre, $values] = $this->prepareGenreAndValues(['name' => str_repeat('あ', 256)]);
+        $overrides = [
+            'name' => str_repeat('あ', 256),
+        ];
+        [$genre, $values] = $this->prepareGenreAndValues($overrides);
 
         $rejectingRules = $this->rejectingRules($genre, $values);
 
@@ -91,7 +97,10 @@ class UpdateGenreRequestTest extends TestCase
      */
     public function test_array_name_gets_name_error(): void
     {
-        [$genre, $values] = $this->prepareGenreAndValues(['name' => ['文学']]);
+        $overrides = [
+            'name' => ['文学'],
+        ];
+        [$genre, $values] = $this->prepareGenreAndValues($overrides);
 
         $rejectingRules = $this->rejectingRules($genre, $values);
 
@@ -121,11 +130,17 @@ class UpdateGenreRequestTest extends TestCase
      */
     private function prepareGenreAndValues(array $overrides = []): array
     {
-        $genre = Genre::factory()->create(['name' => str_repeat('あ', 255)]);
-
-        return [$genre, array_merge([
+        $genreValues = [
             'name' => str_repeat('あ', 255),
-        ], $overrides)];
+        ];
+        $genre = Genre::factory()
+            ->create($genreValues);
+        $validValues = [
+            'name' => str_repeat('あ', 255),
+        ];
+        $values = array_merge($validValues, $overrides);
+
+        return [$genre, $values];
     }
 
     /**

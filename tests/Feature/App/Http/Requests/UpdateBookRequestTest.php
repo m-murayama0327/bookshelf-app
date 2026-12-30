@@ -50,7 +50,12 @@ class UpdateBookRequestTest extends TestCase
     public function test_other_books_isbn_gets_isbn_error(): void
     {
         [$otherBook, $values] = $this->prepareBookAndValues();
-        $book = Book::factory()->create(['user_id' => $otherBook->user_id, 'isbn' => '9784062937061']);
+        $bookValues = [
+            'user_id' => $otherBook->user_id,
+            'isbn' => '9784062937061',
+        ];
+        $book = Book::factory()
+            ->create($bookValues);
 
         $rejectingRules = $this->rejectingRules($book, $values);
 
@@ -64,7 +69,10 @@ class UpdateBookRequestTest extends TestCase
      */
     public function test_empty_title_gets_title_error(): void
     {
-        [$book, $values] = $this->prepareBookAndValues(['title' => '']);
+        $overrides = [
+            'title' => '',
+        ];
+        [$book, $values] = $this->prepareBookAndValues($overrides);
 
         $rejectingRules = $this->rejectingRules($book, $values);
 
@@ -78,7 +86,10 @@ class UpdateBookRequestTest extends TestCase
      */
     public function test_title_of_256_chars_gets_title_error(): void
     {
-        [$book, $values] = $this->prepareBookAndValues(['title' => str_repeat('あ', 256)]);
+        $overrides = [
+            'title' => str_repeat('あ', 256),
+        ];
+        [$book, $values] = $this->prepareBookAndValues($overrides);
 
         $rejectingRules = $this->rejectingRules($book, $values);
 
@@ -92,7 +103,10 @@ class UpdateBookRequestTest extends TestCase
      */
     public function test_array_title_gets_title_error(): void
     {
-        [$book, $values] = $this->prepareBookAndValues(['title' => ['吾輩は猫である']]);
+        $overrides = [
+            'title' => ['吾輩は猫である'],
+        ];
+        [$book, $values] = $this->prepareBookAndValues($overrides);
 
         $rejectingRules = $this->rejectingRules($book, $values);
 
@@ -122,16 +136,26 @@ class UpdateBookRequestTest extends TestCase
      */
     private function prepareBookAndValues(array $overrides = []): array
     {
-        Genre::factory()->create(['id' => 1]);
-        $book = Book::factory()->create(['isbn' => '9784167158057']);
-
-        return [$book, array_merge([
+        $genreValues = [
+            'id' => 1,
+        ];
+        Genre::factory()
+            ->create($genreValues);
+        $bookValues = [
+            'isbn' => '9784167158057',
+        ];
+        $book = Book::factory()
+            ->create($bookValues);
+        $validValues = [
             'title' => str_repeat('あ', 255),
             'author' => '夏目漱石',
             'isbn' => '9784167158057',
             'published_date' => '2026-12-15',
             'genres' => [1],
-        ], $overrides)];
+        ];
+        $values = array_merge($validValues, $overrides);
+
+        return [$book, $values];
     }
 
     /**

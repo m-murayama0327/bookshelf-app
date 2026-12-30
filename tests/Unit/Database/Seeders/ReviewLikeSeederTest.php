@@ -30,18 +30,22 @@ class ReviewLikeSeederTest extends TestCase
 
         $this->seed(ReviewLikeSeeder::class);
 
-        $this->assertSame(
-            [0 => 8, 1 => 8, 2 => 8, 3 => 8],
-            Review::withCount('likedByUsers')->get()
-                ->pluck('liked_by_users_count')
-                ->countBy()
-                ->sortKeys()
-                ->all()
-        );
-        $this->assertSame(
-            0,
-            Review::whereHas('likedByUsers', fn (Builder $query) => $query->whereColumn('review_likes.user_id', 'reviews.user_id'))->count()
-        );
+        $expectedReviewCounts = [
+            0 => 8,
+            1 => 8,
+            2 => 8,
+            3 => 8,
+        ];
+        $reviewCounts = Review::withCount('likedByUsers')
+            ->get()
+            ->pluck('liked_by_users_count')
+            ->countBy()
+            ->sortKeys()
+            ->all();
+        $selfLikedReviewCount = Review::whereHas('likedByUsers', fn (Builder $query) => $query->whereColumn('review_likes.user_id', 'reviews.user_id'))
+            ->count();
+        $this->assertSame($expectedReviewCounts, $reviewCounts);
+        $this->assertSame(0, $selfLikedReviewCount);
     }
 
     /**
@@ -52,10 +56,14 @@ class ReviewLikeSeederTest extends TestCase
     public function test_existing_review_likes_are_kept(): void
     {
         $this->seed([UserSeeder::class, GenreSeeder::class, BookSeeder::class, ReviewSeeder::class]);
+        $userId = User::where('email', 'suzuki@example.com')
+            ->value('id');
+        // 最初のレビュー（山田の吾輩は猫であるのレビュー）を選ぶのは、`run()` がいいねを0件にするレビューで、`run()` が入れ直した行と見分けるため。
+        $reviewId = Review::orderBy('id')
+            ->value('id');
         $row = [
-            'user_id' => User::where('email', 'suzuki@example.com')->value('id'),
-            // 最初のレビュー（山田の吾輩は猫であるのレビュー）を選ぶのは、`run()` がいいねを0件にするレビューで、`run()` が入れ直した行と見分けるため。
-            'review_id' => Review::orderBy('id')->value('id'),
+            'user_id' => $userId,
+            'review_id' => $reviewId,
         ];
         DB::table('review_likes')->insert($row);
 
@@ -72,11 +80,18 @@ class ReviewLikeSeederTest extends TestCase
     public function test_users_outside_seed_data_do_not_like_reviews(): void
     {
         // 初期データにない会員を会員の初期データより先に入れるのは、その会員に最初の番号を付け、初期データの会員の番号を1つずつずらしても、`run()` が初期データの5人だけからいいねする会員を選ぶかを見分けるため。
-        $outsider = User::factory()->create(['email' => 'outsider@example.com']);
+        $outsiderValues = [
+            'email' => 'outsider@example.com',
+        ];
+        $outsider = User::factory()
+            ->create($outsiderValues);
         $this->seed([UserSeeder::class, GenreSeeder::class, BookSeeder::class, ReviewSeeder::class]);
 
         $this->seed(ReviewLikeSeeder::class);
 
-        $this->assertSame(0, DB::table('review_likes')->where('user_id', $outsider->id)->count());
+        $likeCount = DB::table('review_likes')
+            ->where('user_id', $outsider->id)
+            ->count();
+        $this->assertSame(0, $likeCount);
     }
 }

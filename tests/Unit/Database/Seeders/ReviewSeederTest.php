@@ -28,16 +28,22 @@ class ReviewSeederTest extends TestCase
         $this->seed(ReviewSeeder::class);
 
         $reviews = Review::all();
+        $titlesOutOfRange = Book::withCount('reviews')
+            ->get()
+            ->reject(fn (Book $book) => $book->reviews_count >= 2 && $book->reviews_count <= 4)
+            ->pluck('title')
+            ->all();
+        $ratingsOutOfRange = $reviews->pluck('rating')
+            ->reject(fn (int $rating) => $rating >= 3 && $rating <= 5)
+            ->values()
+            ->all();
+        $uncommentedReviewIds = $reviews->reject(fn (Review $review) => filled($review->comment))
+            ->pluck('id')
+            ->all();
         $this->assertCount(32, $reviews);
         $this->assertCount(32, $reviews->unique(fn (Review $review) => [$review->user_id, $review->book_id]));
-        $this->assertSame(
-            [],
-            Book::withCount('reviews')->get()
-                ->reject(fn (Book $book) => $book->reviews_count >= 2 && $book->reviews_count <= 4)
-                ->pluck('title')
-                ->all()
-        );
-        $this->assertSame([], $reviews->pluck('rating')->reject(fn (int $rating) => $rating >= 3 && $rating <= 5)->values()->all());
-        $this->assertSame([], $reviews->reject(fn (Review $review) => filled($review->comment))->pluck('id')->all());
+        $this->assertSame([], $titlesOutOfRange);
+        $this->assertSame([], $ratingsOutOfRange);
+        $this->assertSame([], $uncommentedReviewIds);
     }
 }

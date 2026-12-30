@@ -47,7 +47,10 @@ class StoreBookRequestTest extends TestCase
      */
     public function test_empty_title_gets_title_error(): void
     {
-        $values = $this->prepareValues(['title' => '']);
+        $overrides = [
+            'title' => '',
+        ];
+        $values = $this->prepareValues($overrides);
 
         $rejectingRules = $this->rejectingRules($values);
 
@@ -61,7 +64,10 @@ class StoreBookRequestTest extends TestCase
      */
     public function test_title_of_256_chars_gets_title_error(): void
     {
-        $values = $this->prepareValues(['title' => str_repeat('あ', 256)]);
+        $overrides = [
+            'title' => str_repeat('あ', 256),
+        ];
+        $values = $this->prepareValues($overrides);
 
         $rejectingRules = $this->rejectingRules($values);
 
@@ -75,7 +81,10 @@ class StoreBookRequestTest extends TestCase
      */
     public function test_array_title_gets_title_error(): void
     {
-        $values = $this->prepareValues(['title' => ['吾輩は猫である']]);
+        $overrides = [
+            'title' => ['吾輩は猫である'],
+        ];
+        $values = $this->prepareValues($overrides);
 
         $rejectingRules = $this->rejectingRules($values);
 
@@ -108,16 +117,22 @@ class StoreBookRequestTest extends TestCase
     {
         // テストごとにどの項目も止まらない状態から1つだけ変えて試せるように、送る値が選ぶジャンルも値と一緒にここで作る。
         if ($hasSelectedGenre) {
-            Genre::factory()->create(['id' => 1]);
+            $genreValues = [
+                'id' => 1,
+            ];
+            Genre::factory()
+                ->create($genreValues);
         }
 
-        return array_merge([
+        $values = [
             'title' => str_repeat('あ', 255),
             'author' => '夏目漱石',
             'isbn' => '9784167158057',
             'published_date' => '2026-12-15',
             'genres' => [1],
-        ], $overrides);
+        ];
+
+        return array_merge($values, $overrides);
     }
 
     /**

@@ -22,16 +22,31 @@ class UserSeederTest extends TestCase
     {
         $this->seed(UserSeeder::class);
 
-        $this->assertSame(
-            [
-                ['name' => '山田太郎', 'email' => 'yamada@example.com'],
-                ['name' => '鈴木花子', 'email' => 'suzuki@example.com'],
-                ['name' => '田中一郎', 'email' => 'tanaka@example.com'],
-                ['name' => '佐藤美咲', 'email' => 'sato@example.com'],
-                ['name' => '高橋健太', 'email' => 'takahashi@example.com'],
-            ],
-            User::orderBy('id')->get(['name', 'email'])->toArray()
-        );
+        $yamada = [
+            'name' => '山田太郎',
+            'email' => 'yamada@example.com',
+        ];
+        $suzuki = [
+            'name' => '鈴木花子',
+            'email' => 'suzuki@example.com',
+        ];
+        $tanaka = [
+            'name' => '田中一郎',
+            'email' => 'tanaka@example.com',
+        ];
+        $sato = [
+            'name' => '佐藤美咲',
+            'email' => 'sato@example.com',
+        ];
+        $takahashi = [
+            'name' => '高橋健太',
+            'email' => 'takahashi@example.com',
+        ];
+        $expectedUsers = [$yamada, $suzuki, $tanaka, $sato, $takahashi];
+        $users = User::orderBy('id')
+            ->get(['name', 'email'])
+            ->toArray();
+        $this->assertSame($expectedUsers, $users);
         User::all()->each(fn (User $user) => $this->assertTrue(Hash::check('password', $user->password)));
     }
 

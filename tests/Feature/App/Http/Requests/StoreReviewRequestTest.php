@@ -43,7 +43,10 @@ class StoreReviewRequestTest extends TestCase
      */
     public function test_rating_five_passes(): void
     {
-        $values = $this->prepareValues(['rating' => 5]);
+        $overrides = [
+            'rating' => 5,
+        ];
+        $values = $this->prepareValues($overrides);
 
         $rejectingRules = $this->rejectingRules($values);
 
@@ -57,7 +60,10 @@ class StoreReviewRequestTest extends TestCase
      */
     public function test_empty_rating_gets_rating_error(): void
     {
-        $values = $this->prepareValues(['rating' => '']);
+        $overrides = [
+            'rating' => '',
+        ];
+        $values = $this->prepareValues($overrides);
 
         $rejectingRules = $this->rejectingRules($values);
 
@@ -71,7 +77,10 @@ class StoreReviewRequestTest extends TestCase
      */
     public function test_rating_zero_gets_rating_error(): void
     {
-        $values = $this->prepareValues(['rating' => 0]);
+        $overrides = [
+            'rating' => 0,
+        ];
+        $values = $this->prepareValues($overrides);
 
         $rejectingRules = $this->rejectingRules($values);
 
@@ -85,7 +94,10 @@ class StoreReviewRequestTest extends TestCase
      */
     public function test_rating_six_gets_rating_error(): void
     {
-        $values = $this->prepareValues(['rating' => 6]);
+        $overrides = [
+            'rating' => 6,
+        ];
+        $values = $this->prepareValues($overrides);
 
         $rejectingRules = $this->rejectingRules($values);
 
@@ -99,7 +111,10 @@ class StoreReviewRequestTest extends TestCase
      */
     public function test_non_numeric_rating_gets_rating_error(): void
     {
-        $values = $this->prepareValues(['rating' => 'abc']);
+        $overrides = [
+            'rating' => 'abc',
+        ];
+        $values = $this->prepareValues($overrides);
 
         $rejectingRules = $this->rejectingRules($values);
 
@@ -129,10 +144,12 @@ class StoreReviewRequestTest extends TestCase
      */
     private function prepareValues(array $overrides = []): array
     {
-        return array_merge([
+        $values = [
             'rating' => 1,
             'comment' => '面白かった',
-        ], $overrides);
+        ];
+
+        return array_merge($values, $overrides);
     }
 
     /**

@@ -14,7 +14,7 @@ return new class extends Migration
      */
     public function up(): void
     {
-        Schema::create('reviews', function (Blueprint $table) {
+        $defineColumns = function (Blueprint $table) {
             $table->id();
             $table->foreignId('user_id')->constrained()->restrictOnDelete();
             $table->foreignId('book_id')->constrained()->cascadeOnDelete();
@@ -22,7 +22,9 @@ return new class extends Migration
             $table->text('comment')->nullable();
             $table->timestamps();
             $table->unique(['user_id', 'book_id']);
-        });
+        };
+
+        Schema::create('reviews', $defineColumns);
 
         // Laravel 10 のテーブルを作るメソッドには CHECK 制約を書くメソッドがないため、作った後に SQL で足す。
         DB::statement('ALTER TABLE reviews ADD CONSTRAINT reviews_rating_check CHECK (rating BETWEEN 1 AND 5)');

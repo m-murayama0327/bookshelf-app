@@ -109,9 +109,10 @@ class Isbn13Test extends TestCase
     private function rejectionMessages(mixed $value): array
     {
         $messages = [];
-        (new Isbn13)->validate('isbn', $value, function (string $message) use (&$messages) {
+        $fail = function (string $message) use (&$messages) {
             $messages[] = $message;
-        });
+        };
+        (new Isbn13)->validate('isbn', $value, $fail);
 
         return $messages;
     }

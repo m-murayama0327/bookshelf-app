@@ -63,7 +63,10 @@ class CreateGenresTableTest extends TestCase
      */
     public function test_null_name_is_rejected(): void
     {
-        $row = $this->genreRow(['name' => null]);
+        $overrides = [
+            'name' => null,
+        ];
+        $row = $this->genreRow($overrides);
         $exception = null;
 
         try {
@@ -88,11 +91,12 @@ class CreateGenresTableTest extends TestCase
         // ほかのテーブルの行が `genres` の行の番号を使っていてそのままでは消せないため、使っているかの確かめを一時的に止めてから消す。
         Schema::disableForeignKeyConstraints();
         // 消したテーブルはテストの後に自動では戻らないため、テストの後にテーブルを作り直す。
-        $this->beforeApplicationDestroyed(function () use ($migration) {
+        $recreateTable = function () use ($migration) {
             $migration->up();
             // 確かめを止めたままでは後のテストで外部キーが働かないため、テストの後に確かめを元に戻す。
             Schema::enableForeignKeyConstraints();
-        });
+        };
+        $this->beforeApplicationDestroyed($recreateTable);
 
         $migration->down();
 
@@ -107,9 +111,11 @@ class CreateGenresTableTest extends TestCase
      */
     private function genreRow(array $overrides = []): array
     {
-        return array_merge([
+        $row = [
             // 上限の長さでも入ることを基準の行で試すため、`name` を上限の255文字にする。
             'name' => str_repeat('あ', 255),
-        ], $overrides);
+        ];
+
+        return array_merge($row, $overrides);
     }
 }

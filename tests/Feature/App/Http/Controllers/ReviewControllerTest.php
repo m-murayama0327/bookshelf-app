@@ -27,9 +27,15 @@ class ReviewControllerTest extends TestCase
 
         $response = $this->actingAs($reviewer)->post("/books/{$book->id}/reviews", $values);
 
+        $expectedReview = [
+            'user_id' => $reviewer->id,
+            'book_id' => $book->id,
+            'rating' => 4,
+            'comment' => '面白かった',
+        ];
         $response->assertStatus(302);
         $response->assertRedirect("/books/{$book->id}");
-        $this->assertDatabaseHas('reviews', ['user_id' => $reviewer->id, 'book_id' => $book->id, 'rating' => 4, 'comment' => '面白かった']);
+        $this->assertDatabaseHas('reviews', $expectedReview);
         $response->assertSessionHas('success', 'レビューを投稿しました。');
     }
 
@@ -40,15 +46,29 @@ class ReviewControllerTest extends TestCase
      */
     public function test_store_rejects_second_review_for_same_book(): void
     {
-        $review = Review::factory()->create(['rating' => 3]);
-        $values = $this->prepareValues(['rating' => 5]);
+        $reviewValues = [
+            'rating' => 3,
+        ];
+        $review = Review::factory()
+            ->create($reviewValues);
+        $overrides = [
+            'rating' => 5,
+        ];
+        $values = $this->prepareValues($overrides);
 
         $response = $this->actingAs($review->user)->from("/books/{$review->book_id}")->post("/books/{$review->book_id}/reviews", $values);
 
+        $expectedErrors = [
+            'rating' => 'すでにこの書籍のレビューを投稿しているため、投稿したレビューを編集してください。',
+        ];
+        $savedRatings = Review::where('user_id', $review->user_id)
+            ->where('book_id', $review->book_id)
+            ->pluck('rating')
+            ->all();
         $response->assertStatus(302);
         $response->assertRedirect("/books/{$review->book_id}");
-        $this->assertSame([3], Review::where('user_id', $review->user_id)->where('book_id', $review->book_id)->pluck('rating')->all());
-        $response->assertSessionHasErrors(['rating' => 'すでにこの書籍のレビューを投稿しているため、投稿したレビューを編集してください。']);
+        $this->assertSame([3], $savedRatings);
+        $response->assertSessionHasErrors($expectedErrors);
     }
 
     /**
@@ -60,7 +80,10 @@ class ReviewControllerTest extends TestCase
     {
         $member = User::factory()->create();
         $book = Book::factory()->create();
-        $values = $this->prepareValues(['rating' => '']);
+        $overrides = [
+            'rating' => '',
+        ];
+        $values = $this->prepareValues($overrides);
 
         $response = $this->actingAs($member)->from("/books/{$book->id}")->post("/books/{$book->id}/reviews", $values);
 
@@ -80,7 +103,9 @@ class ReviewControllerTest extends TestCase
         $book = Book::factory()->create();
         $values = $this->prepareValues();
         // 同時に送られた書籍の削除をテストで起こせないので、書籍を見つけた後でレビューを書き込む直前に書籍を消す。
-        Review::creating(fn (Review $review) => Book::whereKey($review->book_id)->delete());
+        $deleteBook = fn (Review $review) => Book::whereKey($review->book_id)
+            ->delete();
+        Review::creating($deleteBook);
 
         $response = $this->actingAs($member)->post("/books/{$book->id}/reviews", $values);
 
@@ -152,14 +177,24 @@ class ReviewControllerTest extends TestCase
      */
     public function test_update_redirects_reviewer_to_book(): void
     {
-        $review = Review::factory()->create(['rating' => 3, 'comment' => '普通だった']);
+        $reviewValues = [
+            'rating' => 3,
+            'comment' => '普通だった',
+        ];
+        $review = Review::factory()
+            ->create($reviewValues);
         $values = $this->prepareValues();
 
         $response = $this->actingAs($review->user)->put("/reviews/{$review->id}", $values);
 
+        $expectedReview = [
+            'id' => $review->id,
+            'rating' => 4,
+            'comment' => '面白かった',
+        ];
         $response->assertStatus(302);
         $response->assertRedirect("/books/{$review->book_id}");
-        $this->assertDatabaseHas('reviews', ['id' => $review->id, 'rating' => 4, 'comment' => '面白かった']);
+        $this->assertDatabaseHas('reviews', $expectedReview);
         $response->assertSessionHas('success', 'レビューを更新しました。');
     }
 
@@ -170,14 +205,22 @@ class ReviewControllerTest extends TestCase
      */
     public function test_update_forbids_other_user(): void
     {
-        $review = Review::factory()->create(['rating' => 3]);
+        $reviewValues = [
+            'rating' => 3,
+        ];
+        $review = Review::factory()
+            ->create($reviewValues);
         $otherUser = User::factory()->create();
         $values = $this->prepareValues();
 
         $response = $this->actingAs($otherUser)->put("/reviews/{$review->id}", $values);
 
+        $expectedReview = [
+            'id' => $review->id,
+            'rating' => 3,
+        ];
         $response->assertForbidden();
-        $this->assertDatabaseHas('reviews', ['id' => $review->id, 'rating' => 3]);
+        $this->assertDatabaseHas('reviews', $expectedReview);
     }
 
     /**
@@ -187,14 +230,25 @@ class ReviewControllerTest extends TestCase
      */
     public function test_update_rejects_invalid_values(): void
     {
-        $review = Review::factory()->create(['rating' => 3]);
-        $values = $this->prepareValues(['rating' => '']);
+        $reviewValues = [
+            'rating' => 3,
+        ];
+        $review = Review::factory()
+            ->create($reviewValues);
+        $overrides = [
+            'rating' => '',
+        ];
+        $values = $this->prepareValues($overrides);
 
         $response = $this->actingAs($review->user)->from("/reviews/{$review->id}/edit")->put("/reviews/{$review->id}", $values);
 
+        $expectedReview = [
+            'id' => $review->id,
+            'rating' => 3,
+        ];
         $response->assertStatus(302);
         $response->assertRedirect("/reviews/{$review->id}/edit");
-        $this->assertDatabaseHas('reviews', ['id' => $review->id, 'rating' => 3]);
+        $this->assertDatabaseHas('reviews', $expectedReview);
     }
 
     /**
@@ -211,12 +265,15 @@ class ReviewControllerTest extends TestCase
 
         $response = $this->actingAs($review->user)->delete("/reviews/{$review->id}");
 
-        $response->assertStatus(302);
-        $response->assertRedirect("/books/{$review->book_id}");
-        $this->assertDatabaseMissing('reviews', ['id' => $review->id]);
+        $deletedReview = [
+            'id' => $review->id,
+        ];
         $remainingReview = [
             'id' => $otherReview->id,
         ];
+        $response->assertStatus(302);
+        $response->assertRedirect("/books/{$review->book_id}");
+        $this->assertDatabaseMissing('reviews', $deletedReview);
         $this->assertDatabaseHas('reviews', $remainingReview);
         $response->assertSessionHas('success', 'レビューを削除しました。');
     }
@@ -233,8 +290,11 @@ class ReviewControllerTest extends TestCase
 
         $response = $this->actingAs($otherUser)->delete("/reviews/{$review->id}");
 
+        $remainingReview = [
+            'id' => $review->id,
+        ];
         $response->assertForbidden();
-        $this->assertDatabaseHas('reviews', ['id' => $review->id]);
+        $this->assertDatabaseHas('reviews', $remainingReview);
     }
 
     /**
@@ -245,9 +305,11 @@ class ReviewControllerTest extends TestCase
      */
     private function prepareValues(array $overrides = []): array
     {
-        return array_merge([
+        $values = [
             'rating' => 4,
             'comment' => '面白かった',
-        ], $overrides);
+        ];
+
+        return array_merge($values, $overrides);
     }
 }

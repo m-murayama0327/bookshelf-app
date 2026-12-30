@@ -25,7 +25,11 @@ class CreateNewUserTest extends TestCase
 
         $createNewUser->create($input);
 
-        $this->assertDatabaseHas('users', ['name' => $input['name'], 'email' => $input['email']]);
+        $expectedUser = [
+            'name' => $input['name'],
+            'email' => $input['email'],
+        ];
+        $this->assertDatabaseHas('users', $expectedUser);
     }
 
     /**
@@ -35,10 +39,17 @@ class CreateNewUserTest extends TestCase
      */
     public function test_create_shows_message_when_email_is_taken(): void
     {
-        User::factory()->create(['email' => 'taro@example.com']);
+        $userValues = [
+            'email' => 'taro@example.com',
+        ];
+        User::factory()
+            ->create($userValues);
         $createNewUser = new CreateNewUser;
         // 登録済みのメールアドレスで止まることを試すため、ほかの会員と同じメールアドレスにする。
-        $input = $this->validInput(['email' => 'taro@example.com']);
+        $overrides = [
+            'email' => 'taro@example.com',
+        ];
+        $input = $this->validInput($overrides);
         $exception = null;
 
         try {
@@ -93,7 +104,10 @@ class CreateNewUserTest extends TestCase
     {
         $createNewUser = new CreateNewUser;
         // 入力がないときに止まることを試すため、名前を空にする。
-        $input = $this->validInput(['name' => '']);
+        $overrides = [
+            'name' => '',
+        ];
+        $input = $this->validInput($overrides);
         $exception = null;
 
         try {
@@ -115,7 +129,10 @@ class CreateNewUserTest extends TestCase
     {
         $createNewUser = new CreateNewUser;
         // 上限の1文字後の長さで止まることを試すため、名前を256文字にする。
-        $input = $this->validInput(['name' => str_repeat('あ', 256)]);
+        $overrides = [
+            'name' => str_repeat('あ', 256),
+        ];
+        $input = $this->validInput($overrides);
         $exception = null;
 
         try {
@@ -137,7 +154,10 @@ class CreateNewUserTest extends TestCase
     {
         $createNewUser = new CreateNewUser;
         // 文字でない値で止まることを試すため、名前を数値にする。
-        $input = $this->validInput(['name' => 12345]);
+        $overrides = [
+            'name' => 12345,
+        ];
+        $input = $this->validInput($overrides);
         $exception = null;
 
         try {
@@ -159,7 +179,10 @@ class CreateNewUserTest extends TestCase
     {
         $createNewUser = new CreateNewUser;
         // 入力がないときに止まることを試すため、メールアドレスを空にする。
-        $input = $this->validInput(['email' => '']);
+        $overrides = [
+            'email' => '',
+        ];
+        $input = $this->validInput($overrides);
         $exception = null;
 
         try {
@@ -181,7 +204,10 @@ class CreateNewUserTest extends TestCase
     {
         $createNewUser = new CreateNewUser;
         // 形の違う値で止まることを試すため、メールアドレスを `@` のない値にする。
-        $input = $this->validInput(['email' => 'taro']);
+        $overrides = [
+            'email' => 'taro',
+        ];
+        $input = $this->validInput($overrides);
         $exception = null;
 
         try {
@@ -203,7 +229,10 @@ class CreateNewUserTest extends TestCase
     {
         $createNewUser = new CreateNewUser;
         // 上限の1文字後の長さで止まることを試すため、形の正しいメールアドレスを256文字にする。
-        $input = $this->validInput(['email' => $this->emailOfLength(256)]);
+        $overrides = [
+            'email' => $this->emailOfLength(256),
+        ];
+        $input = $this->validInput($overrides);
         $exception = null;
 
         try {
@@ -225,7 +254,10 @@ class CreateNewUserTest extends TestCase
     {
         $createNewUser = new CreateNewUser;
         // 文字でない値で止まることを試すため、メールアドレスを数値にする。
-        $input = $this->validInput(['email' => 12345]);
+        $overrides = [
+            'email' => 12345,
+        ];
+        $input = $this->validInput($overrides);
         $exception = null;
 
         try {
@@ -247,7 +279,11 @@ class CreateNewUserTest extends TestCase
     {
         $createNewUser = new CreateNewUser;
         // 入力がないときに止まることを試すため、パスワードと確認用のパスワードを空にする。
-        $input = $this->validInput(['password' => '', 'password_confirmation' => '']);
+        $overrides = [
+            'password' => '',
+            'password_confirmation' => '',
+        ];
+        $input = $this->validInput($overrides);
         $exception = null;
 
         try {
@@ -269,7 +305,11 @@ class CreateNewUserTest extends TestCase
     {
         $createNewUser = new CreateNewUser;
         // 下限の1文字前の長さで止まることを試すため、パスワードと確認用のパスワードを7文字にする。
-        $input = $this->validInput(['password' => 'passwor', 'password_confirmation' => 'passwor']);
+        $overrides = [
+            'password' => 'passwor',
+            'password_confirmation' => 'passwor',
+        ];
+        $input = $this->validInput($overrides);
         $exception = null;
 
         try {
@@ -291,7 +331,11 @@ class CreateNewUserTest extends TestCase
     {
         $createNewUser = new CreateNewUser;
         // 文字でない値で止まることを試すため、パスワードと確認用のパスワードを数値にする。
-        $input = $this->validInput(['password' => 12345678, 'password_confirmation' => 12345678]);
+        $overrides = [
+            'password' => 12345678,
+            'password_confirmation' => 12345678,
+        ];
+        $input = $this->validInput($overrides);
         $exception = null;
 
         try {
@@ -313,7 +357,10 @@ class CreateNewUserTest extends TestCase
     {
         $createNewUser = new CreateNewUser;
         // 確認用のパスワードが違うときに止まることを試すため、確認用のパスワードをパスワードと違う値にする。
-        $input = $this->validInput(['password_confirmation' => 'different']);
+        $overrides = [
+            'password_confirmation' => 'different',
+        ];
+        $input = $this->validInput($overrides);
         $exception = null;
 
         try {
@@ -334,7 +381,7 @@ class CreateNewUserTest extends TestCase
      */
     private function validInput(array $overrides = []): array
     {
-        return array_merge([
+        $values = [
             // 上限の長さでも通ることを基準の入力で試すため、名前を上限の255文字にする。
             'name' => str_repeat('あ', 255),
             // 上限の長さでも通ることを基準の入力で試すため、形の正しいメールアドレスを上限の255文字にする。
@@ -342,7 +389,9 @@ class CreateNewUserTest extends TestCase
             // 下限の長さでも通ることを基準の入力で試すため、パスワードを下限の8文字にする。
             'password' => 'password',
             'password_confirmation' => 'password',
-        ], $overrides);
+        ];
+
+        return array_merge($values, $overrides);
     }
 
     /**

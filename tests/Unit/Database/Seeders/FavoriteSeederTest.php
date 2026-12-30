@@ -28,13 +28,12 @@ class FavoriteSeederTest extends TestCase
 
         $this->seed(FavoriteSeeder::class);
 
-        $this->assertSame(
-            [],
-            User::withCount('favoriteBooks')->get()
-                ->reject(fn (User $user) => $user->favorite_books_count >= 3 && $user->favorite_books_count <= 5)
-                ->pluck('email')
-                ->all()
-        );
+        $emailsOutOfRange = User::withCount('favoriteBooks')
+            ->get()
+            ->reject(fn (User $user) => $user->favorite_books_count >= 3 && $user->favorite_books_count <= 5)
+            ->pluck('email')
+            ->all();
+        $this->assertSame([], $emailsOutOfRange);
     }
 
     /**
@@ -45,10 +44,14 @@ class FavoriteSeederTest extends TestCase
     public function test_existing_favorites_are_kept(): void
     {
         $this->seed([UserSeeder::class, GenreSeeder::class, BookSeeder::class]);
+        $userId = User::where('email', 'yamada@example.com')
+            ->value('id');
+        // 前から入れる書籍を火花にするのは、`run()` が最初の会員（山田）に入れる5冊に入っていない書籍で、`run()` が入れ直した行と見分けるため。
+        $bookId = Book::where('isbn', '9784163902302')
+            ->value('id');
         $row = [
-            'user_id' => User::where('email', 'yamada@example.com')->value('id'),
-            // 前から入れる書籍を火花にするのは、`run()` が最初の会員（山田）に入れる5冊に入っていない書籍で、`run()` が入れ直した行と見分けるため。
-            'book_id' => Book::where('isbn', '9784163902302')->value('id'),
+            'user_id' => $userId,
+            'book_id' => $bookId,
         ];
         DB::table('favorites')->insert($row);
 

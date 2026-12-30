@@ -18,9 +18,13 @@ class GenreSeeder extends Seeder
     public function run(): void
     {
         $names = ['小説', 'ビジネス', '技術書', '自己啓発', 'エッセイ', '歴史', '科学', '芸術', '料理', '旅行'];
+        $createGenre = function (string $name) {
+            $genreValues = [
+                'name' => $name,
+            ];
+            Genre::firstOrCreate($genreValues);
+        };
 
-        DB::transaction(fn () => collect($names)->each(
-            fn (string $name) => Genre::firstOrCreate(['name' => $name])
-        ));
+        DB::transaction(fn () => collect($names)->each($createGenre));
     }
 }

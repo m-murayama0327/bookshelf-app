@@ -13,11 +13,13 @@ return new class extends Migration
      */
     public function up(): void
     {
-        Schema::create('book_genre', function (Blueprint $table) {
+        $defineColumns = function (Blueprint $table) {
             $table->foreignId('book_id')->constrained()->cascadeOnDelete();
             $table->foreignId('genre_id')->constrained()->restrictOnDelete();
             $table->primary(['book_id', 'genre_id']);
-        });
+        };
+
+        Schema::create('book_genre', $defineColumns);
     }
 
     /**

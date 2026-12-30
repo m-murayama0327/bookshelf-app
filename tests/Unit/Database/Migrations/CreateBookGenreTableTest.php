@@ -36,10 +36,18 @@ class CreateBookGenreTableTest extends TestCase
             $error = $caught->getMessage();
         }
 
+        $deletedGenre = [
+            'id' => $genres[1]->id,
+        ];
+        $deletedBook = [
+            'id' => $books[1]->id,
+        ];
+        $bookGenreCount = DB::table('book_genre')
+            ->count();
         $this->assertNull($error);
-        $this->assertDatabaseMissing('genres', ['id' => $genres[1]->id]);
-        $this->assertDatabaseMissing('books', ['id' => $books[1]->id]);
-        $this->assertSame(1, DB::table('book_genre')->count());
+        $this->assertDatabaseMissing('genres', $deletedGenre);
+        $this->assertDatabaseMissing('books', $deletedBook);
+        $this->assertSame(1, $bookGenreCount);
         $this->assertDatabaseHas('book_genre', $row);
     }
 
@@ -51,7 +59,12 @@ class CreateBookGenreTableTest extends TestCase
     public function test_book_genre_rows_are_deleted_with_book(): void
     {
         [$books, $genres] = $this->createBooksAndGenres();
-        DB::table('book_genre')->insert(['book_id' => $books[0]->id, 'genre_id' => $genres[0]->id]);
+        $row = [
+            'book_id' => $books[0]->id,
+            'genre_id' => $genres[0]->id,
+        ];
+        DB::table('book_genre')
+            ->insert($row);
         $error = null;
 
         try {
@@ -60,9 +73,15 @@ class CreateBookGenreTableTest extends TestCase
             $error = $caught->getMessage();
         }
 
+        $deletedBookGenre = [
+            'book_id' => $books[0]->id,
+        ];
+        $deletedBook = [
+            'id' => $books[0]->id,
+        ];
         $this->assertNull($error);
-        $this->assertDatabaseMissing('book_genre', ['book_id' => $books[0]->id]);
-        $this->assertDatabaseMissing('books', ['id' => $books[0]->id]);
+        $this->assertDatabaseMissing('book_genre', $deletedBookGenre);
+        $this->assertDatabaseMissing('books', $deletedBook);
     }
 
     /**
@@ -82,9 +101,11 @@ class CreateBookGenreTableTest extends TestCase
             $exception = $caught;
         }
 
+        $bookGenreCount = DB::table('book_genre')
+            ->count();
         $this->assertInstanceOf(QueryException::class, $exception);
         $this->assertStringContainsString('foreign key constraint fails', $exception->getMessage());
-        $this->assertSame(0, DB::table('book_genre')->count());
+        $this->assertSame(0, $bookGenreCount);
     }
 
     /**
@@ -104,9 +125,11 @@ class CreateBookGenreTableTest extends TestCase
             $exception = $caught;
         }
 
+        $bookGenreCount = DB::table('book_genre')
+            ->count();
         $this->assertInstanceOf(QueryException::class, $exception);
         $this->assertStringContainsString('foreign key constraint fails', $exception->getMessage());
-        $this->assertSame(0, DB::table('book_genre')->count());
+        $this->assertSame(0, $bookGenreCount);
     }
 
     /**
@@ -127,9 +150,11 @@ class CreateBookGenreTableTest extends TestCase
             $exception = $caught;
         }
 
+        $bookGenreCount = DB::table('book_genre')
+            ->count();
         $this->assertInstanceOf(QueryException::class, $exception);
         $this->assertStringContainsString('Duplicate entry', $exception->getMessage());
-        $this->assertSame(1, DB::table('book_genre')->count());
+        $this->assertSame(1, $bookGenreCount);
     }
 
     /**
@@ -150,9 +175,12 @@ class CreateBookGenreTableTest extends TestCase
             $exception = $caught;
         }
 
+        $remainingGenre = [
+            'id' => $genres[0]->id,
+        ];
         $this->assertInstanceOf(QueryException::class, $exception);
         $this->assertStringContainsString('foreign key constraint fails', $exception->getMessage());
-        $this->assertDatabaseHas('genres', ['id' => $genres[0]->id]);
+        $this->assertDatabaseHas('genres', $remainingGenre);
         $this->assertDatabaseHas('book_genre', $row);
     }
 
@@ -173,9 +201,11 @@ class CreateBookGenreTableTest extends TestCase
             $exception = $caught;
         }
 
+        $bookGenreCount = DB::table('book_genre')
+            ->count();
         $this->assertInstanceOf(QueryException::class, $exception);
         $this->assertStringContainsString("Column 'book_id' cannot be null", $exception->getMessage());
-        $this->assertSame(0, DB::table('book_genre')->count());
+        $this->assertSame(0, $bookGenreCount);
     }
 
     /**
@@ -195,9 +225,11 @@ class CreateBookGenreTableTest extends TestCase
             $exception = $caught;
         }
 
+        $bookGenreCount = DB::table('book_genre')
+            ->count();
         $this->assertInstanceOf(QueryException::class, $exception);
         $this->assertStringContainsString("Column 'genre_id' cannot be null", $exception->getMessage());
-        $this->assertSame(0, DB::table('book_genre')->count());
+        $this->assertSame(0, $bookGenreCount);
     }
 
     /**
@@ -209,9 +241,10 @@ class CreateBookGenreTableTest extends TestCase
     {
         $migration = require database_path('migrations/2026_12_22_011425_create_book_genre_table.php');
         // 消したテーブルはテストの後に自動では戻らないため、テストの後にテーブルを作り直す。
-        $this->beforeApplicationDestroyed(function () use ($migration) {
+        $recreateTable = function () use ($migration) {
             $migration->up();
-        });
+        };
+        $this->beforeApplicationDestroyed($recreateTable);
 
         $migration->down();
 
@@ -226,7 +259,12 @@ class CreateBookGenreTableTest extends TestCase
     private function createBooksAndGenres(): array
     {
         $owner = User::factory()->create();
-        $books = Book::factory()->count(2)->create(['user_id' => $owner->id]);
+        $bookValues = [
+            'user_id' => $owner->id,
+        ];
+        $books = Book::factory()
+            ->count(2)
+            ->create($bookValues);
         $genres = Genre::factory()->count(2)->create();
 
         return [$books, $genres];

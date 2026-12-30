@@ -21,10 +21,11 @@ class GenreSeederTest extends TestCase
     {
         $this->seed(GenreSeeder::class);
 
-        $this->assertSame(
-            ['小説', 'ビジネス', '技術書', '自己啓発', 'エッセイ', '歴史', '科学', '芸術', '料理', '旅行'],
-            Genre::orderBy('id')->pluck('name')->all()
-        );
+        $expectedNames = ['小説', 'ビジネス', '技術書', '自己啓発', 'エッセイ', '歴史', '科学', '芸術', '料理', '旅行'];
+        $names = Genre::orderBy('id')
+            ->pluck('name')
+            ->all();
+        $this->assertSame($expectedNames, $names);
     }
 
     /**

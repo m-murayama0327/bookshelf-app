@@ -37,13 +37,25 @@ class GenreTest extends TestCase
         $owner = User::factory()->create();
         $genre = Genre::factory()->create();
         // 書籍の番号をジャンルの番号と違う値にするのは、`books()` が `book_genre` の `book_id` と `genre_id` を取り違える誤りを見分けるため。
-        $book = Book::factory()->create(['user_id' => $owner->id, 'id' => $genre->id + 1]);
-        DB::table('book_genre')->insert(['book_id' => $book->id, 'genre_id' => $genre->id]);
+        $bookValues = [
+            'user_id' => $owner->id,
+            'id' => $genre->id + 1,
+        ];
+        $book = Book::factory()
+            ->create($bookValues);
+        $bookGenre = [
+            'book_id' => $book->id,
+            'genre_id' => $genre->id,
+        ];
+        DB::table('book_genre')
+            ->insert($bookGenre);
 
         $books = $genre->books;
 
+        $bookIds = $books->pluck('id')
+            ->all();
         $this->assertContainsOnlyInstancesOf(Book::class, $books);
-        $this->assertSame([$book->id], $books->pluck('id')->all());
+        $this->assertSame([$book->id], $bookIds);
     }
 
     /**
@@ -54,13 +66,24 @@ class GenreTest extends TestCase
     public function test_books_excludes_other_genres_books(): void
     {
         $owner = User::factory()->create();
-        $book = Book::factory()->create(['user_id' => $owner->id]);
+        $bookValues = [
+            'user_id' => $owner->id,
+        ];
+        $book = Book::factory()
+            ->create($bookValues);
         [$genre, $otherGenre] = Genre::factory()->count(2)->create();
-        DB::table('book_genre')->insert(['book_id' => $book->id, 'genre_id' => $otherGenre->id]);
+        $bookGenre = [
+            'book_id' => $book->id,
+            'genre_id' => $otherGenre->id,
+        ];
+        DB::table('book_genre')
+            ->insert($bookGenre);
 
         $books = $genre->books;
 
-        $this->assertSame([], $books->pluck('id')->all());
+        $bookIds = $books->pluck('id')
+            ->all();
+        $this->assertSame([], $bookIds);
     }
 
     /**
@@ -72,8 +95,17 @@ class GenreTest extends TestCase
     {
         $owner = User::factory()->create();
         $genre = Genre::factory()->create();
-        $book = Book::factory()->create(['user_id' => $owner->id]);
-        DB::table('book_genre')->insert(['book_id' => $book->id, 'genre_id' => $genre->id]);
+        $bookValues = [
+            'user_id' => $owner->id,
+        ];
+        $book = Book::factory()
+            ->create($bookValues);
+        $bookGenre = [
+            'book_id' => $book->id,
+            'genre_id' => $genre->id,
+        ];
+        DB::table('book_genre')
+            ->insert($bookGenre);
 
         $hasBooks = $genre->hasBooks();
 
@@ -88,9 +120,18 @@ class GenreTest extends TestCase
     public function test_has_books_returns_false_without_books(): void
     {
         $owner = User::factory()->create();
-        $book = Book::factory()->create(['user_id' => $owner->id]);
+        $bookValues = [
+            'user_id' => $owner->id,
+        ];
+        $book = Book::factory()
+            ->create($bookValues);
         [$genre, $otherGenre] = Genre::factory()->count(2)->create();
-        DB::table('book_genre')->insert(['book_id' => $book->id, 'genre_id' => $otherGenre->id]);
+        $bookGenre = [
+            'book_id' => $book->id,
+            'genre_id' => $otherGenre->id,
+        ];
+        DB::table('book_genre')
+            ->insert($bookGenre);
 
         $hasBooks = $genre->hasBooks();
 

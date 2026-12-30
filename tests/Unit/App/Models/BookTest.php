@@ -63,7 +63,11 @@ class BookTest extends TestCase
     {
         // 登録者でない1人目の会員も作るのは、`user()` が登録した会員と違う会員を返す誤りを見分けるため。
         $owner = User::factory()->count(2)->create()->last();
-        $book = Book::factory()->create(['user_id' => $owner->id]);
+        $bookValues = [
+            'user_id' => $owner->id,
+        ];
+        $book = Book::factory()
+            ->create($bookValues);
 
         $registeringUser = $book->user;
 
@@ -78,18 +82,42 @@ class BookTest extends TestCase
     public function test_genres_returns_attached_genres(): void
     {
         $owner = User::factory()->create();
-        $book = Book::factory()->create(['user_id' => $owner->id]);
+        $bookValues = [
+            'user_id' => $owner->id,
+        ];
+        $book = Book::factory()
+            ->create($bookValues);
         // ジャンルの番号を書籍の番号と違う値にするのは、`genres()` が `book_genre` の `book_id` と `genre_id` を取り違える誤りを見分けるため。
-        [$smallerIdGenre, $largerIdGenre] = collect([1, 2])->map(fn (int $gap) => Genre::factory()->create(['id' => $book->id + $gap]));
-        DB::table('book_genre')->insert(['book_id' => $book->id, 'genre_id' => $smallerIdGenre->id]);
-        DB::table('book_genre')->insert(['book_id' => $book->id, 'genre_id' => $largerIdGenre->id]);
+        $createGenre = function (int $gap) use ($book) {
+            $genreValues = [
+                'id' => $book->id + $gap,
+            ];
+
+            return Genre::factory()
+                ->create($genreValues);
+        };
+        [$smallerIdGenre, $largerIdGenre] = collect([1, 2])->map($createGenre);
+        $smallerIdBookGenre = [
+            'book_id' => $book->id,
+            'genre_id' => $smallerIdGenre->id,
+        ];
+        DB::table('book_genre')
+            ->insert($smallerIdBookGenre);
+        $largerIdBookGenre = [
+            'book_id' => $book->id,
+            'genre_id' => $largerIdGenre->id,
+        ];
+        DB::table('book_genre')
+            ->insert($largerIdBookGenre);
         DB::enableQueryLog();
 
         $genres = $book->genres;
         $queries = DB::getQueryLog();
 
+        $genreIds = $genres->pluck('id')
+            ->all();
         $this->assertContainsOnlyInstancesOf(Genre::class, $genres);
-        $this->assertSame([$smallerIdGenre->id, $largerIdGenre->id], $genres->pluck('id')->all());
+        $this->assertSame([$smallerIdGenre->id, $largerIdGenre->id], $genreIds);
         $listQuery = collect($queries)->first(fn (array $query) => str_contains($query['query'], 'from `genres`'));
         $this->assertNotNull($listQuery);
         $this->assertStringEndsWith('order by `id` asc', $listQuery['query']);
@@ -103,13 +131,25 @@ class BookTest extends TestCase
     public function test_genres_excludes_other_books_genres(): void
     {
         $owner = User::factory()->create();
-        [$book, $otherBook] = Book::factory()->count(2)->create(['user_id' => $owner->id]);
+        $bookValues = [
+            'user_id' => $owner->id,
+        ];
+        [$book, $otherBook] = Book::factory()
+            ->count(2)
+            ->create($bookValues);
         $genre = Genre::factory()->create();
-        DB::table('book_genre')->insert(['book_id' => $otherBook->id, 'genre_id' => $genre->id]);
+        $bookGenre = [
+            'book_id' => $otherBook->id,
+            'genre_id' => $genre->id,
+        ];
+        DB::table('book_genre')
+            ->insert($bookGenre);
 
         $genres = $book->genres;
 
-        $this->assertSame([], $genres->pluck('id')->all());
+        $genreIds = $genres->pluck('id')
+            ->all();
+        $this->assertSame([], $genreIds);
     }
 
     /**
@@ -121,17 +161,34 @@ class BookTest extends TestCase
     {
         $owner = User::factory()->create();
         // 書籍の番号を会員の番号と違う値にするのは、`reviews()` が書籍の番号と会員の番号を取り違えて探す誤りを見分けるため。
-        $book = Book::factory()->create(['user_id' => $owner->id, 'id' => $owner->id + 1]);
+        $bookValues = [
+            'user_id' => $owner->id,
+            'id' => $owner->id + 1,
+        ];
+        $book = Book::factory()
+            ->create($bookValues);
         $otherReviewer = User::factory()->create();
-        $smallerIdReview = Review::factory()->create(['user_id' => $owner->id, 'book_id' => $book->id]);
-        $largerIdReview = Review::factory()->create(['user_id' => $otherReviewer->id, 'book_id' => $book->id]);
+        $smallerIdReviewValues = [
+            'user_id' => $owner->id,
+            'book_id' => $book->id,
+        ];
+        $smallerIdReview = Review::factory()
+            ->create($smallerIdReviewValues);
+        $largerIdReviewValues = [
+            'user_id' => $otherReviewer->id,
+            'book_id' => $book->id,
+        ];
+        $largerIdReview = Review::factory()
+            ->create($largerIdReviewValues);
         DB::enableQueryLog();
 
         $reviews = $book->reviews;
         $queries = DB::getQueryLog();
 
+        $reviewIds = $reviews->pluck('id')
+            ->all();
         $this->assertContainsOnlyInstancesOf(Review::class, $reviews);
-        $this->assertSame([$smallerIdReview->id, $largerIdReview->id], $reviews->pluck('id')->all());
+        $this->assertSame([$smallerIdReview->id, $largerIdReview->id], $reviewIds);
         $listQuery = collect($queries)->first(fn (array $query) => str_contains($query['query'], 'from `reviews`'));
         $this->assertNotNull($listQuery);
         $this->assertStringEndsWith('order by `id` asc', $listQuery['query']);
@@ -145,12 +202,24 @@ class BookTest extends TestCase
     public function test_reviews_excludes_other_books_reviews(): void
     {
         $owner = User::factory()->create();
-        [$book, $otherBook] = Book::factory()->count(2)->create(['user_id' => $owner->id]);
-        Review::factory()->create(['user_id' => $owner->id, 'book_id' => $otherBook->id]);
+        $bookValues = [
+            'user_id' => $owner->id,
+        ];
+        [$book, $otherBook] = Book::factory()
+            ->count(2)
+            ->create($bookValues);
+        $reviewValues = [
+            'user_id' => $owner->id,
+            'book_id' => $otherBook->id,
+        ];
+        Review::factory()
+            ->create($reviewValues);
 
         $reviews = $book->reviews;
 
-        $this->assertSame([], $reviews->pluck('id')->all());
+        $reviewIds = $reviews->pluck('id')
+            ->all();
+        $this->assertSame([], $reviewIds);
     }
 
     /**
@@ -162,13 +231,30 @@ class BookTest extends TestCase
     {
         $owner = User::factory()->create();
         // 登録日時の順を番号の順と関係のない順にするのは、並べ忘れと番号で並べる誤りを、登録日時で並べたかと見分けるため。
-        $middleBook = Book::factory()->create(['user_id' => $owner->id, 'created_at' => '2026-12-02 10:00:00']);
-        $newestBook = Book::factory()->create(['user_id' => $owner->id, 'created_at' => '2026-12-03 10:00:00']);
-        $oldestBook = Book::factory()->create(['user_id' => $owner->id, 'created_at' => '2026-12-01 10:00:00']);
+        $middleBookValues = [
+            'user_id' => $owner->id,
+            'created_at' => '2026-12-02 10:00:00',
+        ];
+        $middleBook = Book::factory()
+            ->create($middleBookValues);
+        $newestBookValues = [
+            'user_id' => $owner->id,
+            'created_at' => '2026-12-03 10:00:00',
+        ];
+        $newestBook = Book::factory()
+            ->create($newestBookValues);
+        $oldestBookValues = [
+            'user_id' => $owner->id,
+            'created_at' => '2026-12-01 10:00:00',
+        ];
+        $oldestBook = Book::factory()
+            ->create($oldestBookValues);
 
         $books = Book::latestFirst()->get();
 
-        $this->assertSame([$newestBook->id, $middleBook->id, $oldestBook->id], $books->pluck('id')->all());
+        $bookIds = $books->pluck('id')
+            ->all();
+        $this->assertSame([$newestBook->id, $middleBook->id, $oldestBook->id], $bookIds);
     }
 
     /**
@@ -179,14 +265,19 @@ class BookTest extends TestCase
     public function test_latest_first_orders_by_larger_id_on_same_created_at(): void
     {
         $owner = User::factory()->create();
-        [$smallerIdBook, $largerIdBook] = Book::factory()->count(2)->create([
+        $bookValues = [
             'user_id' => $owner->id,
             'created_at' => '2026-12-01 10:00:00',
-        ]);
+        ];
+        [$smallerIdBook, $largerIdBook] = Book::factory()
+            ->count(2)
+            ->create($bookValues);
 
         $books = Book::latestFirst()->get();
 
-        $this->assertSame([$largerIdBook->id, $smallerIdBook->id], $books->pluck('id')->all());
+        $bookIds = $books->pluck('id')
+            ->all();
+        $this->assertSame([$largerIdBook->id, $smallerIdBook->id], $bookIds);
     }
 
     /**

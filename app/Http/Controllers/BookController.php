@@ -30,8 +30,11 @@ class BookController extends Controller
             ->withAvg('reviews', 'rating')
             ->latestFirst()
             ->paginate(self::PER_PAGE);
+        $viewData = [
+            'books' => $books,
+        ];
 
-        return view('books.index', ['books' => $books]);
+        return view('books.index', $viewData);
     }
 
     /**
@@ -67,7 +70,11 @@ class BookController extends Controller
             $book = $bookService->create($request->user(), $request->validated());
         } catch (UniqueConstraintViolationException) {
             // 確かめの後に同じ ISBN が先に登録されたときも 500 のエラーの画面にせず、確かめの `unique` と同じ文言で入力の画面に戻す。
-            throw ValidationException::withMessages(['isbn' => $request->messages()['isbn.unique']]);
+            $errors = [
+                'isbn' => $request->messages()['isbn.unique'],
+            ];
+
+            throw ValidationException::withMessages($errors);
         } catch (QueryException $exception) {
             // MySQL は外部キーの制約がない親の行を指す行を止めるときに 1452 の番号を返すので、ほかの番号の例外はそのまま投げる。
             if ($exception->errorInfo[1] !== 1452) {
@@ -95,8 +102,11 @@ class BookController extends Controller
     {
         // 画面がレビューごとに書いた会員の名前といいねの数を出すので、レビューごとに読み直さないように先にまとめて読む。
         $book->load(['genres', 'reviews.user', 'reviews.likedByUsers']);
+        $viewData = [
+            'book' => $book,
+        ];
 
-        return view('books.show', ['book' => $book]);
+        return view('books.show', $viewData);
     }
 
     /**
@@ -140,7 +150,11 @@ class BookController extends Controller
             $bookService->update($book, $request->validated());
         } catch (UniqueConstraintViolationException) {
             // 確かめの後に同じ ISBN が先に登録されたときも 500 のエラーの画面にせず、確かめの `unique` と同じ文言で入力の画面に戻す。
-            throw ValidationException::withMessages(['isbn' => $request->messages()['isbn.unique']]);
+            $errors = [
+                'isbn' => $request->messages()['isbn.unique'],
+            ];
+
+            throw ValidationException::withMessages($errors);
         } catch (QueryException $exception) {
             // MySQL は外部キーの制約がない親の行を指す行を止めるときに 1452 の番号を返すので、ほかの番号の例外はそのまま投げる。
             if ($exception->errorInfo[1] !== 1452) {

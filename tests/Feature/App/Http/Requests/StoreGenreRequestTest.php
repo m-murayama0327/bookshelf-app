@@ -46,7 +46,10 @@ class StoreGenreRequestTest extends TestCase
      */
     public function test_empty_name_gets_name_error(): void
     {
-        $values = $this->prepareValues(['name' => '']);
+        $overrides = [
+            'name' => '',
+        ];
+        $values = $this->prepareValues($overrides);
 
         $rejectingRules = $this->rejectingRules($values);
 
@@ -60,7 +63,10 @@ class StoreGenreRequestTest extends TestCase
      */
     public function test_name_of_256_chars_gets_name_error(): void
     {
-        $values = $this->prepareValues(['name' => str_repeat('あ', 256)]);
+        $overrides = [
+            'name' => str_repeat('あ', 256),
+        ];
+        $values = $this->prepareValues($overrides);
 
         $rejectingRules = $this->rejectingRules($values);
 
@@ -74,7 +80,10 @@ class StoreGenreRequestTest extends TestCase
      */
     public function test_array_name_gets_name_error(): void
     {
-        $values = $this->prepareValues(['name' => ['小説']]);
+        $overrides = [
+            'name' => ['小説'],
+        ];
+        $values = $this->prepareValues($overrides);
 
         $rejectingRules = $this->rejectingRules($values);
 
@@ -104,9 +113,11 @@ class StoreGenreRequestTest extends TestCase
      */
     private function prepareValues(array $overrides = []): array
     {
-        return array_merge([
+        $values = [
             'name' => str_repeat('あ', 255),
-        ], $overrides);
+        ];
+
+        return array_merge($values, $overrides);
     }
 
     /**

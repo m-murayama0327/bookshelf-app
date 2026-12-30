@@ -120,7 +120,10 @@ class WebTest extends TestCase
      */
     public function test_member_reaches_books_update(): void
     {
-        [$book, $values] = $this->prepareBookAndValues(['title' => '坊っちゃん']);
+        $overrides = [
+            'title' => '坊っちゃん',
+        ];
+        [$book, $values] = $this->prepareBookAndValues($overrides);
 
         $response = $this->actingAs($book->user)->put("/books/{$book->id}", $values);
 
@@ -134,12 +137,19 @@ class WebTest extends TestCase
      */
     public function test_guest_cannot_reach_books_update(): void
     {
-        [$book, $values] = $this->prepareBookAndValues(['title' => '坊っちゃん']);
+        $overrides = [
+            'title' => '坊っちゃん',
+        ];
+        [$book, $values] = $this->prepareBookAndValues($overrides);
 
         $response = $this->put("/books/{$book->id}", $values);
 
+        $expectedBook = [
+            'id' => $book->id,
+            'title' => $book->title,
+        ];
         $response->assertRedirect('/login');
-        $this->assertDatabaseHas('books', ['id' => $book->id, 'title' => $book->title]);
+        $this->assertDatabaseHas('books', $expectedBook);
     }
 
     /**
@@ -167,8 +177,11 @@ class WebTest extends TestCase
 
         $response = $this->delete("/books/{$book->id}");
 
+        $remainingBook = [
+            'id' => $book->id,
+        ];
         $response->assertRedirect('/login');
-        $this->assertDatabaseHas('books', ['id' => $book->id]);
+        $this->assertDatabaseHas('books', $remainingBook);
     }
 
     /**
@@ -244,8 +257,13 @@ class WebTest extends TestCase
     {
         $reviewer = User::factory()->create();
         $book = Book::factory()->create();
+        $values = [
+            'rating' => 4,
+            'comment' => '面白かった',
+        ];
 
-        $response = $this->actingAs($reviewer)->post("/books/{$book->id}/reviews", ['rating' => 4, 'comment' => '面白かった']);
+        $response = $this->actingAs($reviewer)
+            ->post("/books/{$book->id}/reviews", $values);
 
         $response->assertRedirect("/books/{$book->id}");
     }
@@ -258,8 +276,12 @@ class WebTest extends TestCase
     public function test_guest_cannot_reach_reviews_store(): void
     {
         $book = Book::factory()->create();
+        $values = [
+            'rating' => 4,
+            'comment' => '面白かった',
+        ];
 
-        $response = $this->post("/books/{$book->id}/reviews", ['rating' => 4, 'comment' => '面白かった']);
+        $response = $this->post("/books/{$book->id}/reviews", $values);
 
         $response->assertRedirect('/login');
         $this->assertDatabaseCount('reviews', 0);
@@ -329,8 +351,12 @@ class WebTest extends TestCase
     public function test_member_reaches_genres_store(): void
     {
         $member = User::factory()->create();
+        $values = [
+            'name' => '小説',
+        ];
 
-        $response = $this->actingAs($member)->post('/genres', ['name' => '小説']);
+        $response = $this->actingAs($member)
+            ->post('/genres', $values);
 
         $response->assertRedirect('/genres');
     }
@@ -342,7 +368,11 @@ class WebTest extends TestCase
      */
     public function test_guest_cannot_reach_genres_store(): void
     {
-        $response = $this->post('/genres', ['name' => '小説']);
+        $values = [
+            'name' => '小説',
+        ];
+
+        $response = $this->post('/genres', $values);
 
         $response->assertRedirect('/login');
         $this->assertDatabaseCount('genres', 0);
@@ -413,9 +443,17 @@ class WebTest extends TestCase
     public function test_member_reaches_genres_update(): void
     {
         $member = User::factory()->create();
-        $genre = Genre::factory()->create(['name' => '小説']);
+        $genreValues = [
+            'name' => '小説',
+        ];
+        $genre = Genre::factory()
+            ->create($genreValues);
+        $values = [
+            'name' => '文学',
+        ];
 
-        $response = $this->actingAs($member)->put("/genres/{$genre->id}", ['name' => '文学']);
+        $response = $this->actingAs($member)
+            ->put("/genres/{$genre->id}", $values);
 
         $response->assertRedirect('/genres');
     }
@@ -427,12 +465,23 @@ class WebTest extends TestCase
      */
     public function test_guest_cannot_reach_genres_update(): void
     {
-        $genre = Genre::factory()->create(['name' => '小説']);
+        $genreValues = [
+            'name' => '小説',
+        ];
+        $genre = Genre::factory()
+            ->create($genreValues);
+        $values = [
+            'name' => '文学',
+        ];
 
-        $response = $this->put("/genres/{$genre->id}", ['name' => '文学']);
+        $response = $this->put("/genres/{$genre->id}", $values);
 
+        $expectedGenre = [
+            'id' => $genre->id,
+            'name' => '小説',
+        ];
         $response->assertRedirect('/login');
-        $this->assertDatabaseHas('genres', ['id' => $genre->id, 'name' => '小説']);
+        $this->assertDatabaseHas('genres', $expectedGenre);
     }
 
     /**
@@ -461,8 +510,11 @@ class WebTest extends TestCase
 
         $response = $this->delete("/genres/{$genre->id}");
 
+        $remainingGenre = [
+            'id' => $genre->id,
+        ];
         $response->assertRedirect('/login');
-        $this->assertDatabaseHas('genres', ['id' => $genre->id]);
+        $this->assertDatabaseHas('genres', $remainingGenre);
     }
 
     /**
@@ -515,9 +567,18 @@ class WebTest extends TestCase
      */
     public function test_member_reaches_reviews_update(): void
     {
-        $review = Review::factory()->create(['rating' => 3]);
+        $reviewValues = [
+            'rating' => 3,
+        ];
+        $review = Review::factory()
+            ->create($reviewValues);
+        $values = [
+            'rating' => 5,
+            'comment' => '面白かった',
+        ];
 
-        $response = $this->actingAs($review->user)->put("/reviews/{$review->id}", ['rating' => 5, 'comment' => '面白かった']);
+        $response = $this->actingAs($review->user)
+            ->put("/reviews/{$review->id}", $values);
 
         $response->assertRedirect("/books/{$review->book_id}");
     }
@@ -529,12 +590,24 @@ class WebTest extends TestCase
      */
     public function test_guest_cannot_reach_reviews_update(): void
     {
-        $review = Review::factory()->create(['rating' => 3]);
+        $reviewValues = [
+            'rating' => 3,
+        ];
+        $review = Review::factory()
+            ->create($reviewValues);
+        $values = [
+            'rating' => 5,
+            'comment' => '面白かった',
+        ];
 
-        $response = $this->put("/reviews/{$review->id}", ['rating' => 5, 'comment' => '面白かった']);
+        $response = $this->put("/reviews/{$review->id}", $values);
 
+        $expectedReview = [
+            'id' => $review->id,
+            'rating' => 3,
+        ];
         $response->assertRedirect('/login');
-        $this->assertDatabaseHas('reviews', ['id' => $review->id, 'rating' => 3]);
+        $this->assertDatabaseHas('reviews', $expectedReview);
     }
 
     /**
@@ -562,8 +635,11 @@ class WebTest extends TestCase
 
         $response = $this->delete("/reviews/{$review->id}");
 
+        $remainingReview = [
+            'id' => $review->id,
+        ];
         $response->assertRedirect('/login');
-        $this->assertDatabaseHas('reviews', ['id' => $review->id]);
+        $this->assertDatabaseHas('reviews', $remainingReview);
     }
 
     /**
@@ -672,16 +748,22 @@ class WebTest extends TestCase
     {
         // テストごとにどの項目も止まらない状態から1つだけ変えて試せるように、送る値が選ぶジャンルも値と一緒にここで作る。
         if ($hasSelectedGenre) {
-            Genre::factory()->create(['id' => 1]);
+            $genreValues = [
+                'id' => 1,
+            ];
+            Genre::factory()
+                ->create($genreValues);
         }
 
-        return array_merge([
+        $values = [
             'title' => '吾輩は猫である',
             'author' => '夏目漱石',
             'isbn' => '9784167158057',
             'published_date' => '2026-12-15',
             'genres' => [1],
-        ], $overrides);
+        ];
+
+        return array_merge($values, $overrides);
     }
 
     /**
@@ -693,7 +775,12 @@ class WebTest extends TestCase
     {
         $owner = User::factory()->create();
 
-        return Book::factory()->create(['user_id' => $owner->id]);
+        $bookValues = [
+            'user_id' => $owner->id,
+        ];
+
+        return Book::factory()
+            ->create($bookValues);
     }
 
     /**
@@ -705,7 +792,11 @@ class WebTest extends TestCase
     private function prepareBookAndValues(array $overrides = []): array
     {
         $book = $this->prepareOwnedBook();
+        $isbnValues = [
+            'isbn' => $book->isbn,
+        ];
+        $values = $this->prepareValues($overrides + $isbnValues);
 
-        return [$book, $this->prepareValues($overrides + ['isbn' => $book->isbn])];
+        return [$book, $values];
     }
 }

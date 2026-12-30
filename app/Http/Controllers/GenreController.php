@@ -28,8 +28,11 @@ class GenreController extends Controller
     {
         // 要件が並べ順を決めていない一覧でも開くたびに同じ並びになるように、ジャンルを番号の小さい順に並べる。
         $genres = Genre::withCount('books')->orderBy('id')->get();
+        $viewData = [
+            'genres' => $genres,
+        ];
 
-        return view('genres.index', ['genres' => $genres]);
+        return view('genres.index', $viewData);
     }
 
     /**
@@ -56,7 +59,11 @@ class GenreController extends Controller
             Genre::create($request->validated());
         } catch (UniqueConstraintViolationException) {
             // 確かめの後に同じ名前が先に登録されたときも 500 のエラーの画面にしないため、確かめの `unique` と同じ文言で入力の画面に戻す。
-            throw ValidationException::withMessages(['name' => $request->messages()['name.unique']]);
+            $errors = [
+                'name' => $request->messages()['name.unique'],
+            ];
+
+            throw ValidationException::withMessages($errors);
         }
 
         return redirect()->route('genres.index')->with('success', 'ジャンルを登録しました。');
@@ -72,8 +79,12 @@ class GenreController extends Controller
     {
         // 画面が書籍ごとにジャンルの名前を出すので、書籍ごとに読み直さないように書籍のジャンルを先にまとめて読む。
         $books = $genre->books()->with('genres')->latestFirst()->paginate(self::PER_PAGE);
+        $viewData = [
+            'genre' => $genre,
+            'books' => $books,
+        ];
 
-        return view('genres.show', ['genre' => $genre, 'books' => $books]);
+        return view('genres.show', $viewData);
     }
 
     /**
@@ -84,7 +95,11 @@ class GenreController extends Controller
      */
     public function edit(Genre $genre): View
     {
-        return view('genres.edit', ['genre' => $genre]);
+        $viewData = [
+            'genre' => $genre,
+        ];
+
+        return view('genres.edit', $viewData);
     }
 
     /**
@@ -102,7 +117,11 @@ class GenreController extends Controller
             $genre->update($request->validated());
         } catch (UniqueConstraintViolationException) {
             // 確かめの後にほかのジャンルが同じ名前になったときも 500 のエラーの画面にしないため、確かめの `unique` と同じ文言で入力の画面に戻す。
-            throw ValidationException::withMessages(['name' => $request->messages()['name.unique']]);
+            $errors = [
+                'name' => $request->messages()['name.unique'],
+            ];
+
+            throw ValidationException::withMessages($errors);
         }
 
         return redirect()->route('genres.index')->with('success', 'ジャンルを更新しました。');

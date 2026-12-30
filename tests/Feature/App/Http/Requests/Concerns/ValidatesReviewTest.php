@@ -164,7 +164,7 @@ class ValidatesReviewTest extends TestCase
     {
         return array_merge([
             'rating' => 1,
-            'comment' => '',
+            'comment' => null,
         ], $overrides);
     }
 

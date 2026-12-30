@@ -31,7 +31,17 @@ class BookServiceTest extends TestCase
         $book = $service->create($owner, $values);
 
         $this->assertDatabaseCount('books', 1);
-        $this->assertDatabaseHas('books', ['id' => $book->id, 'user_id' => $owner->id, 'title' => '吾輩は猫である']);
+        $expectedRow = [
+            'id' => $book->id,
+            'user_id' => $owner->id,
+            'title' => '吾輩は猫である',
+            'author' => '夏目漱石',
+            'isbn' => '9784167158057',
+            'published_date' => '2026-12-15',
+            'description' => '名前のない猫が、人間たちの暮らしを語る小説。',
+            'image_url' => 'https://placehold.co/200x300/e2e8f0/475569?text=1',
+        ];
+        $this->assertDatabaseHas('books', $expectedRow);
         $this->assertDatabaseHas('book_genre', ['book_id' => $book->id, 'genre_id' => 1]);
     }
 
@@ -180,6 +190,8 @@ class BookServiceTest extends TestCase
             'author' => '夏目漱石',
             'isbn' => '9784167158057',
             'published_date' => '2026-12-15',
+            'description' => '名前のない猫が、人間たちの暮らしを語る小説。',
+            'image_url' => 'https://placehold.co/200x300/e2e8f0/475569?text=1',
             'genres' => [1],
         ], $overrides);
     }

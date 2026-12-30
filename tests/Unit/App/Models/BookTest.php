@@ -81,12 +81,8 @@ class BookTest extends TestCase
      */
     public function test_genres_returns_attached_genres(): void
     {
-        $owner = User::factory()->create();
-        $bookValues = [
-            'user_id' => $owner->id,
-        ];
         $book = Book::factory()
-            ->create($bookValues);
+            ->create();
         // ジャンルの番号を書籍の番号と違う値にするのは、`genres()` が `book_genre` の `book_id` と `genre_id` を取り違える誤りを見分けるため。
         $createGenre = function (int $gap) use ($book) {
             $genreValues = [
@@ -130,13 +126,9 @@ class BookTest extends TestCase
      */
     public function test_genres_excludes_other_books_genres(): void
     {
-        $owner = User::factory()->create();
-        $bookValues = [
-            'user_id' => $owner->id,
-        ];
         [$book, $otherBook] = Book::factory()
             ->count(2)
-            ->create($bookValues);
+            ->create();
         $genre = Genre::factory()->create();
         $bookGenre = [
             'book_id' => $otherBook->id,
@@ -201,15 +193,10 @@ class BookTest extends TestCase
      */
     public function test_reviews_excludes_other_books_reviews(): void
     {
-        $owner = User::factory()->create();
-        $bookValues = [
-            'user_id' => $owner->id,
-        ];
         [$book, $otherBook] = Book::factory()
             ->count(2)
-            ->create($bookValues);
+            ->create();
         $reviewValues = [
-            'user_id' => $owner->id,
             'book_id' => $otherBook->id,
         ];
         Review::factory()
@@ -229,22 +216,18 @@ class BookTest extends TestCase
      */
     public function test_latest_first_orders_by_newer_created_at(): void
     {
-        $owner = User::factory()->create();
         // 登録日時の順を番号の順と関係のない順にするのは、並べ忘れと番号で並べる誤りを、登録日時で並べたかと見分けるため。
         $middleBookValues = [
-            'user_id' => $owner->id,
             'created_at' => '2026-12-02 10:00:00',
         ];
         $middleBook = Book::factory()
             ->create($middleBookValues);
         $newestBookValues = [
-            'user_id' => $owner->id,
             'created_at' => '2026-12-03 10:00:00',
         ];
         $newestBook = Book::factory()
             ->create($newestBookValues);
         $oldestBookValues = [
-            'user_id' => $owner->id,
             'created_at' => '2026-12-01 10:00:00',
         ];
         $oldestBook = Book::factory()
@@ -264,9 +247,7 @@ class BookTest extends TestCase
      */
     public function test_latest_first_orders_by_larger_id_on_same_created_at(): void
     {
-        $owner = User::factory()->create();
         $bookValues = [
-            'user_id' => $owner->id,
             'created_at' => '2026-12-01 10:00:00',
         ];
         [$smallerIdBook, $largerIdBook] = Book::factory()

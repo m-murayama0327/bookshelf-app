@@ -117,7 +117,6 @@ class BookSeederTest extends TestCase
             ->orderBy('id')
             ->get()
             ->flatMap($listBookGenres)
-            ->values()
             ->all();
         $this->assertSame($expectedBooks, $books);
         $this->assertSame([$firstUser->id], $ownerIds);

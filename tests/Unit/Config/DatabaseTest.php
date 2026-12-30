@@ -14,7 +14,6 @@ class DatabaseTest extends TestCase
      */
     public function test_mysql_ssl_ca_option_uses_pdo_mysql_constant(): void
     {
-        $_ENV['MYSQL_ATTR_SSL_CA'] = '/etc/ssl/certs/ca.pem';
         $_SERVER['MYSQL_ATTR_SSL_CA'] = '/etc/ssl/certs/ca.pem';
         $deprecations = [];
         // 非推奨の警告：PHPUnit は非推奨の警告ではテストを落とさないため、出た警告の文を集めて、確かめの行で警告がなかったことを見る。
@@ -29,7 +28,7 @@ class DatabaseTest extends TestCase
             $config = require base_path('config/database.php');
         } finally {
             restore_error_handler();
-            unset($_ENV['MYSQL_ATTR_SSL_CA'], $_SERVER['MYSQL_ATTR_SSL_CA']);
+            unset($_SERVER['MYSQL_ATTR_SSL_CA']);
         }
 
         $this->assertSame('/etc/ssl/certs/ca.pem', $config['connections']['mysql']['options'][Mysql::ATTR_SSL_CA]);

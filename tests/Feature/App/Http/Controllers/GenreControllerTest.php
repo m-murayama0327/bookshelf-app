@@ -172,8 +172,7 @@ class GenreControllerTest extends TestCase
         $response->assertOk();
         $response->assertViewIs('genres.show');
         $shownBooks = $response->viewData('books');
-        $shownBookIds = $shownBooks->pluck('id')
-            ->all();
+        $shownBookIds = $shownBooks->pluck('id');
         $this->assertCount(10, $shownBooks);
         $this->assertNotContains($oldestBook->id, $shownBookIds);
     }

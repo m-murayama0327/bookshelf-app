@@ -286,9 +286,7 @@ class CreateReviewLikesTableTest extends TestCase
             return Review::factory()
                 ->create($reviewValues);
         };
-        $createdReviews = $books->map($createReview)
-            ->all();
-        $reviews = new Collection($createdReviews);
+        $reviews = $books->map($createReview);
 
         return [$users, $reviews];
     }

@@ -51,7 +51,6 @@ class UpdateBookRequestTest extends TestCase
     {
         [$otherBook, $values] = $this->prepareBookAndValues();
         $bookValues = [
-            'user_id' => $otherBook->user_id,
             'isbn' => '9784062937061',
         ];
         $book = Book::factory()

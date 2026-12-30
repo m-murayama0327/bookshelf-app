@@ -48,7 +48,7 @@ class StoreBookRequestTest extends TestCase
      */
     public function test_missing_user_gets_user_id_error(): void
     {
-        $values = $this->prepareValues([], hasOwner: false);
+        $values = $this->prepareValues(hasOwner: false);
 
         $rejectingRules = $this->rejectingRules($values);
 

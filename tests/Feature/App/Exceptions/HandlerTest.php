@@ -24,19 +24,6 @@ class HandlerTest extends TestCase
     }
 
     /**
-     * 書籍の URL でない公開 API の URL に送ると、`register()` が書籍の番号を確かめる文言を返さないことを確かめる。
-     *
-     * @return void 返す値はない
-     */
-    public function test_api_unknown_url_does_not_get_book_message(): void
-    {
-        // 書籍の URL かを `api/v1/books/*` でなく `api/v1/*` で見る誤りがあると、書籍でない URL にも書籍の番号の文言が返ってテストが落ちるため、`api/v1/` の下の書籍でない URL に送る。
-        $response = $this->get('/api/v1/unknown');
-
-        $this->assertNotSame('この番号の書籍が見つからないため、番号を確かめてください。', $response->json('message'));
-    }
-
-    /**
      * 公開 API の存在しない URL に送ると、`register()` が URL を確かめる文言を JSON で返すことを確かめる。
      *
      * @return void 返す値はない

@@ -773,14 +773,8 @@ class WebTest extends TestCase
      */
     private function prepareOwnedBook(): Book
     {
-        $owner = User::factory()->create();
-
-        $bookValues = [
-            'user_id' => $owner->id,
-        ];
-
         return Book::factory()
-            ->create($bookValues);
+            ->create();
     }
 
     /**

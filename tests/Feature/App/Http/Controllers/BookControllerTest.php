@@ -101,8 +101,7 @@ class BookControllerTest extends TestCase
         $response->assertOk();
         $response->assertViewIs('books.index');
         $shownBooks = $response->viewData('books');
-        $shownBookIds = $shownBooks->pluck('id')
-            ->all();
+        $shownBookIds = $shownBooks->pluck('id');
         $this->assertCount(10, $shownBooks);
         $this->assertNotContains($oldestBook->id, $shownBookIds);
     }
@@ -254,12 +253,8 @@ class BookControllerTest extends TestCase
      */
     public function test_show_passes_book_with_genres_reviews_and_likes(): void
     {
-        $owner = User::factory()->create();
-        $bookValues = [
-            'user_id' => $owner->id,
-        ];
         $book = Book::factory()
-            ->create($bookValues);
+            ->create();
         $genre = Genre::factory()->create();
         $book->genres()->attach($genre);
         // レビューを2件にするのは、2件以上をまとめて読んだときだけ止まる遅延読み込みで、レビューの会員といいねの読み忘れを見つけるため。
@@ -550,14 +545,8 @@ class BookControllerTest extends TestCase
      */
     private function prepareOwnedBook(): Book
     {
-        $owner = User::factory()->create();
-
-        $bookValues = [
-            'user_id' => $owner->id,
-        ];
-
         return Book::factory()
-            ->create($bookValues);
+            ->create();
     }
 
     /**

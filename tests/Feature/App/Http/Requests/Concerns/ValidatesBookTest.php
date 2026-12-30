@@ -35,7 +35,7 @@ class ValidatesBookTest extends TestCase
      */
     public function test_missing_genre_gets_genres_error(): void
     {
-        $values = $this->prepareValues([], hasSelectedGenre: false);
+        $values = $this->prepareValues(hasSelectedGenre: false);
 
         $rejectingRules = $this->rejectingRules($values);
 

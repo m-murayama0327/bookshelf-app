@@ -50,7 +50,7 @@ class IndexBookRequestTest extends TestCase
      */
     public function test_missing_genre_gets_genre_error(): void
     {
-        $values = $this->prepareValues([], hasGenre: false);
+        $values = $this->prepareValues(hasGenre: false);
 
         $rejectingRules = $this->rejectingRules($values);
 

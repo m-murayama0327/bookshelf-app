@@ -49,8 +49,7 @@ class RankingControllerTest extends TestCase
         $response->assertOk();
         $response->assertViewIs('ranking.index');
         $shownBookIds = $response->viewData('rankedBooks')
-            ->pluck('id')
-            ->all();
+            ->pluck('id');
         $this->assertCount(10, $shownBookIds);
         $this->assertNotContains($lowestRatedBook->id, $shownBookIds);
     }

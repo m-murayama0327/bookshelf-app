@@ -35,7 +35,6 @@ class ReviewSeederTest extends TestCase
             ->all();
         $ratingsOutOfRange = $reviews->pluck('rating')
             ->reject(fn (int $rating) => $rating >= 3 && $rating <= 5)
-            ->values()
             ->all();
         $uncommentedReviewIds = $reviews->reject(fn (Review $review) => filled($review->comment))
             ->pluck('id')

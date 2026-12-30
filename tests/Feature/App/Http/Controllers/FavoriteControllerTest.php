@@ -59,8 +59,7 @@ class FavoriteControllerTest extends TestCase
         $response->assertViewIs('favorites.index');
         $shownBooks = $response->viewData('books');
         $this->assertCount(10, $shownBooks);
-        $shownBookIds = $shownBooks->pluck('id')
-            ->all();
+        $shownBookIds = $shownBooks->pluck('id');
         $this->assertNotContains($oldestBook->id, $shownBookIds);
     }
 

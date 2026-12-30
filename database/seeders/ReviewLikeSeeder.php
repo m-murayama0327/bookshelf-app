@@ -26,8 +26,7 @@ class ReviewLikeSeeder extends Seeder
             ->get();
         $addLikes = function (Review $review, int $index) use ($userIds) {
             $likerIds = collect([1, 2, 3])->take($index % 4)
-                ->map(fn (int $step) => $userIds[($userIds->search($review->user_id) + $step) % $userIds->count()])
-                ->all();
+                ->map(fn (int $step) => $userIds[($userIds->search($review->user_id) + $step) % $userIds->count()]);
             $review->likedByUsers()
                 ->syncWithoutDetaching($likerIds);
         };

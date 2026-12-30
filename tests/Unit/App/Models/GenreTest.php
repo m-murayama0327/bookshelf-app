@@ -4,7 +4,6 @@ namespace Tests\Unit\App\Models;
 
 use App\Models\Book;
 use App\Models\Genre;
-use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
@@ -34,11 +33,9 @@ class GenreTest extends TestCase
      */
     public function test_books_returns_attached_books(): void
     {
-        $owner = User::factory()->create();
         $genre = Genre::factory()->create();
         // 書籍の番号をジャンルの番号と違う値にするのは、`books()` が `book_genre` の `book_id` と `genre_id` を取り違える誤りを見分けるため。
         $bookValues = [
-            'user_id' => $owner->id,
             'id' => $genre->id + 1,
         ];
         $book = Book::factory()
@@ -65,12 +62,8 @@ class GenreTest extends TestCase
      */
     public function test_books_excludes_other_genres_books(): void
     {
-        $owner = User::factory()->create();
-        $bookValues = [
-            'user_id' => $owner->id,
-        ];
         $book = Book::factory()
-            ->create($bookValues);
+            ->create();
         [$genre, $otherGenre] = Genre::factory()->count(2)->create();
         $bookGenre = [
             'book_id' => $book->id,
@@ -93,13 +86,9 @@ class GenreTest extends TestCase
      */
     public function test_has_books_returns_true_with_one_book(): void
     {
-        $owner = User::factory()->create();
         $genre = Genre::factory()->create();
-        $bookValues = [
-            'user_id' => $owner->id,
-        ];
         $book = Book::factory()
-            ->create($bookValues);
+            ->create();
         $bookGenre = [
             'book_id' => $book->id,
             'genre_id' => $genre->id,
@@ -119,12 +108,8 @@ class GenreTest extends TestCase
      */
     public function test_has_books_returns_false_without_books(): void
     {
-        $owner = User::factory()->create();
-        $bookValues = [
-            'user_id' => $owner->id,
-        ];
         $book = Book::factory()
-            ->create($bookValues);
+            ->create();
         [$genre, $otherGenre] = Genre::factory()->count(2)->create();
         $bookGenre = [
             'book_id' => $book->id,

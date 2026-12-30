@@ -4,7 +4,6 @@ namespace Tests\Unit\Database\Migrations;
 
 use App\Models\Book;
 use App\Models\Genre;
-use App\Models\User;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -258,13 +257,9 @@ class CreateBookGenreTableTest extends TestCase
      */
     private function createBooksAndGenres(): array
     {
-        $owner = User::factory()->create();
-        $bookValues = [
-            'user_id' => $owner->id,
-        ];
         $books = Book::factory()
             ->count(2)
-            ->create($bookValues);
+            ->create();
         $genres = Genre::factory()->count(2)->create();
 
         return [$books, $genres];

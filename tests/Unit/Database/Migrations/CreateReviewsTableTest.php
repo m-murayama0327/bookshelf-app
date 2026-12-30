@@ -27,8 +27,10 @@ class CreateReviewsTableTest extends TestCase
 
         try {
             Review::insert($row);
-            User::where('id', $otherUser->id)->delete();
-            Book::where('id', $otherBook->id)->delete();
+            User::where('id', $otherUser->id)
+                ->delete();
+            Book::where('id', $otherBook->id)
+                ->delete();
         } catch (Throwable $caught) {
             $error = $caught->getMessage();
         }
@@ -58,7 +60,8 @@ class CreateReviewsTableTest extends TestCase
         $error = null;
 
         try {
-            Book::where('id', $row['book_id'])->delete();
+            Book::where('id', $row['book_id'])
+                ->delete();
         } catch (Throwable $caught) {
             $error = $caught->getMessage();
         }
@@ -152,7 +155,8 @@ class CreateReviewsTableTest extends TestCase
         $exception = null;
 
         try {
-            User::where('id', $row['user_id'])->delete();
+            User::where('id', $row['user_id'])
+                ->delete();
         } catch (Throwable $caught) {
             $exception = $caught;
         }

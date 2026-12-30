@@ -13,14 +13,7 @@ class Book extends Model
 {
     use HasFactory;
 
-    protected $fillable = [
-        'title',
-        'author',
-        'isbn',
-        'published_date',
-        'description',
-        'image_url',
-    ];
+    protected $fillable = ['title', 'author', 'isbn', 'published_date', 'description', 'image_url'];
 
     /**
      * 書籍を登録した会員を返す。
@@ -65,7 +58,8 @@ class Book extends Model
     public function scopeLatestFirst(Builder $query): void
     {
         // データベースは並べる値が同じ行の順を決めないため、開くたびに同じ並びになるように番号でも並べる。
-        $query->latest()->orderByDesc('id');
+        $query->latest()
+            ->orderByDesc('id');
     }
 
     /**
@@ -94,7 +88,8 @@ class Book extends Model
      */
     public function scopeWithRatingSummary(Builder $query): void
     {
-        $query->withAvg('reviews', 'rating')->withCount('reviews');
+        $query->withAvg('reviews', 'rating')
+            ->withCount('reviews');
     }
 
     /**

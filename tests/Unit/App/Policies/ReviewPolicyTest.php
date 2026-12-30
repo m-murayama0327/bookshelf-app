@@ -19,7 +19,8 @@ class ReviewPolicyTest extends TestCase
      */
     public function test_update_allows_reviewer(): void
     {
-        $review = Review::factory()->create();
+        $review = Review::factory()
+            ->create();
         $policy = new ReviewPolicy;
 
         $isAllowed = $policy->update($review->user, $review);
@@ -34,8 +35,10 @@ class ReviewPolicyTest extends TestCase
      */
     public function test_update_denies_other_user(): void
     {
-        $review = Review::factory()->create();
-        $otherUser = User::factory()->create();
+        $review = Review::factory()
+            ->create();
+        $otherUser = User::factory()
+            ->create();
         $policy = new ReviewPolicy;
 
         $isAllowed = $policy->update($otherUser, $review);
@@ -50,7 +53,8 @@ class ReviewPolicyTest extends TestCase
      */
     public function test_delete_allows_reviewer(): void
     {
-        $review = Review::factory()->create();
+        $review = Review::factory()
+            ->create();
         $policy = new ReviewPolicy;
 
         $isAllowed = $policy->delete($review->user, $review);
@@ -65,8 +69,10 @@ class ReviewPolicyTest extends TestCase
      */
     public function test_delete_denies_other_user(): void
     {
-        $review = Review::factory()->create();
-        $otherUser = User::factory()->create();
+        $review = Review::factory()
+            ->create();
+        $otherUser = User::factory()
+            ->create();
         $policy = new ReviewPolicy;
 
         $isAllowed = $policy->delete($otherUser, $review);

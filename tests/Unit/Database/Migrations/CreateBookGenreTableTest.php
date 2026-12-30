@@ -26,9 +26,12 @@ class CreateBookGenreTableTest extends TestCase
         $error = null;
 
         try {
-            DB::table('book_genre')->insert($row);
-            Book::where('id', $otherBook->id)->delete();
-            Genre::where('id', $otherGenre->id)->delete();
+            DB::table('book_genre')
+                ->insert($row);
+            Book::where('id', $otherBook->id)
+                ->delete();
+            Genre::where('id', $otherGenre->id)
+                ->delete();
         } catch (Throwable $caught) {
             $error = $caught->getMessage();
         }
@@ -61,7 +64,8 @@ class CreateBookGenreTableTest extends TestCase
         $error = null;
 
         try {
-            Book::where('id', $row['book_id'])->delete();
+            Book::where('id', $row['book_id'])
+                ->delete();
         } catch (Throwable $caught) {
             $error = $caught->getMessage();
         }
@@ -89,7 +93,8 @@ class CreateBookGenreTableTest extends TestCase
         $exception = null;
 
         try {
-            DB::table('book_genre')->insert($row);
+            DB::table('book_genre')
+                ->insert($row);
         } catch (Throwable $caught) {
             $exception = $caught;
         }
@@ -113,7 +118,8 @@ class CreateBookGenreTableTest extends TestCase
         $exception = null;
 
         try {
-            DB::table('book_genre')->insert($row);
+            DB::table('book_genre')
+                ->insert($row);
         } catch (Throwable $caught) {
             $exception = $caught;
         }
@@ -133,11 +139,13 @@ class CreateBookGenreTableTest extends TestCase
     public function test_duplicate_book_genre_pair_is_rejected(): void
     {
         [$row] = $this->prepareRow();
-        DB::table('book_genre')->insert($row);
+        DB::table('book_genre')
+            ->insert($row);
         $exception = null;
 
         try {
-            DB::table('book_genre')->insert($row);
+            DB::table('book_genre')
+                ->insert($row);
         } catch (Throwable $caught) {
             $exception = $caught;
         }
@@ -157,11 +165,13 @@ class CreateBookGenreTableTest extends TestCase
     public function test_genre_with_books_cannot_be_deleted(): void
     {
         [$row] = $this->prepareRow();
-        DB::table('book_genre')->insert($row);
+        DB::table('book_genre')
+            ->insert($row);
         $exception = null;
 
         try {
-            Genre::where('id', $row['genre_id'])->delete();
+            Genre::where('id', $row['genre_id'])
+                ->delete();
         } catch (Throwable $caught) {
             $exception = $caught;
         }
@@ -189,7 +199,8 @@ class CreateBookGenreTableTest extends TestCase
         $exception = null;
 
         try {
-            DB::table('book_genre')->insert($row);
+            DB::table('book_genre')
+                ->insert($row);
         } catch (Throwable $caught) {
             $exception = $caught;
         }
@@ -215,7 +226,8 @@ class CreateBookGenreTableTest extends TestCase
         $exception = null;
 
         try {
-            DB::table('book_genre')->insert($row);
+            DB::table('book_genre')
+                ->insert($row);
         } catch (Throwable $caught) {
             $exception = $caught;
         }

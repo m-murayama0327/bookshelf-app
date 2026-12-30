@@ -21,11 +21,14 @@ class ReviewControllerTest extends TestCase
      */
     public function test_store_redirects_to_book(): void
     {
-        $reviewer = User::factory()->create();
-        $book = Book::factory()->create();
+        $reviewer = User::factory()
+            ->create();
+        $book = Book::factory()
+            ->create();
         $values = $this->prepareValues();
 
-        $response = $this->actingAs($reviewer)->post("/books/{$book->id}/reviews", $values);
+        $response = $this->actingAs($reviewer)
+            ->post("/books/{$book->id}/reviews", $values);
 
         $expectedReview = [
             'user_id' => $reviewer->id,
@@ -56,7 +59,9 @@ class ReviewControllerTest extends TestCase
         ];
         $values = $this->prepareValues($overrides);
 
-        $response = $this->actingAs($review->user)->from("/books/{$review->book_id}")->post("/books/{$review->book_id}/reviews", $values);
+        $response = $this->actingAs($review->user)
+            ->from("/books/{$review->book_id}")
+            ->post("/books/{$review->book_id}/reviews", $values);
 
         $expectedErrors = [
             'rating' => 'すでにこの書籍のレビューを投稿しているため、投稿したレビューを編集してください。',
@@ -78,14 +83,18 @@ class ReviewControllerTest extends TestCase
      */
     public function test_store_rejects_invalid_values(): void
     {
-        $member = User::factory()->create();
-        $book = Book::factory()->create();
+        $member = User::factory()
+            ->create();
+        $book = Book::factory()
+            ->create();
         $overrides = [
             'rating' => '',
         ];
         $values = $this->prepareValues($overrides);
 
-        $response = $this->actingAs($member)->from("/books/{$book->id}")->post("/books/{$book->id}/reviews", $values);
+        $response = $this->actingAs($member)
+            ->from("/books/{$book->id}")
+            ->post("/books/{$book->id}/reviews", $values);
 
         $response->assertStatus(302);
         $response->assertRedirect("/books/{$book->id}");
@@ -99,15 +108,18 @@ class ReviewControllerTest extends TestCase
      */
     public function test_store_returns_not_found_on_foreign_key_violation(): void
     {
-        $member = User::factory()->create();
-        $book = Book::factory()->create();
+        $member = User::factory()
+            ->create();
+        $book = Book::factory()
+            ->create();
         $values = $this->prepareValues();
         // 同時に送られた書籍の削除をテストで起こせないので、書籍を読み込んだ後、レビューを保存する直前に書籍を消す。
         $deleteBook = fn (Review $review) => Book::whereKey($review->book_id)
             ->delete();
         Review::creating($deleteBook);
 
-        $response = $this->actingAs($member)->post("/books/{$book->id}/reviews", $values);
+        $response = $this->actingAs($member)
+            ->post("/books/{$book->id}/reviews", $values);
 
         $response->assertNotFound();
         $response->assertSee('ページが見つからないため、書籍一覧から探し直してください。');
@@ -146,9 +158,11 @@ class ReviewControllerTest extends TestCase
      */
     public function test_edit_shows_form_to_reviewer(): void
     {
-        $review = Review::factory()->create();
+        $review = Review::factory()
+            ->create();
 
-        $response = $this->actingAs($review->user)->get("/reviews/{$review->id}/edit");
+        $response = $this->actingAs($review->user)
+            ->get("/reviews/{$review->id}/edit");
 
         $response->assertOk();
         $response->assertViewIs('reviews.edit');
@@ -162,10 +176,13 @@ class ReviewControllerTest extends TestCase
      */
     public function test_edit_forbids_other_user(): void
     {
-        $review = Review::factory()->create();
-        $otherUser = User::factory()->create();
+        $review = Review::factory()
+            ->create();
+        $otherUser = User::factory()
+            ->create();
 
-        $response = $this->actingAs($otherUser)->get("/reviews/{$review->id}/edit");
+        $response = $this->actingAs($otherUser)
+            ->get("/reviews/{$review->id}/edit");
 
         $response->assertForbidden();
     }
@@ -185,7 +202,8 @@ class ReviewControllerTest extends TestCase
             ->create($reviewValues);
         $values = $this->prepareValues();
 
-        $response = $this->actingAs($review->user)->put("/reviews/{$review->id}", $values);
+        $response = $this->actingAs($review->user)
+            ->put("/reviews/{$review->id}", $values);
 
         $expectedReview = [
             'id' => $review->id,
@@ -210,10 +228,12 @@ class ReviewControllerTest extends TestCase
         ];
         $review = Review::factory()
             ->create($reviewValues);
-        $otherUser = User::factory()->create();
+        $otherUser = User::factory()
+            ->create();
         $values = $this->prepareValues();
 
-        $response = $this->actingAs($otherUser)->put("/reviews/{$review->id}", $values);
+        $response = $this->actingAs($otherUser)
+            ->put("/reviews/{$review->id}", $values);
 
         $expectedReview = [
             'id' => $review->id,
@@ -240,7 +260,9 @@ class ReviewControllerTest extends TestCase
         ];
         $values = $this->prepareValues($overrides);
 
-        $response = $this->actingAs($review->user)->from("/reviews/{$review->id}/edit")->put("/reviews/{$review->id}", $values);
+        $response = $this->actingAs($review->user)
+            ->from("/reviews/{$review->id}/edit")
+            ->put("/reviews/{$review->id}", $values);
 
         $expectedReview = [
             'id' => $review->id,
@@ -258,12 +280,14 @@ class ReviewControllerTest extends TestCase
      */
     public function test_destroy_redirects_reviewer_to_book(): void
     {
-        $review = Review::factory()->create();
+        $review = Review::factory()
+            ->create();
         // ほかのレビューは消えないことを確かめるため、消さないレビューを1件用意する。
         $otherReview = Review::factory()
             ->create();
 
-        $response = $this->actingAs($review->user)->delete("/reviews/{$review->id}");
+        $response = $this->actingAs($review->user)
+            ->delete("/reviews/{$review->id}");
 
         $deletedReview = [
             'id' => $review->id,
@@ -285,10 +309,13 @@ class ReviewControllerTest extends TestCase
      */
     public function test_destroy_forbids_other_user(): void
     {
-        $review = Review::factory()->create();
-        $otherUser = User::factory()->create();
+        $review = Review::factory()
+            ->create();
+        $otherUser = User::factory()
+            ->create();
 
-        $response = $this->actingAs($otherUser)->delete("/reviews/{$review->id}");
+        $response = $this->actingAs($otherUser)
+            ->delete("/reviews/{$review->id}");
 
         $remainingReview = [
             'id' => $review->id,

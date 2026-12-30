@@ -23,7 +23,9 @@ class ReviewLikeControllerTest extends TestCase
     {
         [$liker, $review] = $this->prepareLikerAndReview();
 
-        $response = $this->actingAs($liker)->from("/books/{$review->book_id}")->post("/reviews/{$review->id}/like");
+        $response = $this->actingAs($liker)
+            ->from("/books/{$review->book_id}")
+            ->post("/reviews/{$review->id}/like");
 
         $response->assertStatus(302);
         $response->assertRedirect("/books/{$review->book_id}");
@@ -38,9 +40,12 @@ class ReviewLikeControllerTest extends TestCase
     public function test_toggle_removes_like_with_message(): void
     {
         [$liker, $review] = $this->prepareLikerAndReview();
-        $review->likedByUsers()->attach($liker->id);
+        $review->likedByUsers()
+            ->attach($liker->id);
 
-        $response = $this->actingAs($liker)->from("/books/{$review->book_id}")->post("/reviews/{$review->id}/like");
+        $response = $this->actingAs($liker)
+            ->from("/books/{$review->book_id}")
+            ->post("/reviews/{$review->id}/like");
 
         $response->assertStatus(302);
         $response->assertRedirect("/books/{$review->book_id}");
@@ -62,7 +67,9 @@ class ReviewLikeControllerTest extends TestCase
             ->shouldReceive('toggle')
             ->andThrow(new QueryException('mysql', 'insert into `review_likes`', [], $previous));
 
-        $response = $this->actingAs($liker)->from("/books/{$review->book_id}")->post("/reviews/{$review->id}/like");
+        $response = $this->actingAs($liker)
+            ->from("/books/{$review->book_id}")
+            ->post("/reviews/{$review->id}/like");
 
         $response->assertNotFound();
         $response->assertSee('ページが見つからないため、書籍一覧から探し直してください。');

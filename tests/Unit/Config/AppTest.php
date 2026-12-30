@@ -15,7 +15,8 @@ class AppTest extends TestCase
      */
     public function test_timezone_is_asia_tokyo(): void
     {
-        $timezone = now()->getTimezone()->getName();
+        $timezone = now()->getTimezone()
+            ->getName();
 
         $this->assertSame('Asia/Tokyo', $timezone);
     }

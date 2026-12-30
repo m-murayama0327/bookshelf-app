@@ -73,7 +73,8 @@ class User extends Authenticatable
     public function favoriteBooks(): BelongsToMany
     {
         // Laravel が名前から決める `book_user` ではなく要件で決まった `favorites` のテーブルを使うため、中間のテーブルの名前を渡す。
-        return $this->belongsToMany(Book::class, 'favorites')->withTimestamps();
+        return $this->belongsToMany(Book::class, 'favorites')
+            ->withTimestamps();
     }
 
     /**

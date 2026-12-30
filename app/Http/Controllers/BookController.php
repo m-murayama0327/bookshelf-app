@@ -89,7 +89,8 @@ class BookController extends Controller
             throw ValidationException::withMessages($errors);
         }
 
-        return redirect()->route('books.show', $book)->with('success', '書籍を登録しました。');
+        return redirect()->route('books.show', $book)
+            ->with('success', '書籍を登録しました。');
     }
 
     /**
@@ -169,7 +170,8 @@ class BookController extends Controller
             throw ValidationException::withMessages($errors);
         }
 
-        return redirect()->route('books.show', $book)->with('success', '書籍を更新しました。');
+        return redirect()->route('books.show', $book)
+            ->with('success', '書籍を更新しました。');
     }
 
     /**
@@ -185,6 +187,7 @@ class BookController extends Controller
         // ジャンルの紐付け、レビュー、お気に入りは、外部キーの決まりで書籍と一緒に消えるので、ここでは書籍だけを消す。
         $book->delete();
 
-        return redirect()->route('books.index')->with('success', '書籍を削除しました。');
+        return redirect()->route('books.index')
+            ->with('success', '書籍を削除しました。');
     }
 }

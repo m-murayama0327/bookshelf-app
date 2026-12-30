@@ -10,9 +10,7 @@ class Genre extends Model
 {
     use HasFactory;
 
-    protected $fillable = [
-        'name',
-    ];
+    protected $fillable = ['name'];
 
     /**
      * ジャンルに紐付く書籍を返す。
@@ -31,6 +29,7 @@ class Genre extends Model
      */
     public function hasBooks(): bool
     {
-        return $this->books()->exists();
+        return $this->books()
+            ->exists();
     }
 }

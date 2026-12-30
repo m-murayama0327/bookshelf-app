@@ -23,13 +23,19 @@ class GenreControllerTest extends TestCase
      */
     public function test_index_shows_genres_with_books_count(): void
     {
-        $member = User::factory()->create();
+        $member = User::factory()
+            ->create();
         // 書籍の数をジャンルごとに数えることを確かめるため、書籍が紐付かないジャンルも作る。
-        [$genreWithBook, $genreWithoutBook] = Genre::factory()->count(2)->create();
-        Book::factory()->hasAttached($genreWithBook)->create();
+        [$genreWithBook, $genreWithoutBook] = Genre::factory()
+            ->count(2)
+            ->create();
+        Book::factory()
+            ->hasAttached($genreWithBook)
+            ->create();
         DB::enableQueryLog();
 
-        $response = $this->actingAs($member)->get('/genres');
+        $response = $this->actingAs($member)
+            ->get('/genres');
         $queries = DB::getQueryLog();
 
         $response->assertOk();
@@ -53,9 +59,11 @@ class GenreControllerTest extends TestCase
      */
     public function test_create_shows_form(): void
     {
-        $member = User::factory()->create();
+        $member = User::factory()
+            ->create();
 
-        $response = $this->actingAs($member)->get('/genres/create');
+        $response = $this->actingAs($member)
+            ->get('/genres/create');
 
         $response->assertOk();
         $response->assertViewIs('genres.create');
@@ -68,10 +76,12 @@ class GenreControllerTest extends TestCase
      */
     public function test_store_creates_genre(): void
     {
-        $member = User::factory()->create();
+        $member = User::factory()
+            ->create();
         $values = $this->prepareValues();
 
-        $response = $this->actingAs($member)->post('/genres', $values);
+        $response = $this->actingAs($member)
+            ->post('/genres', $values);
 
         $expectedGenre = [
             'name' => '小説',
@@ -89,13 +99,16 @@ class GenreControllerTest extends TestCase
      */
     public function test_store_rejects_invalid_values(): void
     {
-        $member = User::factory()->create();
+        $member = User::factory()
+            ->create();
         $overrides = [
             'name' => '',
         ];
         $values = $this->prepareValues($overrides);
 
-        $response = $this->actingAs($member)->from('/genres/create')->post('/genres', $values);
+        $response = $this->actingAs($member)
+            ->from('/genres/create')
+            ->post('/genres', $values);
 
         $response->assertStatus(302);
         $response->assertRedirect('/genres/create');
@@ -109,7 +122,8 @@ class GenreControllerTest extends TestCase
      */
     public function test_store_returns_name_error_on_unique_violation(): void
     {
-        $member = User::factory()->create();
+        $member = User::factory()
+            ->create();
         $values = $this->prepareValues();
         // 同時に送られた2回目の登録をテストで起こせないので、入力チェックの後、ジャンルを保存する直前に同じ名前のジャンルを入れる。
         $addSameNameGenre = function (Genre $genre) {
@@ -122,7 +136,9 @@ class GenreControllerTest extends TestCase
         };
         Genre::creating($addSameNameGenre);
 
-        $response = $this->actingAs($member)->from('/genres/create')->post('/genres', $values);
+        $response = $this->actingAs($member)
+            ->from('/genres/create')
+            ->post('/genres', $values);
 
         $expectedErrors = [
             'name' => 'このジャンル名はすでに登録されているため、別のジャンル名を入力してください。',
@@ -138,10 +154,12 @@ class GenreControllerTest extends TestCase
      */
     public function test_show_passes_all_books_when_ten_exist(): void
     {
-        $member = User::factory()->create();
+        $member = User::factory()
+            ->create();
         [$openedGenre, $booksByDay] = $this->prepareGenreAndBooks();
 
-        $response = $this->actingAs($member)->get("/genres/{$openedGenre->id}");
+        $response = $this->actingAs($member)
+            ->get("/genres/{$openedGenre->id}");
 
         $shownGenre = $response->viewData('genre');
         $expectedBookIds = $booksByDay->sortKeysDesc()
@@ -163,10 +181,12 @@ class GenreControllerTest extends TestCase
      */
     public function test_show_passes_ten_books_when_eleven_exist(): void
     {
-        $member = User::factory()->create();
+        $member = User::factory()
+            ->create();
         [$openedGenre, $booksByDay] = $this->prepareGenreAndBooks(11);
 
-        $response = $this->actingAs($member)->get("/genres/{$openedGenre->id}");
+        $response = $this->actingAs($member)
+            ->get("/genres/{$openedGenre->id}");
 
         $oldestBook = $booksByDay[1];
         $response->assertOk();
@@ -184,10 +204,12 @@ class GenreControllerTest extends TestCase
      */
     public function test_show_excludes_books_of_other_genres(): void
     {
-        $member = User::factory()->create();
+        $member = User::factory()
+            ->create();
         [$openedGenre] = $this->prepareGenreAndBooks(isLinkedToOpenedGenre: false);
 
-        $response = $this->actingAs($member)->get("/genres/{$openedGenre->id}");
+        $response = $this->actingAs($member)
+            ->get("/genres/{$openedGenre->id}");
 
         $response->assertOk();
         $response->assertViewIs('genres.show');
@@ -201,10 +223,13 @@ class GenreControllerTest extends TestCase
      */
     public function test_edit_passes_genre(): void
     {
-        $member = User::factory()->create();
-        $genre = Genre::factory()->create();
+        $member = User::factory()
+            ->create();
+        $genre = Genre::factory()
+            ->create();
 
-        $response = $this->actingAs($member)->get("/genres/{$genre->id}/edit");
+        $response = $this->actingAs($member)
+            ->get("/genres/{$genre->id}/edit");
 
         $response->assertOk();
         $response->assertViewIs('genres.edit');
@@ -218,7 +243,8 @@ class GenreControllerTest extends TestCase
      */
     public function test_update_renames_genre(): void
     {
-        $member = User::factory()->create();
+        $member = User::factory()
+            ->create();
         $genreValues = [
             'name' => '小説',
         ];
@@ -229,7 +255,8 @@ class GenreControllerTest extends TestCase
         ];
         $values = $this->prepareValues($overrides);
 
-        $response = $this->actingAs($member)->put("/genres/{$genre->id}", $values);
+        $response = $this->actingAs($member)
+            ->put("/genres/{$genre->id}", $values);
 
         $expectedGenre = [
             'id' => $genre->id,
@@ -248,7 +275,8 @@ class GenreControllerTest extends TestCase
      */
     public function test_update_rejects_invalid_values(): void
     {
-        $member = User::factory()->create();
+        $member = User::factory()
+            ->create();
         $genreValues = [
             'name' => '小説',
         ];
@@ -259,7 +287,9 @@ class GenreControllerTest extends TestCase
         ];
         $values = $this->prepareValues($overrides);
 
-        $response = $this->actingAs($member)->from("/genres/{$genre->id}/edit")->put("/genres/{$genre->id}", $values);
+        $response = $this->actingAs($member)
+            ->from("/genres/{$genre->id}/edit")
+            ->put("/genres/{$genre->id}", $values);
 
         $expectedGenre = [
             'id' => $genre->id,
@@ -277,7 +307,8 @@ class GenreControllerTest extends TestCase
      */
     public function test_update_returns_name_error_on_unique_violation(): void
     {
-        $member = User::factory()->create();
+        $member = User::factory()
+            ->create();
         $genreValues = [
             'name' => '小説',
         ];
@@ -298,7 +329,9 @@ class GenreControllerTest extends TestCase
         };
         Genre::updating($addSameNameGenre);
 
-        $response = $this->actingAs($member)->from("/genres/{$genre->id}/edit")->put("/genres/{$genre->id}", $values);
+        $response = $this->actingAs($member)
+            ->from("/genres/{$genre->id}/edit")
+            ->put("/genres/{$genre->id}", $values);
 
         $expectedErrors = [
             'name' => 'このジャンル名はすでに登録されているため、別のジャンル名を入力してください。',
@@ -314,13 +347,16 @@ class GenreControllerTest extends TestCase
      */
     public function test_destroy_deletes_genre_without_books(): void
     {
-        $member = User::factory()->create();
-        $genre = Genre::factory()->create();
+        $member = User::factory()
+            ->create();
+        $genre = Genre::factory()
+            ->create();
         // ほかのジャンルは消えないことを確かめるため、消さないジャンルを1件用意する。
         $otherGenre = Genre::factory()
             ->create();
 
-        $response = $this->actingAs($member)->delete("/genres/{$genre->id}");
+        $response = $this->actingAs($member)
+            ->delete("/genres/{$genre->id}");
 
         $deletedGenre = [
             'id' => $genre->id,
@@ -342,11 +378,16 @@ class GenreControllerTest extends TestCase
      */
     public function test_destroy_keeps_genre_with_books(): void
     {
-        $member = User::factory()->create();
-        $genre = Genre::factory()->create();
-        Book::factory()->hasAttached($genre)->create();
+        $member = User::factory()
+            ->create();
+        $genre = Genre::factory()
+            ->create();
+        Book::factory()
+            ->hasAttached($genre)
+            ->create();
 
-        $response = $this->actingAs($member)->delete("/genres/{$genre->id}");
+        $response = $this->actingAs($member)
+            ->delete("/genres/{$genre->id}");
 
         $remainingGenre = [
             'id' => $genre->id,
@@ -364,15 +405,19 @@ class GenreControllerTest extends TestCase
      */
     public function test_destroy_keeps_genre_on_foreign_key_violation(): void
     {
-        $member = User::factory()->create();
-        $genre = Genre::factory()->create();
-        $book = Book::factory()->create();
+        $member = User::factory()
+            ->create();
+        $genre = Genre::factory()
+            ->create();
+        $book = Book::factory()
+            ->create();
         // 同時に送られた書籍の紐付けをテストで起こせないので、書籍が紐付いていないとアプリが確かめた後、ジャンルを消す直前に書籍を紐付ける。
         $attachBook = fn (Genre $deletingGenre) => $book->genres()
             ->attach($deletingGenre->id);
         Genre::deleting($attachBook);
 
-        $response = $this->actingAs($member)->delete("/genres/{$genre->id}");
+        $response = $this->actingAs($member)
+            ->delete("/genres/{$genre->id}");
 
         $remainingGenre = [
             'id' => $genre->id,
@@ -430,7 +475,9 @@ class GenreControllerTest extends TestCase
      */
     private function prepareGenreAndBooks(int $bookCount = 10, bool $isLinkedToOpenedGenre = true): array
     {
-        [$openedGenre, $otherGenre] = Genre::factory()->count(2)->create();
+        [$openedGenre, $otherGenre] = Genre::factory()
+            ->count(2)
+            ->create();
         $linkedGenre = $isLinkedToOpenedGenre ? $openedGenre : $otherGenre;
         $createBookOnDay = function (int $day) use ($linkedGenre) {
             $bookValues = [

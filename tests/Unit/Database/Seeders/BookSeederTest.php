@@ -28,7 +28,8 @@ class BookSeederTest extends TestCase
 
         $this->seed(BookSeeder::class);
 
-        $firstUser = User::orderBy('id')->first();
+        $firstUser = User::orderBy('id')
+            ->first();
         $iAmACat = [
             'title' => '吾輩は猫である',
             'author' => '夏目漱石',
@@ -134,7 +135,8 @@ class BookSeederTest extends TestCase
     {
         $this->seed([UserSeeder::class, GenreSeeder::class]);
         $this->seed(BookSeeder::class);
-        $bookGenreCountAfterFirstRun = DB::table('book_genre')->count();
+        $bookGenreCountAfterFirstRun = DB::table('book_genre')
+            ->count();
         $error = null;
 
         try {

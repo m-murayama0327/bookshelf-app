@@ -67,7 +67,8 @@ class ReviewLikeSeederTest extends TestCase
             'user_id' => $userId,
             'review_id' => $reviewId,
         ];
-        DB::table('review_likes')->insert($row);
+        DB::table('review_likes')
+            ->insert($row);
 
         $this->seed(ReviewLikeSeeder::class);
 

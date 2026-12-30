@@ -20,7 +20,8 @@ class UserTest extends TestCase
      */
     public function test_books_returns_registered_books(): void
     {
-        $user = User::factory()->create();
+        $user = User::factory()
+            ->create();
         // 会員と書籍の番号が同じだと、`books()` が2つを取り違えても気づけないため、違う番号にする。
         $bookValues = [
             'user_id' => $user->id,
@@ -43,7 +44,9 @@ class UserTest extends TestCase
      */
     public function test_books_excludes_other_users_books(): void
     {
-        [$user, $owner] = User::factory()->count(2)->create();
+        [$user, $owner] = User::factory()
+            ->count(2)
+            ->create();
         $bookValues = [
             'user_id' => $owner->id,
         ];
@@ -64,7 +67,8 @@ class UserTest extends TestCase
      */
     public function test_reviews_returns_written_reviews(): void
     {
-        $user = User::factory()->create();
+        $user = User::factory()
+            ->create();
         // 会員と書籍の番号が同じだと、`reviews()` が2つを取り違えても気づけないため、違う番号にする。
         $bookValues = [
             'user_id' => $user->id,
@@ -94,7 +98,9 @@ class UserTest extends TestCase
      */
     public function test_reviews_excludes_other_users_reviews(): void
     {
-        [$user, $owner] = User::factory()->count(2)->create();
+        [$user, $owner] = User::factory()
+            ->count(2)
+            ->create();
         $bookValues = [
             'user_id' => $owner->id,
         ];
@@ -121,7 +127,8 @@ class UserTest extends TestCase
      */
     public function test_favorite_books_returns_favorited_books(): void
     {
-        $user = User::factory()->create();
+        $user = User::factory()
+            ->create();
         // 会員と書籍の番号が同じだと、`favoriteBooks()` が2つを取り違えても気づけないため、違う番号にする。
         $bookValues = [
             'user_id' => $user->id,
@@ -154,7 +161,9 @@ class UserTest extends TestCase
      */
     public function test_favorite_books_excludes_other_users_favorites(): void
     {
-        [$user, $owner] = User::factory()->count(2)->create();
+        [$user, $owner] = User::factory()
+            ->count(2)
+            ->create();
         $bookValues = [
             'user_id' => $owner->id,
         ];
@@ -182,7 +191,9 @@ class UserTest extends TestCase
     public function test_liked_reviews_returns_liked_reviews(): void
     {
         // `likedReviews()` が書いたレビューではなくいいねしたレビューを返すことを確かめるため、いいねする会員とレビューを書く会員を別にする。
-        [$user, $owner] = User::factory()->count(2)->create();
+        [$user, $owner] = User::factory()
+            ->count(2)
+            ->create();
         $bookValues = [
             'user_id' => $owner->id,
         ];
@@ -218,7 +229,9 @@ class UserTest extends TestCase
      */
     public function test_liked_reviews_excludes_other_users_likes(): void
     {
-        [$user, $liker] = User::factory()->count(2)->create();
+        [$user, $liker] = User::factory()
+            ->count(2)
+            ->create();
         $bookValues = [
             'user_id' => $user->id,
         ];

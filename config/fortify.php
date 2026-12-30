@@ -149,8 +149,6 @@ return [
     */
 
     // 要件で使う認証の機能は会員登録だけなので、使わない機能の URL を開けたままにしないように、会員登録だけを有効にする。
-    'features' => [
-        Features::registration(),
-    ],
+    'features' => [Features::registration()],
 
 ];

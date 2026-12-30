@@ -46,10 +46,12 @@ class WebTest extends TestCase
      */
     public function test_member_reaches_books_store(): void
     {
-        $owner = User::factory()->create();
+        $owner = User::factory()
+            ->create();
         $values = $this->prepareValues();
 
-        $response = $this->actingAs($owner)->post('/books', $values);
+        $response = $this->actingAs($owner)
+            ->post('/books', $values);
 
         $this->assertDatabaseCount('books', 1);
         $book = Book::first();
@@ -78,9 +80,11 @@ class WebTest extends TestCase
      */
     public function test_member_reaches_books_create(): void
     {
-        $member = User::factory()->create();
+        $member = User::factory()
+            ->create();
 
-        $response = $this->actingAs($member)->get('/books/create');
+        $response = $this->actingAs($member)
+            ->get('/books/create');
 
         $response->assertOk();
         $response->assertViewIs('books.create');
@@ -125,7 +129,8 @@ class WebTest extends TestCase
         ];
         [$book, $values] = $this->prepareBookAndValues($overrides);
 
-        $response = $this->actingAs($book->user)->put("/books/{$book->id}", $values);
+        $response = $this->actingAs($book->user)
+            ->put("/books/{$book->id}", $values);
 
         $response->assertRedirect("/books/{$book->id}");
     }
@@ -161,7 +166,8 @@ class WebTest extends TestCase
     {
         $book = $this->prepareOwnedBook();
 
-        $response = $this->actingAs($book->user)->delete("/books/{$book->id}");
+        $response = $this->actingAs($book->user)
+            ->delete("/books/{$book->id}");
 
         $response->assertRedirect('/books');
     }
@@ -193,7 +199,8 @@ class WebTest extends TestCase
     {
         $book = $this->prepareOwnedBook();
 
-        $response = $this->actingAs($book->user)->get("/books/{$book->id}/edit");
+        $response = $this->actingAs($book->user)
+            ->get("/books/{$book->id}/edit");
 
         $response->assertOk();
         $response->assertViewIs('books.edit');
@@ -255,8 +262,10 @@ class WebTest extends TestCase
      */
     public function test_member_reaches_reviews_store(): void
     {
-        $reviewer = User::factory()->create();
-        $book = Book::factory()->create();
+        $reviewer = User::factory()
+            ->create();
+        $book = Book::factory()
+            ->create();
         $values = [
             'rating' => 4,
             'comment' => '面白かった',
@@ -275,7 +284,8 @@ class WebTest extends TestCase
      */
     public function test_guest_cannot_reach_reviews_store(): void
     {
-        $book = Book::factory()->create();
+        $book = Book::factory()
+            ->create();
         $values = [
             'rating' => 4,
             'comment' => '面白かった',
@@ -323,9 +333,11 @@ class WebTest extends TestCase
      */
     public function test_member_reaches_genres_index(): void
     {
-        $member = User::factory()->create();
+        $member = User::factory()
+            ->create();
 
-        $response = $this->actingAs($member)->get('/genres');
+        $response = $this->actingAs($member)
+            ->get('/genres');
 
         $response->assertOk();
         $response->assertViewIs('genres.index');
@@ -350,7 +362,8 @@ class WebTest extends TestCase
      */
     public function test_member_reaches_genres_store(): void
     {
-        $member = User::factory()->create();
+        $member = User::factory()
+            ->create();
         $values = [
             'name' => '小説',
         ];
@@ -385,9 +398,11 @@ class WebTest extends TestCase
      */
     public function test_member_reaches_genres_create(): void
     {
-        $member = User::factory()->create();
+        $member = User::factory()
+            ->create();
 
-        $response = $this->actingAs($member)->get('/genres/create');
+        $response = $this->actingAs($member)
+            ->get('/genres/create');
 
         $response->assertOk();
         $response->assertViewIs('genres.create');
@@ -412,10 +427,13 @@ class WebTest extends TestCase
      */
     public function test_member_reaches_genres_show(): void
     {
-        $member = User::factory()->create();
-        $genre = Genre::factory()->create();
+        $member = User::factory()
+            ->create();
+        $genre = Genre::factory()
+            ->create();
 
-        $response = $this->actingAs($member)->get("/genres/{$genre->id}");
+        $response = $this->actingAs($member)
+            ->get("/genres/{$genre->id}");
 
         $response->assertOk();
         $response->assertViewIs('genres.show');
@@ -428,7 +446,8 @@ class WebTest extends TestCase
      */
     public function test_guest_cannot_reach_genres_show(): void
     {
-        $genre = Genre::factory()->create();
+        $genre = Genre::factory()
+            ->create();
 
         $response = $this->get("/genres/{$genre->id}");
 
@@ -442,7 +461,8 @@ class WebTest extends TestCase
      */
     public function test_member_reaches_genres_update(): void
     {
-        $member = User::factory()->create();
+        $member = User::factory()
+            ->create();
         $genreValues = [
             'name' => '小説',
         ];
@@ -491,10 +511,13 @@ class WebTest extends TestCase
      */
     public function test_member_reaches_genres_destroy(): void
     {
-        $member = User::factory()->create();
-        $genre = Genre::factory()->create();
+        $member = User::factory()
+            ->create();
+        $genre = Genre::factory()
+            ->create();
 
-        $response = $this->actingAs($member)->delete("/genres/{$genre->id}");
+        $response = $this->actingAs($member)
+            ->delete("/genres/{$genre->id}");
 
         $response->assertRedirect('/genres');
     }
@@ -506,7 +529,8 @@ class WebTest extends TestCase
      */
     public function test_guest_cannot_reach_genres_destroy(): void
     {
-        $genre = Genre::factory()->create();
+        $genre = Genre::factory()
+            ->create();
 
         $response = $this->delete("/genres/{$genre->id}");
 
@@ -524,10 +548,13 @@ class WebTest extends TestCase
      */
     public function test_member_reaches_genres_edit(): void
     {
-        $member = User::factory()->create();
-        $genre = Genre::factory()->create();
+        $member = User::factory()
+            ->create();
+        $genre = Genre::factory()
+            ->create();
 
-        $response = $this->actingAs($member)->get("/genres/{$genre->id}/edit");
+        $response = $this->actingAs($member)
+            ->get("/genres/{$genre->id}/edit");
 
         $response->assertOk();
         $response->assertViewIs('genres.edit');
@@ -540,7 +567,8 @@ class WebTest extends TestCase
      */
     public function test_guest_cannot_reach_genres_edit(): void
     {
-        $genre = Genre::factory()->create();
+        $genre = Genre::factory()
+            ->create();
 
         $response = $this->get("/genres/{$genre->id}/edit");
 
@@ -617,9 +645,11 @@ class WebTest extends TestCase
      */
     public function test_member_reaches_reviews_destroy(): void
     {
-        $review = Review::factory()->create();
+        $review = Review::factory()
+            ->create();
 
-        $response = $this->actingAs($review->user)->delete("/reviews/{$review->id}");
+        $response = $this->actingAs($review->user)
+            ->delete("/reviews/{$review->id}");
 
         $response->assertRedirect("/books/{$review->book_id}");
     }
@@ -631,7 +661,8 @@ class WebTest extends TestCase
      */
     public function test_guest_cannot_reach_reviews_destroy(): void
     {
-        $review = Review::factory()->create();
+        $review = Review::factory()
+            ->create();
 
         $response = $this->delete("/reviews/{$review->id}");
 
@@ -649,9 +680,11 @@ class WebTest extends TestCase
      */
     public function test_member_reaches_reviews_edit(): void
     {
-        $review = Review::factory()->create();
+        $review = Review::factory()
+            ->create();
 
-        $response = $this->actingAs($review->user)->get("/reviews/{$review->id}/edit");
+        $response = $this->actingAs($review->user)
+            ->get("/reviews/{$review->id}/edit");
 
         $response->assertOk();
         $response->assertViewIs('reviews.edit');
@@ -664,7 +697,8 @@ class WebTest extends TestCase
      */
     public function test_guest_cannot_reach_reviews_edit(): void
     {
-        $review = Review::factory()->create();
+        $review = Review::factory()
+            ->create();
 
         $response = $this->get("/reviews/{$review->id}/edit");
 
@@ -678,10 +712,14 @@ class WebTest extends TestCase
      */
     public function test_member_reaches_reviews_like(): void
     {
-        $liker = User::factory()->create();
-        $review = Review::factory()->create();
+        $liker = User::factory()
+            ->create();
+        $review = Review::factory()
+            ->create();
 
-        $response = $this->actingAs($liker)->from("/books/{$review->book_id}")->post("/reviews/{$review->id}/like");
+        $response = $this->actingAs($liker)
+            ->from("/books/{$review->book_id}")
+            ->post("/reviews/{$review->id}/like");
 
         $response->assertRedirect("/books/{$review->book_id}");
     }
@@ -693,7 +731,8 @@ class WebTest extends TestCase
      */
     public function test_guest_cannot_reach_reviews_like(): void
     {
-        $review = Review::factory()->create();
+        $review = Review::factory()
+            ->create();
 
         $response = $this->post("/reviews/{$review->id}/like");
 

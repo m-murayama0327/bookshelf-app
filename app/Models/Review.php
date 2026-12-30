@@ -11,10 +11,7 @@ class Review extends Model
 {
     use HasFactory;
 
-    protected $fillable = [
-        'rating',
-        'comment',
-    ];
+    protected $fillable = ['rating', 'comment'];
 
     /**
      * レビューを書いた会員を返す。

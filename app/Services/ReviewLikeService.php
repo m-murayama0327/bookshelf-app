@@ -25,13 +25,15 @@ class ReviewLikeService
             ->exists();
 
         if ($isLiked) {
-            $user->likedReviews()->detach($review->id);
+            $user->likedReviews()
+                ->detach($review->id);
 
             return false;
         }
 
         try {
-            $user->likedReviews()->attach($review->id);
+            $user->likedReviews()
+                ->attach($review->id);
         } catch (UniqueConstraintViolationException) {
             // いいねがないと確かめた後、足す前に同じいいねが足されても、レビューにいいねは付いているので、追加できたものとして扱う。
         }

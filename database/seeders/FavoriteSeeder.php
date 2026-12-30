@@ -31,7 +31,8 @@ class FavoriteSeeder extends Seeder
         ];
 
         // 会員と書籍の番号はデータベースに入れた順で変わるため、会員をメールアドレスで、書籍を ISBN で探す。
-        $usersByEmail = User::all()->keyBy('email');
+        $usersByEmail = User::all()
+            ->keyBy('email');
         $bookIdsByIsbn = Book::pluck('id', 'isbn');
 
         $addFavorites = function (array $isbns, string $email) use ($usersByEmail, $bookIdsByIsbn) {

@@ -114,11 +114,15 @@ class BookControllerTest extends TestCase
      */
     public function test_create_shows_form_with_genres(): void
     {
-        $member = User::factory()->create();
-        $genres = Genre::factory()->count(2)->create();
+        $member = User::factory()
+            ->create();
+        $genres = Genre::factory()
+            ->count(2)
+            ->create();
         DB::enableQueryLog();
 
-        $response = $this->actingAs($member)->get('/books/create');
+        $response = $this->actingAs($member)
+            ->get('/books/create');
         $queries = DB::getQueryLog();
 
         $genreIds = $genres->pluck('id')
@@ -141,10 +145,12 @@ class BookControllerTest extends TestCase
      */
     public function test_store_sets_logged_in_user_as_owner(): void
     {
-        $owner = User::factory()->create();
+        $owner = User::factory()
+            ->create();
         $values = $this->prepareValues();
 
-        $response = $this->actingAs($owner)->post('/books', $values);
+        $response = $this->actingAs($owner)
+            ->post('/books', $values);
 
         $this->assertDatabaseCount('books', 1);
         $book = Book::first();
@@ -161,13 +167,16 @@ class BookControllerTest extends TestCase
      */
     public function test_store_rejects_invalid_values(): void
     {
-        $member = User::factory()->create();
+        $member = User::factory()
+            ->create();
         $overrides = [
             'title' => '',
         ];
         $values = $this->prepareValues($overrides);
 
-        $response = $this->actingAs($member)->from('/books/create')->post('/books', $values);
+        $response = $this->actingAs($member)
+            ->from('/books/create')
+            ->post('/books', $values);
 
         $response->assertStatus(302);
         $response->assertRedirect('/books/create');
@@ -181,14 +190,17 @@ class BookControllerTest extends TestCase
      */
     public function test_store_returns_isbn_error_on_unique_violation(): void
     {
-        $member = User::factory()->create();
+        $member = User::factory()
+            ->create();
         $values = $this->prepareValues();
         // 同時に送られた2回目の登録をテストで起こせないので、データベースに拒まれたときと同じ例外を `BookService` に投げさせる。
         $this->mock(BookService::class)
             ->shouldReceive('create')
             ->andThrow(new UniqueConstraintViolationException('mysql', 'insert into books', [], new Exception('Duplicate entry')));
 
-        $response = $this->actingAs($member)->from('/books/create')->post('/books', $values);
+        $response = $this->actingAs($member)
+            ->from('/books/create')
+            ->post('/books', $values);
 
         $expectedErrors = [
             'isbn' => 'このISBNはすでに登録されているため、別のISBNを入力してください。',
@@ -256,8 +268,10 @@ class BookControllerTest extends TestCase
     {
         $book = Book::factory()
             ->create();
-        $genre = Genre::factory()->create();
-        $book->genres()->attach($genre);
+        $genre = Genre::factory()
+            ->create();
+        $book->genres()
+            ->attach($genre);
         // レビューの投稿者といいねを先にまとめて読んでいることを確かめるため、レビューを2件書く。
         // 1件だけだと、投稿者やいいねを読み忘れても `AppServiceProvider` の設定のエラーにならず、気づけない。
         $reviewValues = [
@@ -297,10 +311,13 @@ class BookControllerTest extends TestCase
     public function test_edit_shows_form_to_owner(): void
     {
         $book = $this->prepareOwnedBook();
-        $genres = Genre::factory()->count(2)->create();
+        $genres = Genre::factory()
+            ->count(2)
+            ->create();
         DB::enableQueryLog();
 
-        $response = $this->actingAs($book->user)->get("/books/{$book->id}/edit");
+        $response = $this->actingAs($book->user)
+            ->get("/books/{$book->id}/edit");
         $queries = DB::getQueryLog();
 
         $genreIds = $genres->pluck('id')
@@ -325,9 +342,11 @@ class BookControllerTest extends TestCase
     public function test_edit_forbids_other_user(): void
     {
         $book = $this->prepareOwnedBook();
-        $otherUser = User::factory()->create();
+        $otherUser = User::factory()
+            ->create();
 
-        $response = $this->actingAs($otherUser)->get("/books/{$book->id}/edit");
+        $response = $this->actingAs($otherUser)
+            ->get("/books/{$book->id}/edit");
 
         $response->assertForbidden();
     }
@@ -344,7 +363,8 @@ class BookControllerTest extends TestCase
         ];
         [$book, $values] = $this->prepareBookAndValues($overrides);
 
-        $response = $this->actingAs($book->user)->put("/books/{$book->id}", $values);
+        $response = $this->actingAs($book->user)
+            ->put("/books/{$book->id}", $values);
 
         $response->assertStatus(302);
         $response->assertRedirect("/books/{$book->id}");
@@ -362,9 +382,11 @@ class BookControllerTest extends TestCase
             'title' => '坊っちゃん',
         ];
         [$book, $values] = $this->prepareBookAndValues($overrides);
-        $otherUser = User::factory()->create();
+        $otherUser = User::factory()
+            ->create();
 
-        $response = $this->actingAs($otherUser)->put("/books/{$book->id}", $values);
+        $response = $this->actingAs($otherUser)
+            ->put("/books/{$book->id}", $values);
 
         $expectedBook = [
             'id' => $book->id,
@@ -386,7 +408,9 @@ class BookControllerTest extends TestCase
         ];
         [$book, $values] = $this->prepareBookAndValues($overrides);
 
-        $response = $this->actingAs($book->user)->from("/books/{$book->id}/edit")->put("/books/{$book->id}", $values);
+        $response = $this->actingAs($book->user)
+            ->from("/books/{$book->id}/edit")
+            ->put("/books/{$book->id}", $values);
 
         $expectedBook = [
             'id' => $book->id,
@@ -410,7 +434,9 @@ class BookControllerTest extends TestCase
             ->shouldReceive('update')
             ->andThrow(new UniqueConstraintViolationException('mysql', 'update books', [], new Exception('Duplicate entry')));
 
-        $response = $this->actingAs($book->user)->from("/books/{$book->id}/edit")->put("/books/{$book->id}", $values);
+        $response = $this->actingAs($book->user)
+            ->from("/books/{$book->id}/edit")
+            ->put("/books/{$book->id}", $values);
 
         $expectedErrors = [
             'isbn' => 'このISBNはすでに登録されているため、別のISBNを入力してください。',
@@ -477,7 +503,9 @@ class BookControllerTest extends TestCase
         $otherBook = Book::factory()
             ->create();
 
-        $response = $this->actingAs($book->user)->from("/books/{$book->id}")->delete("/books/{$book->id}");
+        $response = $this->actingAs($book->user)
+            ->from("/books/{$book->id}")
+            ->delete("/books/{$book->id}");
 
         $deletedBook = [
             'id' => $book->id,
@@ -500,9 +528,11 @@ class BookControllerTest extends TestCase
     public function test_destroy_forbids_other_user(): void
     {
         $book = $this->prepareBookWithGenre();
-        $otherUser = User::factory()->create();
+        $otherUser = User::factory()
+            ->create();
 
-        $response = $this->actingAs($otherUser)->delete("/books/{$book->id}");
+        $response = $this->actingAs($otherUser)
+            ->delete("/books/{$book->id}");
 
         $remainingBook = [
             'id' => $book->id,

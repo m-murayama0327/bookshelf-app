@@ -35,7 +35,8 @@ class BookPolicyTest extends TestCase
     public function test_update_denies_other_user(): void
     {
         $book = $this->prepareOwnedBook();
-        $otherUser = User::factory()->create();
+        $otherUser = User::factory()
+            ->create();
         $policy = new BookPolicy;
 
         $isAllowed = $policy->update($otherUser, $book);
@@ -66,7 +67,8 @@ class BookPolicyTest extends TestCase
     public function test_delete_denies_other_user(): void
     {
         $book = $this->prepareOwnedBook();
-        $otherUser = User::factory()->create();
+        $otherUser = User::factory()
+            ->create();
         $policy = new BookPolicy;
 
         $isAllowed = $policy->delete($otherUser, $book);

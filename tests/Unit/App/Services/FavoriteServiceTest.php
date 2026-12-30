@@ -137,7 +137,6 @@ class FavoriteServiceTest extends TestCase
             }
         };
         DB::beforeExecuting($insertSameFavoriteOnce);
-
         $error = null;
 
         try {

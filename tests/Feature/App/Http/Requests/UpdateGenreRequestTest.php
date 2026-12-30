@@ -49,7 +49,8 @@ class UpdateGenreRequestTest extends TestCase
     public function test_other_genres_name_gets_name_error(): void
     {
         [, $values] = $this->prepareGenreAndValues();
-        $genre = Genre::factory()->create();
+        $genre = Genre::factory()
+            ->create();
 
         $rejectingRules = $this->rejectingRules($genre, $values);
 

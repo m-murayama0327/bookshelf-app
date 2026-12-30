@@ -17,7 +17,8 @@ class ReviewLikeSeeder extends Seeder
     public function run(): void
     {
         $emails = ['yamada@example.com', 'suzuki@example.com', 'tanaka@example.com', 'sato@example.com', 'takahashi@example.com'];
-        $userIdsByEmail = User::whereIn('email', $emails)->pluck('id', 'email');
+        $userIdsByEmail = User::whereIn('email', $emails)
+            ->pluck('id', 'email');
         $userIds = collect($emails)->map(fn (string $email) => $userIdsByEmail[$email]);
         $reviews = Review::orderBy('id')
             ->get();

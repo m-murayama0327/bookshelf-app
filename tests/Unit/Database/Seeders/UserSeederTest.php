@@ -47,7 +47,8 @@ class UserSeederTest extends TestCase
             ->get(['name', 'email'])
             ->toArray();
         $this->assertSame($expectedUsers, $users);
-        User::all()->each(fn (User $user) => $this->assertTrue(Hash::check('password', $user->password)));
+        User::all()
+            ->each(fn (User $user) => $this->assertTrue(Hash::check('password', $user->password)));
     }
 
     /**

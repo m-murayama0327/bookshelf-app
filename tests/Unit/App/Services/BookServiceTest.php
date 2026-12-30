@@ -24,7 +24,8 @@ class BookServiceTest extends TestCase
      */
     public function test_create_creates_book_with_genre(): void
     {
-        $owner = User::factory()->create();
+        $owner = User::factory()
+            ->create();
         $values = $this->prepareValues();
         $service = new BookService;
 
@@ -56,7 +57,8 @@ class BookServiceTest extends TestCase
      */
     public function test_create_rolls_back_book_when_genre_is_missing(): void
     {
-        $owner = User::factory()->create();
+        $owner = User::factory()
+            ->create();
         $values = $this->prepareValues(hasSelectedGenre: false);
         $service = new BookService;
         $exception = null;
@@ -210,7 +212,8 @@ class BookServiceTest extends TestCase
      */
     public function test_update_keeps_owner_when_user_id_is_sent(): void
     {
-        $otherUser = User::factory()->create();
+        $otherUser = User::factory()
+            ->create();
         $overrides = [
             'user_id' => $otherUser->id,
         ];
@@ -272,7 +275,8 @@ class BookServiceTest extends TestCase
         ];
         $book = Book::factory()
             ->create($bookValues);
-        $book->genres()->attach($genre);
+        $book->genres()
+            ->attach($genre);
         $validValues = [
             'title' => '吾輩は猫である',
             'author' => '夏目漱石',

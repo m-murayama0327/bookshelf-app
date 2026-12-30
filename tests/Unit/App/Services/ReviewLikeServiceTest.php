@@ -43,7 +43,8 @@ class ReviewLikeServiceTest extends TestCase
     public function test_toggle_removes_like(): void
     {
         [$liker, $review] = $this->prepareLikerAndReview();
-        $review->likedByUsers()->attach($liker->id);
+        $review->likedByUsers()
+            ->attach($liker->id);
         $service = new ReviewLikeService;
 
         $isAdded = $service->toggle($liker, $review);
@@ -64,8 +65,10 @@ class ReviewLikeServiceTest extends TestCase
     public function test_toggle_adds_when_other_review_is_liked(): void
     {
         [$liker, $review] = $this->prepareLikerAndReview();
-        $otherReview = Review::factory()->create();
-        $otherReview->likedByUsers()->attach($liker->id);
+        $otherReview = Review::factory()
+            ->create();
+        $otherReview->likedByUsers()
+            ->attach($liker->id);
         $service = new ReviewLikeService;
 
         $isAdded = $service->toggle($liker, $review);
@@ -91,8 +94,10 @@ class ReviewLikeServiceTest extends TestCase
     public function test_toggle_adds_when_other_user_likes_same_review(): void
     {
         [$liker, $review] = $this->prepareLikerAndReview();
-        $otherUser = User::factory()->create();
-        $review->likedByUsers()->attach($otherUser->id);
+        $otherUser = User::factory()
+            ->create();
+        $review->likedByUsers()
+            ->attach($otherUser->id);
         $service = new ReviewLikeService;
 
         $isAdded = $service->toggle($liker, $review);
@@ -132,7 +137,6 @@ class ReviewLikeServiceTest extends TestCase
             }
         };
         DB::beforeExecuting($insertSameLikeOnce);
-
         $error = null;
 
         try {
@@ -163,7 +167,8 @@ class ReviewLikeServiceTest extends TestCase
         // 同時に送られたレビューの削除をテストで起こせないので、いいねの行を保存する直前にレビューを消す。
         $deleteReviewBeforeInsert = function (string $query) use ($review) {
             if (str_starts_with($query, 'insert into `review_likes`')) {
-                Review::whereKey($review->id)->delete();
+                Review::whereKey($review->id)
+                    ->delete();
             }
         };
         DB::beforeExecuting($deleteReviewBeforeInsert);

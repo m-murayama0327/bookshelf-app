@@ -27,7 +27,9 @@ class GenreController extends Controller
     public function index(): View
     {
         // データベースは並べ方を指定しない行の順を決めないため、開くたびに同じ並びになるようにジャンルを番号の小さい順に並べる。
-        $genres = Genre::withCount('books')->orderBy('id')->get();
+        $genres = Genre::withCount('books')
+            ->orderBy('id')
+            ->get();
         $viewData = [
             'genres' => $genres,
         ];
@@ -66,7 +68,8 @@ class GenreController extends Controller
             throw ValidationException::withMessages($errors);
         }
 
-        return redirect()->route('genres.index')->with('success', 'ジャンルを登録しました。');
+        return redirect()->route('genres.index')
+            ->with('success', 'ジャンルを登録しました。');
     }
 
     /**
@@ -78,7 +81,10 @@ class GenreController extends Controller
     public function show(Genre $genre): View
     {
         // 画面が書籍ごとにジャンルの名前を出すので、書籍ごとに読み直さないように書籍のジャンルを先にまとめて読む。
-        $books = $genre->books()->with('genres')->latestFirst()->paginate(self::PER_PAGE);
+        $books = $genre->books()
+            ->with('genres')
+            ->latestFirst()
+            ->paginate(self::PER_PAGE);
         $viewData = [
             'genre' => $genre,
             'books' => $books,
@@ -124,7 +130,8 @@ class GenreController extends Controller
             throw ValidationException::withMessages($errors);
         }
 
-        return redirect()->route('genres.index')->with('success', 'ジャンルを更新しました。');
+        return redirect()->route('genres.index')
+            ->with('success', 'ジャンルを更新しました。');
     }
 
     /**
@@ -138,7 +145,8 @@ class GenreController extends Controller
     public function destroy(Genre $genre): RedirectResponse
     {
         if ($genre->hasBooks()) {
-            return redirect()->route('genres.index')->with('error', self::BOOKS_LINKED_MESSAGE);
+            return redirect()->route('genres.index')
+                ->with('error', self::BOOKS_LINKED_MESSAGE);
         }
 
         try {
@@ -150,9 +158,11 @@ class GenreController extends Controller
             }
 
             // 書籍が紐付いていないと確かめた後、消す前に書籍が紐付いても 500 のエラーの画面にしないため、紐付いているときと同じ文言でジャンル一覧に戻す。
-            return redirect()->route('genres.index')->with('error', self::BOOKS_LINKED_MESSAGE);
+            return redirect()->route('genres.index')
+                ->with('error', self::BOOKS_LINKED_MESSAGE);
         }
 
-        return redirect()->route('genres.index')->with('success', 'ジャンルを削除しました。');
+        return redirect()->route('genres.index')
+            ->with('success', 'ジャンルを削除しました。');
     }
 }

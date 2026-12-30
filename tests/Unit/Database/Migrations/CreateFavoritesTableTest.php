@@ -26,9 +26,12 @@ class CreateFavoritesTableTest extends TestCase
         $error = null;
 
         try {
-            DB::table('favorites')->insert($row);
-            User::where('id', $otherUser->id)->delete();
-            Book::where('id', $otherBook->id)->delete();
+            DB::table('favorites')
+                ->insert($row);
+            User::where('id', $otherUser->id)
+                ->delete();
+            Book::where('id', $otherBook->id)
+                ->delete();
         } catch (Throwable $caught) {
             $error = $caught->getMessage();
         }
@@ -61,7 +64,8 @@ class CreateFavoritesTableTest extends TestCase
         $error = null;
 
         try {
-            Book::where('id', $row['book_id'])->delete();
+            Book::where('id', $row['book_id'])
+                ->delete();
         } catch (Throwable $caught) {
             $error = $caught->getMessage();
         }
@@ -89,7 +93,8 @@ class CreateFavoritesTableTest extends TestCase
         $exception = null;
 
         try {
-            DB::table('favorites')->insert($row);
+            DB::table('favorites')
+                ->insert($row);
         } catch (Throwable $caught) {
             $exception = $caught;
         }
@@ -113,7 +118,8 @@ class CreateFavoritesTableTest extends TestCase
         $exception = null;
 
         try {
-            DB::table('favorites')->insert($row);
+            DB::table('favorites')
+                ->insert($row);
         } catch (Throwable $caught) {
             $exception = $caught;
         }
@@ -133,11 +139,13 @@ class CreateFavoritesTableTest extends TestCase
     public function test_duplicate_user_book_pair_is_rejected(): void
     {
         [$row] = $this->prepareRow();
-        DB::table('favorites')->insert($row);
+        DB::table('favorites')
+            ->insert($row);
         $exception = null;
 
         try {
-            DB::table('favorites')->insert($row);
+            DB::table('favorites')
+                ->insert($row);
         } catch (Throwable $caught) {
             $exception = $caught;
         }
@@ -157,11 +165,13 @@ class CreateFavoritesTableTest extends TestCase
     public function test_user_with_favorites_cannot_be_deleted(): void
     {
         [$row] = $this->prepareRow();
-        DB::table('favorites')->insert($row);
+        DB::table('favorites')
+            ->insert($row);
         $exception = null;
 
         try {
-            User::where('id', $row['user_id'])->delete();
+            User::where('id', $row['user_id'])
+                ->delete();
         } catch (Throwable $caught) {
             $exception = $caught;
         }
@@ -189,7 +199,8 @@ class CreateFavoritesTableTest extends TestCase
         $exception = null;
 
         try {
-            DB::table('favorites')->insert($row);
+            DB::table('favorites')
+                ->insert($row);
         } catch (Throwable $caught) {
             $exception = $caught;
         }
@@ -215,7 +226,8 @@ class CreateFavoritesTableTest extends TestCase
         $exception = null;
 
         try {
-            DB::table('favorites')->insert($row);
+            DB::table('favorites')
+                ->insert($row);
         } catch (Throwable $caught) {
             $exception = $caught;
         }

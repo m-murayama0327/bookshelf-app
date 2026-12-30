@@ -22,8 +22,10 @@ class BookService
     public function create(User $owner, array $values): Book
     {
         $createBook = function () use ($owner, $values) {
-            $book = $owner->books()->create($values);
-            $book->genres()->attach($values['genres']);
+            $book = $owner->books()
+                ->create($values);
+            $book->genres()
+                ->attach($values['genres']);
 
             return $book;
         };
@@ -50,7 +52,8 @@ class BookService
                 ->findOrFail($book->id);
 
             $book->update($values);
-            $book->genres()->sync($values['genres']);
+            $book->genres()
+                ->sync($values['genres']);
 
             return $book;
         };

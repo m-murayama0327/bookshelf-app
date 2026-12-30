@@ -15,7 +15,8 @@ return new class extends Migration
     {
         $defineColumns = function (Blueprint $table) {
             $table->id();
-            $table->string('name')->unique();
+            $table->string('name')
+                ->unique();
             $table->timestamps();
         };
 

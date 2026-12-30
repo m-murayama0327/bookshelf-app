@@ -26,7 +26,8 @@ class CreateBooksTableTest extends TestCase
 
         try {
             Book::insert($row);
-            User::where('id', $otherUser->id)->delete();
+            User::where('id', $otherUser->id)
+                ->delete();
         } catch (Throwable $caught) {
             $error = $caught->getMessage();
         }
@@ -96,7 +97,8 @@ class CreateBooksTableTest extends TestCase
         $exception = null;
 
         try {
-            User::where('id', $row['user_id'])->delete();
+            User::where('id', $row['user_id'])
+                ->delete();
         } catch (Throwable $caught) {
             $exception = $caught;
         }

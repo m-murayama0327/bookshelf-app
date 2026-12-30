@@ -54,7 +54,8 @@ class FavoriteSeederTest extends TestCase
             'user_id' => $userId,
             'book_id' => $bookId,
         ];
-        DB::table('favorites')->insert($row);
+        DB::table('favorites')
+            ->insert($row);
 
         $this->seed(FavoriteSeeder::class);
 

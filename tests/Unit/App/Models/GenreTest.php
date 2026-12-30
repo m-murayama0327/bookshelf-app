@@ -19,7 +19,9 @@ class GenreTest extends TestCase
      */
     public function test_name_is_mass_assigned(): void
     {
-        $values = ['name' => '小説'];
+        $values = [
+            'name' => '小説',
+        ];
 
         $genre = new Genre($values);
 
@@ -33,7 +35,8 @@ class GenreTest extends TestCase
      */
     public function test_books_returns_attached_books(): void
     {
-        $genre = Genre::factory()->create();
+        $genre = Genre::factory()
+            ->create();
         // ジャンルと書籍の番号が同じだと、`books()` が2つを取り違えても気づけないため、違う番号にする。
         $bookValues = [
             'id' => $genre->id + 1,
@@ -64,7 +67,9 @@ class GenreTest extends TestCase
     {
         $book = Book::factory()
             ->create();
-        [$genre, $otherGenre] = Genre::factory()->count(2)->create();
+        [$genre, $otherGenre] = Genre::factory()
+            ->count(2)
+            ->create();
         $bookGenre = [
             'book_id' => $book->id,
             'genre_id' => $otherGenre->id,
@@ -86,7 +91,8 @@ class GenreTest extends TestCase
      */
     public function test_has_books_returns_true_with_one_book(): void
     {
-        $genre = Genre::factory()->create();
+        $genre = Genre::factory()
+            ->create();
         $book = Book::factory()
             ->create();
         $bookGenre = [
@@ -110,7 +116,9 @@ class GenreTest extends TestCase
     {
         $book = Book::factory()
             ->create();
-        [$genre, $otherGenre] = Genre::factory()->count(2)->create();
+        [$genre, $otherGenre] = Genre::factory()
+            ->count(2)
+            ->create();
         $bookGenre = [
             'book_id' => $book->id,
             'genre_id' => $otherGenre->id,

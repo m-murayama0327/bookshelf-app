@@ -14,8 +14,12 @@ return new class extends Migration
     public function up(): void
     {
         $defineColumns = function (Blueprint $table) {
-            $table->foreignId('book_id')->constrained()->cascadeOnDelete();
-            $table->foreignId('genre_id')->constrained()->restrictOnDelete();
+            $table->foreignId('book_id')
+                ->constrained()
+                ->cascadeOnDelete();
+            $table->foreignId('genre_id')
+                ->constrained()
+                ->restrictOnDelete();
             $table->primary(['book_id', 'genre_id']);
         };
 

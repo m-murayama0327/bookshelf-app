@@ -29,8 +29,10 @@ class ReviewController extends Controller
     public function store(StoreReviewRequest $request, Book $book): RedirectResponse
     {
         try {
-            $review = $book->reviews()->make($request->validated());
-            $review->user()->associate($request->user());
+            $review = $book->reviews()
+                ->make($request->validated());
+            $review->user()
+                ->associate($request->user());
             $review->save();
         } catch (UniqueConstraintViolationException) {
             // 同じ会員の同じ書籍の2件目は一意の制約で止まるので、500 のエラーの画面にせず書籍詳細の画面に戻す。
@@ -50,7 +52,8 @@ class ReviewController extends Controller
             abort(404);
         }
 
-        return redirect()->route('books.show', $book)->with('success', 'レビューを投稿しました。');
+        return redirect()->route('books.show', $book)
+            ->with('success', 'レビューを投稿しました。');
     }
 
     /**
@@ -83,7 +86,8 @@ class ReviewController extends Controller
 
         $review->update($request->validated());
 
-        return redirect()->route('books.show', $review->book_id)->with('success', 'レビューを更新しました。');
+        return redirect()->route('books.show', $review->book_id)
+            ->with('success', 'レビューを更新しました。');
     }
 
     /**
@@ -99,6 +103,7 @@ class ReviewController extends Controller
         // いいねは、外部キーの決まりでレビューと一緒に消えるので、ここではレビューだけを消す。
         $review->delete();
 
-        return redirect()->route('books.show', $review->book_id)->with('success', 'レビューを削除しました。');
+        return redirect()->route('books.show', $review->book_id)
+            ->with('success', 'レビューを削除しました。');
     }
 }

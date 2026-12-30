@@ -47,7 +47,9 @@ class BookTest extends TestCase
      */
     public function test_user_id_is_not_mass_assigned(): void
     {
-        $values = ['user_id' => 2];
+        $values = [
+            'user_id' => 2,
+        ];
 
         $book = new Book($values);
 
@@ -62,7 +64,10 @@ class BookTest extends TestCase
     public function test_user_returns_registering_user(): void
     {
         // `user()` が最初に作った会員ではなく登録者を返すことを確かめるため、登録者より先にほかの会員を1人作る。
-        $owner = User::factory()->count(2)->create()->last();
+        $owner = User::factory()
+            ->count(2)
+            ->create()
+            ->last();
         $bookValues = [
             'user_id' => $owner->id,
         ];
@@ -129,7 +134,8 @@ class BookTest extends TestCase
         [$book, $otherBook] = Book::factory()
             ->count(2)
             ->create();
-        $genre = Genre::factory()->create();
+        $genre = Genre::factory()
+            ->create();
         $bookGenre = [
             'book_id' => $otherBook->id,
             'genre_id' => $genre->id,
@@ -151,7 +157,8 @@ class BookTest extends TestCase
      */
     public function test_reviews_returns_book_reviews(): void
     {
-        $owner = User::factory()->create();
+        $owner = User::factory()
+            ->create();
         // 書籍とその登録者の番号が同じだと、`reviews()` が2つを取り違えても気づけないため、違う番号にする。
         $bookValues = [
             'user_id' => $owner->id,
@@ -159,7 +166,8 @@ class BookTest extends TestCase
         ];
         $book = Book::factory()
             ->create($bookValues);
-        $otherReviewer = User::factory()->create();
+        $otherReviewer = User::factory()
+            ->create();
         $smallerIdReviewValues = [
             'user_id' => $owner->id,
             'book_id' => $book->id,
@@ -233,7 +241,8 @@ class BookTest extends TestCase
         $oldestBook = Book::factory()
             ->create($oldestBookValues);
 
-        $books = Book::latestFirst()->get();
+        $books = Book::latestFirst()
+            ->get();
 
         $bookIds = $books->pluck('id')
             ->all();
@@ -254,7 +263,8 @@ class BookTest extends TestCase
             ->count(2)
             ->create($bookValues);
 
-        $books = Book::latestFirst()->get();
+        $books = Book::latestFirst()
+            ->get();
 
         $bookIds = $books->pluck('id')
             ->all();

@@ -20,7 +20,10 @@ class ReviewTest extends TestCase
      */
     public function test_fillable_keys_are_mass_assigned(): void
     {
-        $values = ['rating' => 5, 'comment' => '猫の目から見た人間の姿がおかしくて、何度も笑いました。'];
+        $values = [
+            'rating' => 5,
+            'comment' => '猫の目から見た人間の姿がおかしくて、何度も笑いました。',
+        ];
 
         $review = new Review($values);
 
@@ -35,7 +38,10 @@ class ReviewTest extends TestCase
      */
     public function test_guarded_keys_are_not_mass_assigned(): void
     {
-        $values = ['user_id' => 2, 'book_id' => 3];
+        $values = [
+            'user_id' => 2,
+            'book_id' => 3,
+        ];
 
         $review = new Review($values);
 
@@ -51,7 +57,9 @@ class ReviewTest extends TestCase
     public function test_user_returns_review_author(): void
     {
         // `user()` が最初に作った会員ではなくレビューを書いた会員を返すことを確かめるため、レビューを書く会員より先にほかの会員を1人作る。
-        [$owner, $reviewer] = User::factory()->count(2)->create();
+        [$owner, $reviewer] = User::factory()
+            ->count(2)
+            ->create();
         // レビューを書く会員と書籍の番号が同じだと、`user()` が2つを取り違えても気づけないため、違う番号にする。
         $bookValues = [
             'user_id' => $owner->id,
@@ -78,7 +86,8 @@ class ReviewTest extends TestCase
      */
     public function test_book_returns_reviewed_book(): void
     {
-        $owner = User::factory()->create();
+        $owner = User::factory()
+            ->create();
         // `book()` が最初に作った書籍ではなくレビューのある書籍を返すことを確かめるため、レビューのない書籍を先に1冊作る。
         $firstBookValues = [
             'user_id' => $owner->id,
@@ -113,7 +122,9 @@ class ReviewTest extends TestCase
     public function test_liked_by_users_returns_liking_users(): void
     {
         // `likedByUsers()` がレビューを書いた会員ではなくいいねした会員を返すことを確かめるため、いいねする会員とレビューを書く会員を別にする。
-        [$owner, $liker] = User::factory()->count(2)->create();
+        [$owner, $liker] = User::factory()
+            ->count(2)
+            ->create();
         $bookValues = [
             'user_id' => $owner->id,
         ];
@@ -149,7 +160,9 @@ class ReviewTest extends TestCase
      */
     public function test_liked_by_users_excludes_other_reviews_likes(): void
     {
-        [$owner, $reviewer] = User::factory()->count(2)->create();
+        [$owner, $reviewer] = User::factory()
+            ->count(2)
+            ->create();
         $bookValues = [
             'user_id' => $owner->id,
         ];

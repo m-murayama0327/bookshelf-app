@@ -235,7 +235,7 @@ class CreateFavoritesTableTest extends TestCase
     public function test_down_drops_table(): void
     {
         $migration = require database_path('migrations/2026_12_22_011440_create_favorites_table.php');
-        // 消したテーブルはテストの後に自動では戻らないため、テストの後にテーブルを作り直す。
+        // 消したテーブルは `RefreshDatabase` では元に戻らないため、テストの後にテーブルを作り直す。
         $recreateTable = fn () => $migration->up();
         $this->beforeApplicationDestroyed($recreateTable);
 
@@ -245,18 +245,18 @@ class CreateFavoritesTableTest extends TestCase
     }
 
     /**
-     * 会員と書籍を2件ずつ入れ、1件目の会員と書籍の番号を入れた `favorites` の1行に渡した値を上書きして、2件目の会員と書籍と一緒に返す。
+     * 会員と書籍を2件ずつ作り、1件目の番号で `favorites` の1行の値を用意し、渡した値で上書きして、2件目の会員と書籍と一緒に返す。
      *
      * @param  array<string, mixed>  $overrides  決まりを全部守った1行から変えるカラムと値の組
-     * @return array{0: array<string, mixed>, 1: User, 2: Book} `favorites` に入れる1行のカラムと値の組と、`favorites` の行のない会員と書籍
+     * @return array{0: array<string, mixed>, 1: User, 2: Book} `favorites` に入れる1行の値、お気に入りのない会員、お気に入りにされていない書籍
      */
     private function prepareRow(array $overrides = []): array
     {
         [$favoritingUser, $otherUser] = User::factory()
             ->count(2)
             ->create();
-        // マイグレーションの誤りでお気に入りのある会員を消せるようになったらテストが失敗するようにするため、書籍はほかの会員のものにする。
-        // 同じ会員のものにすると、書籍の外部キーで会員を消せず、誤りに気づけない。
+        // お気に入りのある会員は消せないことを確かめるため、書籍はほかの会員のものにする。
+        // お気に入りに足した会員の書籍にすると、書籍の外部キーでも会員を消せなくなり、お気に入りの外部キーが働いているかを確かめられない。
         [$book, $otherBook] = Book::factory()
             ->count(2)
             ->create();

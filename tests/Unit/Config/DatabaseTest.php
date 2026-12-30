@@ -8,7 +8,7 @@ use Tests\TestCase;
 class DatabaseTest extends TestCase
 {
     /**
-     * `config/database.php` の `connections.mysql.options` で、SSL の証明書の設定の定数を `Mysql::ATTR_SSL_CA` にしたことを確かめる。
+     * `config/database.php` の `connections.mysql.options` が SSL の証明書の設定に `Mysql::ATTR_SSL_CA` の定数を使っていることを確かめる。
      *
      * @return void 返す値はない
      */
@@ -16,7 +16,7 @@ class DatabaseTest extends TestCase
     {
         $_SERVER['MYSQL_ATTR_SSL_CA'] = '/etc/ssl/certs/ca.pem';
         $deprecations = [];
-        // 非推奨の警告：PHPUnit は非推奨の警告ではテストを落とさないため、出た警告の文を集めて、確かめの行で警告がなかったことを見る。
+        // 非推奨の警告：PHPUnit は非推奨の警告が出てもテストを失敗にしないため、出た警告の文を集めて、検証の行で警告がなかったことを確かめる。
         $collectDeprecation = function (int $level, string $message) use (&$deprecations): bool {
             $deprecations[] = $message;
 

@@ -235,7 +235,7 @@ class CreateReviewLikesTableTest extends TestCase
     public function test_down_drops_table(): void
     {
         $migration = require database_path('migrations/2026_12_22_011448_create_review_likes_table.php');
-        // 消したテーブルはテストの後に自動では戻らないため、テストの後にテーブルを作り直す。
+        // 消したテーブルは `RefreshDatabase` では元に戻らないため、テストの後にテーブルを作り直す。
         $recreateTable = fn () => $migration->up();
         $this->beforeApplicationDestroyed($recreateTable);
 
@@ -245,18 +245,18 @@ class CreateReviewLikesTableTest extends TestCase
     }
 
     /**
-     * 会員とレビューを2件ずつ入れ、1件目の会員とレビューの番号を入れた `review_likes` の1行に渡した値を上書きして、2件目の会員とレビューと一緒に返す。
+     * 会員とレビューを2件ずつ作り、1件目の番号で `review_likes` の1行の値を用意し、渡した値で上書きして、2件目の会員とレビューと一緒に返す。
      *
      * @param  array<string, mixed>  $overrides  決まりを全部守った1行から変えるカラムと値の組
-     * @return array{0: array<string, mixed>, 1: User, 2: Review} `review_likes` に入れる1行のカラムと値の組と、`review_likes` の行のない会員とレビュー
+     * @return array{0: array<string, mixed>, 1: User, 2: Review} `review_likes` に入れる1行の値、いいねしていない会員、いいねされていないレビュー
      */
     private function prepareRow(array $overrides = []): array
     {
         [$liker, $otherUser] = User::factory()
             ->count(2)
             ->create();
-        // マイグレーションの誤りでいいねのある会員を消せるようになったらテストが失敗するようにするため、レビューはほかの会員のものにする。
-        // 同じ会員のものにすると、レビューの外部キーで会員を消せず、誤りに気づけない。
+        // いいねのある会員は消せないことを確かめるため、レビューはほかの会員のものにする。
+        // いいねした会員のレビューにすると、レビューの外部キーでも会員を消せなくなり、いいねの外部キーが働いているかを確かめられない。
         [$review, $otherReview] = Review::factory()
             ->count(2)
             ->create();

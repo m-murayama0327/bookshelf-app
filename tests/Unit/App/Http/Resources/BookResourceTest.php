@@ -86,7 +86,7 @@ class BookResourceTest extends TestCase
     {
         $createdBook = Book::factory()
             ->create();
-        // レビューを1件だけ `ReviewResource` で変えて返す誤りがあると、もう1件が入らずにテストが落ちるため、レビューを2件書く。
+        // レビューが全部返ることを確かめるため、レビューを2件書く。
         Review::factory()
             ->count(2)
             ->for($createdBook)
@@ -111,7 +111,7 @@ class BookResourceTest extends TestCase
     {
         $createdBook = Book::factory()
             ->create();
-        // `(float)` で `null` を `0.0` に変える誤りがあると平均評価が `0.0` になってテストが落ちるため、レビューのない書籍を読む。
+        // 平均評価が `0.0` に変わらず `null` のまま返ることを確かめるため、レビューのない書籍を読む。
         $book = Book::with('genres')
             ->withRatingSummary()
             ->findOrFail($createdBook->id);

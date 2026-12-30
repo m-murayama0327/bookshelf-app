@@ -10,10 +10,7 @@ use Illuminate\Support\Facades\DB;
 class BookSeeder extends Seeder
 {
     /**
-     * 要件で決まった11冊の書籍を、最初の会員が登録した書籍として入れ、書籍ごとに要件で決まったジャンルを紐付ける。
-     *
-     * 何度動かしても同じ書籍が2冊にならないように、ISBN で探して、なければ作る。
-     * 何度動かしても同じ紐付けが2つにならないように、ジャンルは今の紐付けを要件のジャンルに置き換える形で紐付ける。
+     * 要件で決まった書籍を入れ、書籍ごとに要件で決まったジャンルを紐付ける。
      *
      * @return void 返す値はない
      */
@@ -125,8 +122,10 @@ class BookSeeder extends Seeder
             $genreIds = $genreIdsByName->only($book['genres'])
                 ->values();
             $user->books()
+                // 何度動かしても同じ書籍が2冊にならないように、ISBN で探して、なければ作る。
                 ->firstOrCreate($isbnValues, $otherValues)
                 ->genres()
+                // 何度動かしても同じ紐付けが2つにならないように、今の紐付けを要件のジャンルに置き換える。
                 ->sync($genreIds);
         };
 

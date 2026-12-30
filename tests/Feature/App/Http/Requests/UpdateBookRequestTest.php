@@ -15,7 +15,7 @@ class UpdateBookRequestTest extends TestCase
     use RefreshDatabase;
 
     /**
-     * `authorize()` が `true` を返すことを確かめる。
+     * `authorize()` を呼ぶと、書籍の更新を送ってよいという答えを返すことを確かめる。
      *
      * @return void 返す値はない
      */
@@ -29,7 +29,7 @@ class UpdateBookRequestTest extends TestCase
     }
 
     /**
-     * 書籍を自分の ISBN のまま更新すると、`rules()` のどの規則でも止まらないことを確かめる。
+     * 書籍の ISBN を変えずに更新すると、`rules()` のどの規則でも止まらないことを確かめる。
      *
      * @return void 返す値はない
      */
@@ -43,7 +43,7 @@ class UpdateBookRequestTest extends TestCase
     }
 
     /**
-     * 書籍の ISBN をほかの書籍と同じものに変えると、`isbn` が `unique` で止まることを確かめる。
+     * 書籍の ISBN をほかの書籍と同じものに変えると、`isbn` が `rules()` の `unique` で止まることを確かめる。
      *
      * @return void 返す値はない
      */
@@ -62,7 +62,7 @@ class UpdateBookRequestTest extends TestCase
     }
 
     /**
-     * タイトルが空だと、`title` が `required` で止まることを確かめる。
+     * タイトルが空だと、`title` が `rules()` の `required` で止まることを確かめる。
      *
      * @return void 返す値はない
      */
@@ -79,7 +79,7 @@ class UpdateBookRequestTest extends TestCase
     }
 
     /**
-     * タイトルが上限より1文字長いと、`title` が `max` で止まることを確かめる。
+     * タイトルが上限より1文字長いと、`title` が `rules()` の `max` で止まることを確かめる。
      *
      * @return void 返す値はない
      */
@@ -96,7 +96,7 @@ class UpdateBookRequestTest extends TestCase
     }
 
     /**
-     * タイトルが配列だと、`title` が `string` で止まることを確かめる。
+     * タイトルが配列だと、`title` が `rules()` の `string` で止まることを確かめる。
      *
      * @return void 返す値はない
      */
@@ -113,7 +113,7 @@ class UpdateBookRequestTest extends TestCase
     }
 
     /**
-     * `messages()` が `bookMessages()` の文言を返すことを確かめる。
+     * `messages()` を呼ぶと、`bookMessages()` の文言を返すことを確かめる。
      *
      * @return void 返す値はない
      */
@@ -123,15 +123,15 @@ class UpdateBookRequestTest extends TestCase
 
         $messages = $request->messages();
 
-        // 文言の中身は `ValidatesBookTest` で確かめるので、ここでは `bookMessages()` の文言のうちの1つが入っているかで、返し忘れを見分ける。
+        // 文言の中身は `ValidatesBookTest` で確かめるので、ここでは `bookMessages()` の文言のうち1つだけを見て、返し忘れていないかを確かめる。
         $this->assertSame('タイトルを入力してください。', $messages['title.required'] ?? null);
     }
 
     /**
-     * 更新する書籍と、その書籍の更新で送る値を作って返す。
+     * 更新する書籍とその書籍の更新で送る値を作って返す。
      *
      * @param  array<string, mixed>  $overrides  規則を全部守った値から変える入力項目と値の組
-     * @return array{0: Book, 1: array<string, mixed>} 更新する書籍と、書籍の更新で送る値
+     * @return array{0: Book, 1: array<string, mixed>} 更新する書籍とその更新で送る値
      */
     private function prepareBookAndValues(array $overrides = []): array
     {
@@ -161,17 +161,17 @@ class UpdateBookRequestTest extends TestCase
      * 渡された書籍を更新する場面の `rules()` の規則で値を確かめ、止まった入力項目ごとに止めた規則の名前を返す。
      *
      * @param  Book  $book  更新する書籍
-     * @param  array<string, mixed>  $values  確かめる送る値
-     * @return array<string, array<int, string>> 止まった入力項目と、止めた規則の名前の一覧
+     * @param  array<string, mixed>  $values  規則に合うかを確かめる値
+     * @return array<string, array<int, string>> 値を止めた規則の名前の一覧（キーは止まった入力項目の名前）
      */
     private function rejectingRules(Book $book, array $values): array
     {
         $request = UpdateBookRequest::create("/books/{$book->id}", 'PUT');
-        // 画面から送ったときと同じく `$this->route('book')` で更新する書籍の番号を読めるように、`/books/{book}` のルートと突き合わせた結果を渡す。
+        // 画面から送ったときと同じく `$this->route('book')` で更新する書籍の番号を読めるように、`/books/{book}` のルートをリクエストに結び付ける。
         $request->setRouteResolver(fn () => (new Route('PUT', '/books/{book}', []))->bind($request));
 
         $validator = Validator::make($values, $request->rules());
-        // `failed()` は確かめを動かした後でないと空を返すので、結果を使わずに先に確かめを動かす。
+        // `failed()` は入力チェックを動かす前だと空を返すので、先に `fails()` で入力チェックを動かす。
         $validator->fails();
 
         return collect($validator->failed())->map(fn (array $rules) => array_keys($rules))

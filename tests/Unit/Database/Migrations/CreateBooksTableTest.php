@@ -111,7 +111,7 @@ class CreateBooksTableTest extends TestCase
     }
 
     /**
-     * 1文字が4バイトの文字（「𠮷」など）だけで10000文字にした `description` の行が入ることを確かめる。
+     * 1文字のバイト数がいちばん大きい文字だけで上限の文字数にした `description` の行が入ることを確かめる。
      *
      * @return void 返す値はない
      */
@@ -135,7 +135,7 @@ class CreateBooksTableTest extends TestCase
     }
 
     /**
-     * `https://example.com/` の後を1文字が4バイトの文字で埋めて2048文字にした `image_url` の行が入ることを確かめる。
+     * 1文字のバイト数がいちばん大きい文字を使って上限の文字数にした `image_url` の行が入ることを確かめる。
      *
      * @return void 返す値はない
      */
@@ -286,12 +286,12 @@ class CreateBooksTableTest extends TestCase
     public function test_down_drops_table(): void
     {
         $migration = require database_path('migrations/2026_12_22_011414_create_books_table.php');
-        // ほかのテーブルの行が `books` の行の番号を使っていてそのままでは消せないため、使っているかの確かめを一時的に止めてから消す。
+        // ほかのテーブルの外部キーが `books` を指していて、MySQL がそのままでは `books` を消させないため、外部キーの制約を一時的に止めてから消す。
         Schema::disableForeignKeyConstraints();
-        // 消したテーブルはテストの後に自動では戻らないため、テストの後にテーブルを作り直す。
+        // 消したテーブルは `RefreshDatabase` では元に戻らないため、テストの後にテーブルを作り直す。
         $recreateTable = function () use ($migration) {
             $migration->up();
-            // 確かめを止めたままでは後のテストで外部キーが働かないため、テストの後に確かめを元に戻す。
+            // 外部キーの制約を止めたままでは後のテストで制約が働かないため、テストの後に制約を元に戻す。
             Schema::enableForeignKeyConstraints();
         };
         $this->beforeApplicationDestroyed($recreateTable);
@@ -302,10 +302,10 @@ class CreateBooksTableTest extends TestCase
     }
 
     /**
-     * 会員を2件入れ、1件目の会員の番号を入れた `books` の1行に渡した値を上書きして、2件目の会員と一緒に返す。
+     * 会員を2人作り、1人目の番号で `books` の1行の値を用意し、渡した値で上書きして、2人目の会員と一緒に返す。
      *
      * @param  array<string, mixed>  $overrides  決まりを全部守った1行から変えるカラムと値の組
-     * @return array{0: array<string, mixed>, 1: User} `books` に入れる1行のカラムと値の組と、書籍を登録していない会員
+     * @return array{0: array<string, mixed>, 1: User} `books` に入れる1行の値と書籍を登録していない会員
      */
     private function prepareRow(array $overrides = []): array
     {
@@ -314,12 +314,12 @@ class CreateBooksTableTest extends TestCase
             ->create();
         $validValues = [
             'user_id' => $owner->id,
-            // 上限の長さでも入ることを基準の行で試すため、`title` と `author` を上限の255文字にする。
+            // 上限ちょうどの長さでも保存できることを確かめるため、`title` と `author` を255文字にする。
             'title' => str_repeat('あ', 255),
             'author' => str_repeat('い', 255),
             'isbn' => '9784101010014',
             'published_date' => '2026-12-11',
-            // 空にできるカラムが空でも入ることを基準の行で試すため、`description` と `image_url` を空にする。
+            // 値がなくても保存できることを確かめるため、`description` と `image_url` を `null` にする。
             'description' => null,
             'image_url' => null,
         ];

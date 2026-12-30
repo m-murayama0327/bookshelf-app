@@ -27,7 +27,7 @@ class GenreResourceTest extends TestCase
         Book::factory()
             ->hasAttached($createdGenre)
             ->create();
-        // ジャンルの値を全部返す誤りがあると `books_count` が入ってテストが落ちるため、紐付く書籍の数を付けて読む。
+        // 番号と名前だけが返ることを確かめるため、返さない値の `books_count` も付けて読む。
         $genre = Genre::withCount('books')
             ->findOrFail($createdGenre->id);
 

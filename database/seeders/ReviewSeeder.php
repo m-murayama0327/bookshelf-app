@@ -11,10 +11,7 @@ use Illuminate\Support\Facades\DB;
 class ReviewSeeder extends Seeder
 {
     /**
-     * 会員と書籍の初期データに、書籍ごとに決めた会員、評価、コメントの32件のレビューを入れる。
-     *
-     * 評価は、ランキングで平均評価の高い順の並び、平均評価が同じ書籍の番号の小さい順の並び、ランキングに出ない11位の書籍が画面で見えるように決めた。
-     * 番号は入れた順で変わるため、会員はメールアドレスで、書籍は ISBN で探す。
+     * 書籍ごとに決めた会員、評価、コメントでレビューを入れる。
      *
      * @return void 返す値はない
      */
@@ -180,6 +177,7 @@ class ReviewSeeder extends Seeder
             'rating' => 3,
             'comment' => '面白い話ですが、港の話が続くところは読み飛ばしました。',
         ];
+        // ランキングの画面で、平均評価の高い順に並ぶこと、平均評価が同じなら番号の小さい順に並ぶこと、11位の書籍が出ないことの3つを見られるように、書籍ごとの平均評価を決める。
         $reviewsByIsbn = [
             // 吾輩は猫である：平均評価をサピエンス全史と同じ 4.50 にして、番号の小さいこちらをランキングの3位にする。
             '9784101010014' => [$iAmACatReviewByYamada, $iAmACatReviewBySuzuki, $iAmACatReviewByTanaka, $iAmACatReviewBySato],
@@ -205,6 +203,7 @@ class ReviewSeeder extends Seeder
             '9784822251468' => [$theBoxReviewByYamada, $theBoxReviewBySato],
         ];
 
+        // 会員と書籍の番号はデータベースに入れた順で変わるため、会員をメールアドレスで、書籍を ISBN で探す。
         $userIdsByEmail = User::pluck('id', 'email');
         $bookIdsByIsbn = Book::pluck('id', 'isbn');
 

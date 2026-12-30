@@ -643,7 +643,7 @@ class WebTest extends TestCase
     }
 
     /**
-     * 会員が自分の書いたレビューのレビュー編集の画面を開くと、`edit()` に届くことを確かめる。
+     * 会員が自分の書いたレビューを編集する画面を開くと、`edit()` に届くことを確かめる。
      *
      * @return void 返す値はない
      */
@@ -738,14 +738,14 @@ class WebTest extends TestCase
     }
 
     /**
-     * 送る値が選ぶジャンルを作り、書籍の入力の規則を全部守った値に、渡した値を上書きして返す。
+     * ジャンルを作り、そのジャンルを選んだ正しい書籍の値を用意し、渡した値で上書きして返す。
      *
      * @param  array<string, mixed>  $overrides  規則を全部守った値から変える入力項目と値の組
      * @return array<string, mixed> 書籍の登録で送る値
      */
     private function prepareValues(array $overrides = []): array
     {
-        // テストごとにどの項目も止まらない状態から1つだけ変えて試せるように、送る値が選ぶジャンルも値と一緒にここで作る。
+        // 規則を全部守った値の `genres` には実際にあるジャンルの番号が要るので、ジャンルもここで作る。
         $genreValues = [
             'id' => 1,
         ];
@@ -775,10 +775,10 @@ class WebTest extends TestCase
     }
 
     /**
-     * 更新する書籍と、その書籍の更新で送る値を作って返す。
+     * 更新する書籍とその書籍の更新で送る値を作って返す。
      *
      * @param  array<string, mixed>  $overrides  規則を全部守った値から変える入力項目と値の組
-     * @return array{0: Book, 1: array<string, mixed>} 更新する書籍と、書籍の更新で送る値
+     * @return array{0: Book, 1: array<string, mixed>} 更新する書籍とその更新で送る値
      */
     private function prepareBookAndValues(array $overrides = []): array
     {

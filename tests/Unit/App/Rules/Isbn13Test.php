@@ -21,7 +21,7 @@ class Isbn13Test extends TestCase
     }
 
     /**
-     * 計算した13桁目が0になる ISBN も、`validate()` が止めないことを確かめる。
+     * 13桁目を求める計算の途中で2桁の数になる ISBN も、`validate()` が止めないことを確かめる。
      *
      * @return void 返す値はない
      */
@@ -82,7 +82,7 @@ class Isbn13Test extends TestCase
      */
     public function test_fourteen_digits_pass(): void
     {
-        // 13桁目までで計算式に合わない値にするのは、13桁に限るのを誤ったときに、14桁の値も計算式で止まるようにするため。
+        // 13桁目が計算式に合う値だと、14桁の値まで計算式で確かめていても気づけないため、合わない値にする。
         $messages = $this->rejectionMessages('97840629370621');
 
         $this->assertSame([], $messages);

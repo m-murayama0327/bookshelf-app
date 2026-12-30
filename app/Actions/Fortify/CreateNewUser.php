@@ -15,12 +15,12 @@ class CreateNewUser implements CreatesNewUsers
     use PasswordValidationRules;
 
     /**
-     * 会員登録で送られた入力を確かめてから、会員を作って返す。
+     * 会員登録で送られた入力をチェックし、会員を作って返す。
      *
      * @param  array<string, string>  $input  会員登録の画面から送られた入力
      * @return User 作った会員
      *
-     * @throws ValidationException 入力が規則に合わないとき、または同じメールアドレスの会員が同時に登録されてデータベースの一意の制約に止められたとき
+     * @throws ValidationException 入力が規則に合わないときか、入力チェックの後、保存する前に同じメールアドレスの会員が登録されたとき
      */
     public function create(array $input): User
     {
@@ -30,7 +30,7 @@ class CreateNewUser implements CreatesNewUsers
             'password' => $this->passwordRules(),
         ];
 
-        // Fortify が呼ぶこの処理では FormRequest を使えないため、確かめの文言をここで決める。
+        // Fortify は FormRequest を使わずにこの処理を呼ぶため、入力チェックの文言をここで決める。
         $messages = [
             'name.required' => '名前を入力してください。',
             'name.string' => '名前は文字で入力してください。',
@@ -58,7 +58,7 @@ class CreateNewUser implements CreatesNewUsers
         try {
             return User::create($values);
         } catch (UniqueConstraintViolationException) {
-            // 確かめの後に同じメールアドレスが先に登録されたときも 500 のエラーの画面にしないため、確かめの `unique` と同じ文言で入力の画面に戻す。
+            // 入力チェックの後、保存する前に同じメールアドレスが登録されても 500 のエラーの画面にしないため、入力チェックの `unique` と同じ文言で入力の画面に戻す。
             $errors = [
                 'email' => $messages['email.unique'],
             ];

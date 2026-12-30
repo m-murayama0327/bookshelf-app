@@ -18,7 +18,7 @@ class BookServiceTest extends TestCase
     use RefreshDatabase;
 
     /**
-     * 書籍を登録すると、`create()` が渡した会員を登録者にしてジャンルを紐付けることを確かめる。
+     * 書籍の値と登録者にする会員を渡して `create()` を呼ぶと、その会員が登録者の書籍ができ、ジャンルが紐付くことを確かめる。
      *
      * @return void 返す値はない
      */
@@ -50,7 +50,7 @@ class BookServiceTest extends TestCase
     }
 
     /**
-     * ないジャンルを選んで登録すると、`create()` が作った書籍も取り消すことを確かめる。
+     * データベースにないジャンルを選んで登録すると、`create()` が作った書籍も取り消すことを確かめる。
      *
      * @return void 返す値はない
      */
@@ -74,7 +74,7 @@ class BookServiceTest extends TestCase
     }
 
     /**
-     * ジャンルのほかの値を変えて更新すると、`update()` が書籍の行をロックしてから、ジャンルの紐付けを残したまま渡した値に変えることを確かめる。
+     * ジャンル以外の値を変えて更新すると、`update()` が書籍の行をロックしてから、ジャンルの紐付けを残したまま渡した値に変えることを確かめる。
      *
      * @return void 返す値はない
      */
@@ -145,7 +145,7 @@ class BookServiceTest extends TestCase
     }
 
     /**
-     * ないジャンルを選んで更新すると、`update()` がタイトルの書き換えも取り消すことを確かめる。
+     * データベースにないジャンルを選んで更新すると、`update()` がタイトルの書き換えも取り消すことを確かめる。
      *
      * @return void 返す値はない
      */
@@ -227,14 +227,14 @@ class BookServiceTest extends TestCase
     }
 
     /**
-     * 渡す値が選ぶジャンルを作り、書籍を作れる値を返す。
+     * ジャンルを作り、そのジャンルを選んだ正しい書籍の値を返す。
      *
-     * @param  bool  $hasSelectedGenre  渡す値が選ぶジャンルを作るか
+     * @param  bool  $hasSelectedGenre  渡す値で選ぶジャンルをデータベースに作るか
      * @return array<string, mixed> `create()` に渡す値
      */
     private function prepareValues(bool $hasSelectedGenre = true): array
     {
-        // 選んだジャンルがないときの動きも試せるように、ジャンルを作るかを引数で選べるようにする。
+        // 選んだ番号のジャンルがないときも試せるように、ジャンルを作るかを引数で選べるようにする。
         if ($hasSelectedGenre) {
             $genreValues = [
                 'id' => 1,
@@ -255,10 +255,10 @@ class BookServiceTest extends TestCase
     }
 
     /**
-     * ジャンルに紐付いた更新する書籍と、その書籍の更新で渡す値を作って返す。
+     * ジャンルに紐付いた書籍を作り、その書籍と更新で渡す値を返す。
      *
      * @param  array<string, mixed>  $overrides  書籍を更新できる値から変える項目と値の組
-     * @return array{0: Book, 1: array<string, mixed>} 更新する書籍と、`update()` に渡す値
+     * @return array{0: Book, 1: array<string, mixed>} 更新する書籍と `update()` に渡す値
      */
     private function prepareBookAndValues(array $overrides = []): array
     {

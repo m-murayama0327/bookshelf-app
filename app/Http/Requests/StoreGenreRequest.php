@@ -21,7 +21,7 @@ class StoreGenreRequest extends FormRequest
     }
 
     /**
-     * ジャンルの登録の入力の規則を返す。
+     * ジャンルの登録で使う入力規則を返す。
      *
      * @return array<string, array<int, mixed>> 入力項目の名前と規則の組
      */
@@ -31,9 +31,9 @@ class StoreGenreRequest extends FormRequest
     }
 
     /**
-     * ジャンルの登録の入力の誤りの文言を返す。
+     * ジャンルの登録で、入力の誤りがあるときに出す文言を返す。
      *
-     * @return array<string, string> 入力項目と規則の組と文言
+     * @return array<string, string> 入力項目と規則の組ごとの文言
      */
     public function messages(): array
     {

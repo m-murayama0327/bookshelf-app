@@ -7,13 +7,13 @@ use Illuminate\Validation\Rule;
 trait ValidatesGenre
 {
     /**
-     * ジャンルの登録と更新の入力の規則を返す。
+     * ジャンルの登録と更新で使う入力規則を返す。
      *
      * @return array<string, array<int, mixed>> 入力項目の名前と規則の組
      */
     protected function genreRules(): array
     {
-        // 更新では、名前を変えずに送ったときに自分の行と重なって止まらないように、URL のジャンルの行を重なりの確かめから外す。
+        // 更新では、名前を変えずに送っても重複の誤りにならないように、更新するジャンルを `unique` で調べる行から外す。
         $uniqueRule = Rule::unique('genres', 'name')
             ->ignore($this->route('genre'));
 
@@ -23,9 +23,9 @@ trait ValidatesGenre
     }
 
     /**
-     * ジャンルの登録と更新の入力の誤りの文言を返す。
+     * ジャンルの登録と更新で、入力の誤りがあるときに出す文言を返す。
      *
-     * @return array<string, string> 入力項目と規則の組と文言
+     * @return array<string, string> 入力項目と規則の組ごとの文言
      */
     protected function genreMessages(): array
     {

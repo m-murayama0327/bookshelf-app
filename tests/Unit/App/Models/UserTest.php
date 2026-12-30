@@ -21,7 +21,7 @@ class UserTest extends TestCase
     public function test_books_returns_registered_books(): void
     {
         $user = User::factory()->create();
-        // 書籍の番号を会員の番号と違う値にするのは、`books()` が会員の番号と書籍の番号を取り違えて探す誤りを見分けるため。
+        // 会員と書籍の番号が同じだと、`books()` が2つを取り違えても気づけないため、違う番号にする。
         $bookValues = [
             'user_id' => $user->id,
             'id' => $user->id + 1,
@@ -65,7 +65,7 @@ class UserTest extends TestCase
     public function test_reviews_returns_written_reviews(): void
     {
         $user = User::factory()->create();
-        // 書籍の番号を会員の番号と違う値にするのは、`reviews()` が会員の番号と書籍の番号を取り違えて探す誤りを見分けるため。
+        // 会員と書籍の番号が同じだと、`reviews()` が2つを取り違えても気づけないため、違う番号にする。
         $bookValues = [
             'user_id' => $user->id,
             'id' => $user->id + 1,
@@ -122,7 +122,7 @@ class UserTest extends TestCase
     public function test_favorite_books_returns_favorited_books(): void
     {
         $user = User::factory()->create();
-        // 書籍の番号を会員の番号と違う値にするのは、`favoriteBooks()` が会員の番号と書籍の番号を取り違えて探す誤りを見分けるため。
+        // 会員と書籍の番号が同じだと、`favoriteBooks()` が2つを取り違えても気づけないため、違う番号にする。
         $bookValues = [
             'user_id' => $user->id,
             'id' => $user->id + 1,
@@ -181,14 +181,14 @@ class UserTest extends TestCase
      */
     public function test_liked_reviews_returns_liked_reviews(): void
     {
-        // レビューを書いた会員をいいねした会員と別にするのは、`likedReviews()` がいいねしたレビューの代わりに書いたレビューを返す誤りを見分けるため。
+        // `likedReviews()` が書いたレビューではなくいいねしたレビューを返すことを確かめるため、いいねする会員とレビューを書く会員を別にする。
         [$user, $owner] = User::factory()->count(2)->create();
         $bookValues = [
             'user_id' => $owner->id,
         ];
         $book = Book::factory()
             ->create($bookValues);
-        // レビューの番号を会員の番号と違う値にするのは、`likedReviews()` が会員の番号とレビューの番号を取り違えて探す誤りを見分けるため。
+        // 会員とレビューの番号が同じだと、`likedReviews()` が2つを取り違えても気づけないため、違う番号にする。
         $reviewValues = [
             'user_id' => $owner->id,
             'book_id' => $book->id,

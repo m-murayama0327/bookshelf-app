@@ -88,12 +88,12 @@ class CreateGenresTableTest extends TestCase
     public function test_down_drops_table(): void
     {
         $migration = require database_path('migrations/2026_12_22_011420_create_genres_table.php');
-        // ほかのテーブルの行が `genres` の行の番号を使っていてそのままでは消せないため、使っているかの確かめを一時的に止めてから消す。
+        // ほかのテーブルの外部キーが `genres` を指していて、MySQL がそのままでは `genres` を消させないため、外部キーの制約を一時的に止めてから消す。
         Schema::disableForeignKeyConstraints();
-        // 消したテーブルはテストの後に自動では戻らないため、テストの後にテーブルを作り直す。
+        // 消したテーブルは `RefreshDatabase` では元に戻らないため、テストの後にテーブルを作り直す。
         $recreateTable = function () use ($migration) {
             $migration->up();
-            // 確かめを止めたままでは後のテストで外部キーが働かないため、テストの後に確かめを元に戻す。
+            // 外部キーの制約を止めたままでは後のテストで制約が働かないため、テストの後に制約を元に戻す。
             Schema::enableForeignKeyConstraints();
         };
         $this->beforeApplicationDestroyed($recreateTable);
@@ -104,15 +104,15 @@ class CreateGenresTableTest extends TestCase
     }
 
     /**
-     * `genres` のテーブルの決まりを全部守った1行に、渡した値を上書きして返す。
+     * `genres` の1行の値を用意し、渡した値で上書きして返す。
      *
      * @param  array<string, mixed>  $overrides  決まりを全部守った1行から変えるカラムと値の組
-     * @return array<string, mixed> `genres` に入れる1行のカラムと値の組
+     * @return array<string, mixed> `genres` に入れる1行の値
      */
     private function genreRow(array $overrides = []): array
     {
         $row = [
-            // 上限の長さでも入ることを基準の行で試すため、`name` を上限の255文字にする。
+            // 上限ちょうどの長さでも保存できることを確かめるため、`name` を255文字にする。
             'name' => str_repeat('あ', 255),
         ];
 

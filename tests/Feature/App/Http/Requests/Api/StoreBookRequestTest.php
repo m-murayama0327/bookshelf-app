@@ -14,7 +14,7 @@ class StoreBookRequestTest extends TestCase
     use RefreshDatabase;
 
     /**
-     * `authorize()` を呼ぶと、公開 API の書籍の登録を送ってよいという答えを返すことを確かめる。
+     * `authorize()` を呼ぶと、公開 API の書籍登録を送ってよいという答えを返すことを確かめる。
      *
      * @return void 返す値はない
      */
@@ -139,7 +139,7 @@ class StoreBookRequestTest extends TestCase
     }
 
     /**
-     * `messages()` が、`bookMessages()` の文言と登録者の番号の文言を返すことを確かめる。
+     * `messages()` を呼ぶと、`bookMessages()` の文言と登録者の番号の文言を返すことを確かめる。
      *
      * @return void 返す値はない
      */
@@ -149,7 +149,7 @@ class StoreBookRequestTest extends TestCase
 
         $messages = $request->messages();
 
-        // 書籍の文言の中身は `ValidatesBookTest` で確かめるので、ここでは1つが入っているかで、`bookMessages()` の返し忘れを見分ける。
+        // 書籍の文言の中身は `ValidatesBookTest` で確かめるので、ここでは `bookMessages()` の文言のうち1つだけを見て、返し忘れていないかを確かめる。
         $this->assertSame('タイトルを入力してください。', $messages['title.required'] ?? null);
         $expectedUserIdMessages = [
             'user_id.required' => '登録者IDを入力してください。',
@@ -160,11 +160,11 @@ class StoreBookRequestTest extends TestCase
     }
 
     /**
-     * 送る値が選ぶジャンルと登録者を作り、公開 API の書籍の登録の規則を全部守った値に、渡した値を上書きして返す。
+     * ジャンルと登録者にする会員を作り、その2つを入れた公開 API の正しい書籍登録の値を用意し、渡した値で上書きして返す。
      *
      * @param  array<string, mixed>  $overrides  規則を全部守った値から変える入力項目と値の組
-     * @param  bool  $hasOwner  送る値が登録者にする会員を作るか
-     * @return array<string, mixed> 公開 API の書籍の登録で送る値
+     * @param  bool  $hasOwner  登録者にする会員をデータベースに作るか
+     * @return array<string, mixed> 公開 API の書籍登録で送る値
      */
     private function prepareValues(array $overrides = [], bool $hasOwner = true): array
     {
@@ -195,14 +195,14 @@ class StoreBookRequestTest extends TestCase
     /**
      * 渡された値を `rules()` の規則で確かめ、止まった入力項目ごとに止めた規則の名前を返す。
      *
-     * @param  array<string, mixed>  $values  確かめる送る値
-     * @return array<string, array<int, string>> 止まった入力項目と、止めた規則の名前の一覧
+     * @param  array<string, mixed>  $values  規則に合うかを確かめる値
+     * @return array<string, array<int, string>> 値を止めた規則の名前の一覧（キーは止まった入力項目の名前）
      */
     private function rejectingRules(array $values): array
     {
         $request = new StoreBookRequest;
         $validator = Validator::make($values, $request->rules());
-        // `failed()` は確かめを動かした後でないと空を返すので、結果を使わずに先に確かめを動かす。
+        // `failed()` は入力チェックを動かす前だと空を返すので、先に `fails()` で入力チェックを動かす。
         $validator->fails();
 
         return collect($validator->failed())->map(fn (array $rules) => array_keys($rules))

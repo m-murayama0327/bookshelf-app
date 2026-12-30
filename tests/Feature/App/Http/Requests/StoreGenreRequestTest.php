@@ -40,7 +40,7 @@ class StoreGenreRequestTest extends TestCase
     }
 
     /**
-     * 空の名前を渡すと、`name` が `required` で止まることを確かめる。
+     * 空の名前を渡すと、`name` が `rules()` の `required` で止まることを確かめる。
      *
      * @return void 返す値はない
      */
@@ -57,7 +57,7 @@ class StoreGenreRequestTest extends TestCase
     }
 
     /**
-     * 上限より1文字長い名前を渡すと、`name` が `max` で止まることを確かめる。
+     * 上限より1文字長い名前を渡すと、`name` が `rules()` の `max` で止まることを確かめる。
      *
      * @return void 返す値はない
      */
@@ -74,7 +74,7 @@ class StoreGenreRequestTest extends TestCase
     }
 
     /**
-     * 配列の名前を渡すと、`name` が `string` で止まることを確かめる。
+     * 配列の名前を渡すと、`name` が `rules()` の `string` で止まることを確かめる。
      *
      * @return void 返す値はない
      */
@@ -101,12 +101,12 @@ class StoreGenreRequestTest extends TestCase
 
         $messages = $request->messages();
 
-        // 文言の中身は `ValidatesGenreTest` で確かめるので、ここでは `genreMessages()` の文言のうちの1つが入っているかで返し忘れを見分ける。
+        // 文言の中身は `ValidatesGenreTest` で確かめるので、ここでは `genreMessages()` の文言のうち1つだけを見て、返し忘れていないかを確かめる。
         $this->assertSame('ジャンル名を入力してください。', $messages['name.required'] ?? null);
     }
 
     /**
-     * ジャンルの入力の規則を全部守った値を作り、渡した値で上書きして返す。
+     * ジャンルの入力規則を全部守った値を作り、渡した値で上書きして返す。
      *
      * @param  array<string, mixed>  $overrides  規則を全部守った値から変える入力項目と値の組
      * @return array<string, mixed> ジャンルの登録で送る値
@@ -123,13 +123,13 @@ class StoreGenreRequestTest extends TestCase
     /**
      * 渡された値を `rules()` の規則で確かめ、止まった入力項目ごとに止めた規則の名前を返す。
      *
-     * @param  array<string, mixed>  $values  確かめる送る値
-     * @return array<string, array<int, string>> 止まった入力項目ごとに止めた規則の名前の一覧
+     * @param  array<string, mixed>  $values  規則に合うかを確かめる値
+     * @return array<string, array<int, string>> 値を止めた規則の名前の一覧（キーは止まった入力項目の名前）
      */
     private function rejectingRules(array $values): array
     {
         $validator = Validator::make($values, (new StoreGenreRequest)->rules());
-        // `failed()` は確かめを動かした後でないと空を返すので、結果を使わずに先に確かめを動かす。
+        // `failed()` は入力チェックを動かす前だと空を返すので、先に `fails()` で入力チェックを動かす。
         $validator->fails();
 
         return collect($validator->failed())->map(fn (array $rules) => array_keys($rules))

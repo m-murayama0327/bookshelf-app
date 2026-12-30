@@ -95,7 +95,7 @@ class FavoriteControllerTest extends TestCase
         [$smallerIdBook, $largerIdBook] = Book::factory()
             ->count(2)
             ->create();
-        // 2件を同じ日時に足すのは、足した日時だけでは順が決まらないときに、`index()` が書籍の番号の大きい順に並べるかを確かめるため。
+        // 同じ日時のお気に入りが書籍の番号の大きい順に並ぶことを確かめるため、2件を同じ日時に足す。
         $favoriteDate = [
             'created_at' => '2026-12-01 10:00:00',
         ];
@@ -152,7 +152,7 @@ class FavoriteControllerTest extends TestCase
     }
 
     /**
-     * 書籍が同時に消されて外部キーの制約に止められたときに、会員がお気に入りのボタンを押すと、`toggle()` が書籍一覧から探し直すよう知らせる 404 の画面を返すことを確かめる。
+     * 会員がお気に入りのボタンを押し、保存する前に書籍が消されると、`toggle()` が書籍一覧から探し直すよう知らせるエラーの画面を返すことを確かめる。
      *
      * @return void 返す値はない
      */
@@ -182,7 +182,7 @@ class FavoriteControllerTest extends TestCase
     public function test_toggle_rethrows_other_query_exception(): void
     {
         [$favoritingUser, $book] = $this->prepareFavoritingUserAndBook();
-        // どの例外でも 404 の画面を返す誤りがあるとテストが落ちるため、外部キーの制約の違反でない例外を投げさせる。
+        // 404 の画面を返すのは書籍が消されたときだけなので、それ以外のエラー（1213）では 500 になることを確かめる。
         $message = 'Deadlock found when trying to get lock';
         $previous = new PDOException($message);
         $previous->errorInfo = ['40001', 1213, $message];
@@ -199,19 +199,19 @@ class FavoriteControllerTest extends TestCase
     }
 
     /**
-     * 書籍を作って足した日を変えながら会員のお気に入りに足し、足した日を鍵にした書籍を返す。
+     * 書籍を作り、足した日を1冊ずつ変えて会員のお気に入りに足し、足した日をキーにして返す。
      *
      * @param  User  $favoritingUser  書籍をお気に入りに足す会員
      * @param  int  $bookCount  お気に入りに足す書籍の件数
-     * @return Collection<int, Book> お気に入りに足した書籍（足した日を鍵にする）
+     * @return Collection<int, Book> お気に入りに足した書籍（キーは足した日）
      */
     private function prepareFavoriteBooksByDay(User $favoritingUser, int $bookCount = 10): Collection
     {
-        // 足した日の順を書籍の番号の順と関係のない順にするのは、`index()` が番号の順に並べたときや並べ忘れたときに、足した新しい順と違う並びになるようにするため。
-        // いちばん古い12月1日を途中に置くのは、`index()` が番号の大きい順か小さい順に並べたときに、どちらでも12月1日の書籍が1ページ目に入るようにするため。
         $books = Book::factory()
             ->count($bookCount)
             ->create();
+        // 足した日時の新しい順に並ぶことを確かめるため、足した日の順を書籍の番号の順と違う順にする。
+        // いちばん古い12月1日の書籍を最初か最後にすると、番号の順に並べても1ページ目から外れて気づけないため、途中に置く。
         $booksByDay = collect([3, 10, 11, 7, 5, 9, 1, 2, 8, 4, 6])->take($bookCount)
             ->combine($books);
         $addFavoriteOnDay = function (Book $book, int $day) use ($favoritingUser) {
@@ -229,7 +229,7 @@ class FavoriteControllerTest extends TestCase
     /**
      * お気に入りのボタンを押す会員とお気に入りにされる書籍を1件ずつ作って返す。
      *
-     * @return array{0: User, 1: Book} お気に入りのボタンを押す会員と、お気に入りにされる書籍
+     * @return array{0: User, 1: Book} お気に入りのボタンを押す会員とお気に入りにされる書籍
      */
     private function prepareFavoritingUserAndBook(): array
     {

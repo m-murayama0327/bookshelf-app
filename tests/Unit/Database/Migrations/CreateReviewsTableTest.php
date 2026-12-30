@@ -167,7 +167,7 @@ class CreateReviewsTableTest extends TestCase
     }
 
     /**
-     * `rating` を上限の 5 にした行が入ることを確かめる。
+     * `rating` を上限にした行が入ることを確かめる。
      *
      * @return void 返す値はない
      */
@@ -192,7 +192,7 @@ class CreateReviewsTableTest extends TestCase
     }
 
     /**
-     * 1文字が4バイトの文字（「𠮷」など）だけで10000文字にした `comment` の行が入ることを確かめる。
+     * 1文字のバイト数がいちばん大きい文字だけで上限の文字数にした `comment` の行が入ることを確かめる。
      *
      * @return void 返す値はない
      */
@@ -288,7 +288,7 @@ class CreateReviewsTableTest extends TestCase
     }
 
     /**
-     * `rating` を下限より小さい 0 にした行は、入れようとしてもデータベースに止められることを確かめる。
+     * `rating` を下限より小さくした行は、入れようとしてもデータベースに止められることを確かめる。
      *
      * @return void 返す値はない
      */
@@ -312,7 +312,7 @@ class CreateReviewsTableTest extends TestCase
     }
 
     /**
-     * `rating` を上限より大きい 6 にした行は、入れようとしてもデータベースに止められることを確かめる。
+     * `rating` を上限より大きくした行は、入れようとしてもデータベースに止められることを確かめる。
      *
      * @return void 返す値はない
      */
@@ -343,12 +343,12 @@ class CreateReviewsTableTest extends TestCase
     public function test_down_drops_table(): void
     {
         $migration = require database_path('migrations/2026_12_22_011433_create_reviews_table.php');
-        // ほかのテーブルの行が `reviews` の行の番号を使っていてそのままでは消せないため、使っているかの確かめを一時的に止めてから消す。
+        // ほかのテーブルの外部キーが `reviews` を指していて、MySQL がそのままでは `reviews` を消させないため、外部キーの制約を一時的に止めてから消す。
         Schema::disableForeignKeyConstraints();
-        // 消したテーブルはテストの後に自動では戻らないため、テストの後にテーブルを作り直す。
+        // 消したテーブルは `RefreshDatabase` では元に戻らないため、テストの後にテーブルを作り直す。
         $recreateTable = function () use ($migration) {
             $migration->up();
-            // 確かめを止めたままでは後のテストで外部キーが働かないため、テストの後に確かめを元に戻す。
+            // 外部キーの制約を止めたままでは後のテストで制約が働かないため、テストの後に制約を元に戻す。
             Schema::enableForeignKeyConstraints();
         };
         $this->beforeApplicationDestroyed($recreateTable);
@@ -359,27 +359,27 @@ class CreateReviewsTableTest extends TestCase
     }
 
     /**
-     * 会員と書籍を2件ずつ入れ、1件目の会員と書籍の番号を入れた `reviews` の1行に渡した値を上書きして、2件目の会員と書籍と一緒に返す。
+     * 会員と書籍を2件ずつ作り、1件目の番号で `reviews` の1行の値を用意し、渡した値で上書きして、2件目の会員と書籍と一緒に返す。
      *
      * @param  array<string, mixed>  $overrides  決まりを全部守った1行から変えるカラムと値の組
-     * @return array{0: array<string, mixed>, 1: User, 2: Book} `reviews` に入れる1行のカラムと値の組と、`reviews` の行のない会員と書籍
+     * @return array{0: array<string, mixed>, 1: User, 2: Book} `reviews` に入れる1行の値、レビューを書いていない会員、レビューのない書籍
      */
     private function prepareRow(array $overrides = []): array
     {
         [$reviewer, $otherUser] = User::factory()
             ->count(2)
             ->create();
-        // マイグレーションの誤りでレビューのある会員を消せるようになったらテストが失敗するようにするため、書籍はほかの会員のものにする。
-        // 同じ会員のものにすると、書籍の外部キーで会員を消せず、誤りに気づけない。
+        // レビューのある会員は消せないことを確かめるため、書籍はほかの会員のものにする。
+        // レビューを書いた会員の書籍にすると、書籍の外部キーでも会員を消せなくなり、レビューの外部キーが働いているかを確かめられない。
         [$book, $otherBook] = Book::factory()
             ->count(2)
             ->create();
         $validValues = [
             'user_id' => $reviewer->id,
             'book_id' => $book->id,
-            // 下限の値でも入ることを基準の行で試すため、`rating` を下限の1にする。
+            // 下限ちょうどの評価でも保存できることを確かめるため、`rating` を1にする。
             'rating' => 1,
-            // 空にできるカラムが空でも入ることを基準の行で試すため、`comment` を空にする。
+            // 値がなくても保存できることを確かめるため、`comment` を `null` にする。
             'comment' => null,
         ];
         $row = array_merge($validValues, $overrides);

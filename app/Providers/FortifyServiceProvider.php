@@ -25,7 +25,7 @@ class FortifyServiceProvider extends ServiceProvider
     }
 
     /**
-     * Fortify に、画面、処理、ログインの回数の制限を結び付ける。
+     * Fortify で使う画面と処理を決め、ログインと2段階認証の回数を制限する。
      *
      * @return void 返す値はない
      */

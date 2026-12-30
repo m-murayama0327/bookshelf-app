@@ -10,7 +10,7 @@ class UpdateBookRequest extends FormRequest
     use ValidatesBook;
 
     /**
-     * 公開 API の書籍の更新を送ってよいかを返す。
+     * 公開 API の書籍更新を送ってよいかを返す。
      *
      * @return bool いつも `true`
      */
@@ -21,7 +21,7 @@ class UpdateBookRequest extends FormRequest
     }
 
     /**
-     * 公開 API の書籍の更新の入力の規則を返す。
+     * 公開 API の書籍更新で使う入力規則を返す。
      *
      * @return array<string, array<int, mixed>> 入力項目の名前と規則の組
      */
@@ -35,9 +35,9 @@ class UpdateBookRequest extends FormRequest
     }
 
     /**
-     * 公開 API の書籍の更新の入力の誤りの文言を返す。
+     * 公開 API の書籍更新で、入力の誤りがあるときに出す文言を返す。
      *
-     * @return array<string, string> 入力項目と規則の組と文言
+     * @return array<string, string> 入力項目と規則の組ごとの文言
      */
     public function messages(): array
     {

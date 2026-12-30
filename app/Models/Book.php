@@ -106,8 +106,8 @@ class Book extends Model
      */
     public function scopeSearch(Builder $query, string $keyword): void
     {
-        // `LIKE` は `%` と `_` を何でもよい文字として読むため、キーワードの `%` と `_` を文字のまま探すように、前に `\` を付ける。
-        // `LIKE` は `\` を次の記号を文字のまま読む印として読むため、キーワードの `\` も文字のまま探すように、前に `\` を付ける。
+        // `LIKE` は `%` を「何文字でもよい」、`_` を「どの1文字でもよい」という記号として読むため、キーワードの `%` と `_` を文字のまま探すように、前に `\` を付ける。
+        // `LIKE` は `\` を次の記号を文字のまま読ませる印として使うため、キーワードの `\` も文字のまま探すように、前に `\` を付ける。
         $escapedKeyword = addcslashes($keyword, '\\%_');
         $pattern = "%{$escapedKeyword}%";
         $query->where('title', 'like', $pattern)
@@ -115,7 +115,7 @@ class Book extends Model
     }
 
     /**
-     * 渡した番号のジャンルに紐付く書籍に絞る。
+     * 指定されたジャンルに紐付く書籍に絞る。
      *
      * @param  Builder  $query  絞る書籍を読むクエリ
      * @param  int  $genreId  絞るジャンルの番号

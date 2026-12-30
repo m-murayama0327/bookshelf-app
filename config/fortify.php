@@ -73,9 +73,7 @@ return [
     | Home Path
     |--------------------------------------------------------------------------
     |
-    | Here you may configure the path where users will get redirected during
-    | authentication or password reset when the operations are successful
-    | and the user is authenticated. You are free to change this value.
+    | 会員登録とログインの後に移る先のパスを決める。
     |
     */
 
@@ -146,9 +144,7 @@ return [
     | Features
     |--------------------------------------------------------------------------
     |
-    | Some of the Fortify features are optional. You may disable the features
-    | by removing them from this array. You're free to only remove some of
-    | these features or you can even remove all of these if you need to.
+    | Fortify の選べる機能のうち、有効にするものをこの配列に書く。
     |
     */
 

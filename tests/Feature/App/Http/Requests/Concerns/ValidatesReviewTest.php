@@ -9,7 +9,7 @@ use Tests\TestCase;
 class ValidatesReviewTest extends TestCase
 {
     /**
-     * 評価に下限の1を、コメントに空を渡すと、`reviewRules()` のどの規則でも止まらないことを確かめる。
+     * 下限の評価と空のコメントを渡すと、`reviewRules()` のどの規則でも止まらないことを確かめる。
      *
      * @return void 返す値はない
      */
@@ -23,7 +23,7 @@ class ValidatesReviewTest extends TestCase
     }
 
     /**
-     * 評価に上限の5を渡すと、`reviewRules()` のどの規則でも止まらないことを確かめる。
+     * 上限の評価を渡すと、`reviewRules()` のどの規則でも止まらないことを確かめる。
      *
      * @return void 返す値はない
      */
@@ -57,7 +57,7 @@ class ValidatesReviewTest extends TestCase
     }
 
     /**
-     * 空の評価を渡すと、`rating` が `required` で止まることを確かめる。
+     * 空の評価を渡すと、`rating` が `reviewRules()` の `required` で止まることを確かめる。
      *
      * @return void 返す値はない
      */
@@ -74,7 +74,7 @@ class ValidatesReviewTest extends TestCase
     }
 
     /**
-     * 下限より1小さい評価を渡すと、`rating` が `between` で止まることを確かめる。
+     * 下限より1小さい評価を渡すと、`rating` が `reviewRules()` の `between` で止まることを確かめる。
      *
      * @return void 返す値はない
      */
@@ -91,7 +91,7 @@ class ValidatesReviewTest extends TestCase
     }
 
     /**
-     * 上限より1大きい評価を渡すと、`rating` が `between` で止まることを確かめる。
+     * 上限より1大きい評価を渡すと、`rating` が `reviewRules()` の `between` で止まることを確かめる。
      *
      * @return void 返す値はない
      */
@@ -108,7 +108,7 @@ class ValidatesReviewTest extends TestCase
     }
 
     /**
-     * 数字でない評価を渡すと、`rating` が `integer` で止まることを確かめる。
+     * 数字でない評価を渡すと、`rating` が `reviewRules()` の `integer` で止まることを確かめる。
      *
      * @return void 返す値はない
      */
@@ -125,7 +125,7 @@ class ValidatesReviewTest extends TestCase
     }
 
     /**
-     * 上限より1文字長いコメントを渡すと、`comment` が `max` で止まることを確かめる。
+     * 上限より1文字長いコメントを渡すと、`comment` が `reviewRules()` の `max` で止まることを確かめる。
      *
      * @return void 返す値はない
      */
@@ -142,7 +142,7 @@ class ValidatesReviewTest extends TestCase
     }
 
     /**
-     * 配列のコメントを渡すと、`comment` が `string` で止まることを確かめる。
+     * 配列のコメントを渡すと、`comment` が `reviewRules()` の `string` で止まることを確かめる。
      *
      * @return void 返す値はない
      */
@@ -180,7 +180,7 @@ class ValidatesReviewTest extends TestCase
     }
 
     /**
-     * レビューの入力の規則を全部守った値を作り、渡した値で上書きして返す。
+     * レビューの入力規則を全部守った値を作り、渡した値で上書きして返す。
      *
      * @param  array<string, mixed>  $overrides  規則を全部守った値から変える入力項目と値の組
      * @return array<string, mixed> レビューの投稿で送る値
@@ -198,14 +198,14 @@ class ValidatesReviewTest extends TestCase
     /**
      * 渡された値を `reviewRules()` の規則で確かめ、止まった入力項目ごとに止めた規則の名前を返す。
      *
-     * @param  array<string, mixed>  $values  確かめる送る値
-     * @return array<string, array<int, string>> 止まった入力項目ごとに止めた規則の名前の一覧
+     * @param  array<string, mixed>  $values  規則に合うかを確かめる値
+     * @return array<string, array<int, string>> 値を止めた規則の名前の一覧（キーは止まった入力項目の名前）
      */
     private function rejectingRules(array $values): array
     {
         $validatingClass = $this->validatingClass();
         $validator = Validator::make($values, $validatingClass->rules());
-        // `failed()` は確かめを動かした後でないと空を返すので、結果を使わずに先に確かめを動かす。
+        // `failed()` は入力チェックを動かす前だと空を返すので、先に `fails()` で入力チェックを動かす。
         $validator->fails();
 
         return collect($validator->failed())->map(fn (array $rules) => array_keys($rules))
@@ -213,12 +213,13 @@ class ValidatesReviewTest extends TestCase
     }
 
     /**
-     * 規則と文言をテストから呼べるように `ValidatesReview` を使ったクラスを返す。
+     * `ValidatesReview` を使ったクラスのオブジェクトを返す。
      *
-     * @return object `rules()` と `messages()` を持つクラス
+     * @return object `rules()` と `messages()` を持つオブジェクト
      */
     private function validatingClass(): object
     {
+        // `reviewRules()` と `reviewMessages()` は `protected` でテストから直に呼べないため、`public` の `rules()` と `messages()` から2つを呼ぶクラスを作る。
         return new class
         {
             use ValidatesReview;
@@ -236,7 +237,7 @@ class ValidatesReviewTest extends TestCase
             /**
              * `ValidatesReview` の文言を返す。
              *
-             * @return array<string, string> 入力項目と規則の組と文言
+             * @return array<string, string> 入力項目と規則の組ごとの文言
              */
             public function messages(): array
             {

@@ -44,7 +44,7 @@ class HandlerTest extends TestCase
      */
     public function test_web_unknown_url_gets_html(): void
     {
-        // `api/` かを見ずに JSON に変える誤りがあると、画面の URL でも JSON が返ってテストが落ちるため、`api/` でない URL に送る。
+        // `api/` で始まらない URL では画面が返ることを確かめるため、`/unknown` に送る。
         $response = $this->get('/unknown');
 
         $response->assertHeader('Content-Type', 'text/html; charset=UTF-8');
@@ -57,7 +57,7 @@ class HandlerTest extends TestCase
      */
     public function test_api_validation_error_returns_json_for_html_accept(): void
     {
-        // `api/` の URL でも `Accept` を見て返し方を決める誤りがあると、入力の誤りが前の画面への転送で返ってテストが落ちるため、`Accept` で画面を求める。
+        // `api/` で始まる URL では `Accept` に関係なく JSON が返ることを確かめるため、`Accept` で画面を求める。
         $headers = [
             'Accept' => 'text/html',
         ];
@@ -78,7 +78,7 @@ class HandlerTest extends TestCase
      */
     public function test_api_unauthenticated_error_returns_json_for_html_accept(): void
     {
-        // `api/` の URL でも `Accept` を見て返し方を決める誤りがあると、ログインの画面への転送が返ってテストが落ちるため、`Accept` で画面を求める。
+        // `api/` で始まる URL では `Accept` に関係なく JSON が返ることを確かめるため、`Accept` で画面を求める。
         $headers = [
             'Accept' => 'text/html',
         ];
@@ -96,11 +96,11 @@ class HandlerTest extends TestCase
      */
     public function test_web_unauthenticated_error_keeps_redirect_for_html_accept(): void
     {
-        // どの URL のエラーも JSON で返す誤りがあると、画面のルートで JSON の 401 が返ってテストが落ちるため、`api/` でない URL に送る。
         $headers = [
             'Accept' => 'text/html',
         ];
 
+        // `api/` で始まらない URL では JSON を返さずにログインの画面へ移すことを確かめるため、`/favorites` に送る。
         $response = $this->get('/favorites', $headers);
 
         $response->assertRedirect('/login');
@@ -113,7 +113,7 @@ class HandlerTest extends TestCase
      */
     public function test_web_unauthenticated_error_returns_json_for_json_accept(): void
     {
-        // `api/` でない URL を Laravel の初めの決め方に渡し忘れる誤りがあると、ログインの画面への転送が返ってテストが落ちるため、`api/` でない URL に `Accept` で JSON を求める。
+        // `api/` で始まらない URL でも、`Accept` で JSON を求めれば JSON が返ることを確かめるため、そのように求める。
         $headers = [
             'Accept' => 'application/json',
         ];

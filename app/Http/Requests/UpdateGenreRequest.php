@@ -21,7 +21,7 @@ class UpdateGenreRequest extends FormRequest
     }
 
     /**
-     * ジャンルの更新の入力の規則を返す。
+     * ジャンルの更新で使う入力規則を返す。
      *
      * @return array<string, array<int, mixed>> 入力項目の名前と規則の組
      */
@@ -31,9 +31,9 @@ class UpdateGenreRequest extends FormRequest
     }
 
     /**
-     * ジャンルの更新の入力の誤りの文言を返す。
+     * ジャンルの更新で、入力の誤りがあるときに出す文言を返す。
      *
-     * @return array<string, string> 入力項目と規則の組と文言
+     * @return array<string, string> 入力項目と規則の組ごとの文言
      */
     public function messages(): array
     {

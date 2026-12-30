@@ -24,8 +24,8 @@ class GenreControllerTest extends TestCase
     public function test_index_shows_genres_with_books_count(): void
     {
         $member = User::factory()->create();
+        // 書籍の数をジャンルごとに数えることを確かめるため、書籍が紐付かないジャンルも作る。
         [$genreWithBook, $genreWithoutBook] = Genre::factory()->count(2)->create();
-        // 紐付く書籍のないジャンルも作るのは、ジャンルごとに数えずに全部のジャンルに同じ数を付ける誤りを見分けるため。
         Book::factory()->hasAttached($genreWithBook)->create();
         DB::enableQueryLog();
 
@@ -103,7 +103,7 @@ class GenreControllerTest extends TestCase
     }
 
     /**
-     * 確かめの後に同じ名前のジャンルが先に登録されたときに、会員がジャンルを登録すると、`store()` が名前の欄の誤りにしてジャンル登録の画面に戻すことを確かめる。
+     * 会員がジャンルを登録し、入力チェックの後、保存する前に同じ名前のジャンルが登録されると、`store()` が名前の欄の誤りにしてジャンル登録の画面に戻すことを確かめる。
      *
      * @return void 返す値はない
      */
@@ -111,7 +111,7 @@ class GenreControllerTest extends TestCase
     {
         $member = User::factory()->create();
         $values = $this->prepareValues();
-        // 同時に送られた2回目の登録をテストで起こせないので、確かめの後でジャンルを書き込む直前に同じ名前のジャンルを入れる。
+        // 同時に送られた2回目の登録をテストで起こせないので、入力チェックの後、ジャンルを保存する直前に同じ名前のジャンルを入れる。
         $addSameNameGenre = function (Genre $genre) {
             $sameNameGenreValues = [
                 'name' => $genre->name,
@@ -195,7 +195,7 @@ class GenreControllerTest extends TestCase
     }
 
     /**
-     * ジャンルが1つあるときに、会員がそのジャンルのジャンル編集の画面を開くと、`edit()` がそのジャンルを渡してジャンル編集の画面を返すことを確かめる。
+     * ジャンルが1つあるときに、会員がジャンル編集の画面を開くと、`edit()` がそのジャンルを渡して編集の画面を返すことを確かめる。
      *
      * @return void 返す値はない
      */
@@ -212,7 +212,7 @@ class GenreControllerTest extends TestCase
     }
 
     /**
-     * 名前が「小説」のジャンルがあるときに、会員がそのジャンルの名前を「文学」に変えると、`update()` がジャンルの名前を変え、成功の文言と一緒にジャンル一覧の画面に移すことを確かめる。
+     * ジャンルがあるときに、会員がそのジャンルの名前を変えると、`update()` がジャンルの名前を変え、成功の文言と一緒にジャンル一覧の画面に移すことを確かめる。
      *
      * @return void 返す値はない
      */
@@ -242,7 +242,7 @@ class GenreControllerTest extends TestCase
     }
 
     /**
-     * 名前が「小説」のジャンルがあるときに、会員がそのジャンルの名前を空にして更新すると、`update()` が名前を変えないままジャンル編集の画面に戻すことを確かめる。
+     * ジャンルがあるときに、会員がそのジャンルの名前を空にして更新すると、`update()` が名前を変えないままジャンル編集の画面に戻すことを確かめる。
      *
      * @return void 返す値はない
      */
@@ -271,7 +271,7 @@ class GenreControllerTest extends TestCase
     }
 
     /**
-     * 確かめの後にほかのジャンルが同じ名前になったときに、会員がジャンルの名前を変えると、`update()` が名前の欄の誤りにしてジャンル編集の画面に戻すことを確かめる。
+     * 会員がジャンルの名前を変え、入力チェックの後、保存する前にほかのジャンルが同じ名前になると、`update()` が名前の欄の誤りにしてジャンル編集の画面に戻すことを確かめる。
      *
      * @return void 返す値はない
      */
@@ -287,7 +287,7 @@ class GenreControllerTest extends TestCase
             'name' => '文学',
         ];
         $values = $this->prepareValues($overrides);
-        // ほかのジャンルの名前を同時に変える操作をテストで起こせないので、確かめの後でジャンルを書き込む直前に同じ名前のほかのジャンルを入れる。
+        // ほかのジャンルの名前を同時に変える操作をテストで起こせないので、入力チェックの後、ジャンルを保存する直前に同じ名前のほかのジャンルを入れる。
         $addSameNameGenre = function (Genre $updatingGenre) {
             $sameNameGenreValues = [
                 'name' => $updatingGenre->name,
@@ -316,7 +316,7 @@ class GenreControllerTest extends TestCase
     {
         $member = User::factory()->create();
         $genre = Genre::factory()->create();
-        // アプリがほかのジャンルまで消したらこのテストが失敗するようにするため、消さないジャンルを1件用意する。
+        // ほかのジャンルは消えないことを確かめるため、消さないジャンルを1件用意する。
         $otherGenre = Genre::factory()
             ->create();
 
@@ -336,7 +336,7 @@ class GenreControllerTest extends TestCase
     }
 
     /**
-     * 書籍が1冊紐付いたジャンルがあるときに、会員がそのジャンルを削除すると、`destroy()` がジャンルを残し、消せない文言と一緒にジャンル一覧の画面に移すことを確かめる。
+     * 書籍が1冊紐付いたジャンルがあるときに、会員がそのジャンルを削除すると、`destroy()` がジャンルを残し、消せないことを知らせる文言と一緒にジャンル一覧の画面に移すことを確かめる。
      *
      * @return void 返す値はない
      */
@@ -358,7 +358,7 @@ class GenreControllerTest extends TestCase
     }
 
     /**
-     * 確かめの後に書籍が紐付いたときに、会員が書籍の紐付いていないジャンルを削除すると、`destroy()` がジャンルを残し、消せない文言と一緒にジャンル一覧の画面に移すことを確かめる。
+     * 会員が書籍の紐付いていないジャンルを削除し、消す直前に書籍が紐付くと、`destroy()` がジャンルを残し、消せないことを知らせる文言と一緒にジャンル一覧の画面に移すことを確かめる。
      *
      * @return void 返す値はない
      */
@@ -367,7 +367,7 @@ class GenreControllerTest extends TestCase
         $member = User::factory()->create();
         $genre = Genre::factory()->create();
         $book = Book::factory()->create();
-        // 同時に送られた書籍の紐付けをテストで起こせないので、確かめの後でジャンルを消す直前に書籍を紐付ける。
+        // 同時に送られた書籍の紐付けをテストで起こせないので、書籍が紐付いていないとアプリが確かめた後、ジャンルを消す直前に書籍を紐付ける。
         $attachBook = fn (Genre $deletingGenre) => $book->genres()
             ->attach($deletingGenre->id);
         Genre::deleting($attachBook);
@@ -393,7 +393,7 @@ class GenreControllerTest extends TestCase
             ->create();
         $genre = Genre::factory()
             ->create();
-        // どの例外でも書籍が紐付いていると伝える誤りがあるとテストが落ちるため、外部キーの制約の違反でない例外を投げさせる。
+        // 書籍が紐付いていると伝えるのは書籍が紐付いたときだけなので、それ以外のエラー（1213）では 500 になることを確かめる。
         $message = 'Deadlock found when trying to get lock';
         $previous = new PDOException($message);
         $previous->errorInfo = ['40001', 1213, $message];
@@ -407,7 +407,7 @@ class GenreControllerTest extends TestCase
     }
 
     /**
-     * ジャンルの入力の規則を全部守った値を作り、渡した値で上書きして返す。
+     * ジャンルの入力規則を全部守った値を作り、渡した値で上書きして返す。
      *
      * @param  array<string, mixed>  $overrides  規則を全部守った値から変える入力項目と値の組
      * @return array<string, mixed> ジャンルの登録と更新で送る値
@@ -422,11 +422,11 @@ class GenreControllerTest extends TestCase
     }
 
     /**
-     * ジャンルを2つ作り、どちらかのジャンルに紐付いた書籍を作って、開くジャンルと書籍を返す。
+     * 画面で開くジャンルとほかのジャンルを作り、どちらかに紐付けた書籍を作って、開くジャンルと書籍を返す。
      *
      * @param  int  $bookCount  作る書籍の件数
-     * @param  bool  $isLinkedToOpenedGenre  書籍を開くジャンルに紐付けるか（偽ならほかのジャンルに紐付ける）
-     * @return array{0: Genre, 1: Collection<int, Book>} 開くジャンルと作った書籍の組（書籍は登録した日を鍵にする）
+     * @param  bool  $isLinkedToOpenedGenre  画面で開くジャンルに書籍を紐付けるか（`false` ならほかのジャンルに紐付ける）
+     * @return array{0: Genre, 1: Collection<int, Book>} 画面で開くジャンルと作った書籍の組（書籍のキーは登録した日）
      */
     private function prepareGenreAndBooks(int $bookCount = 10, bool $isLinkedToOpenedGenre = true): array
     {
@@ -444,8 +444,8 @@ class GenreControllerTest extends TestCase
                 $day => $book,
             ];
         };
-        // 登録日の順を番号の順と関係のない順にするのは、`show()` が番号の順に並べたときに、登録の新しい順と違う並びになるようにするため。
-        // いちばん古い12月1日を途中に置くのは、`show()` が番号の大きい順か小さい順に並べたときに、どちらでも12月1日の書籍が1ページ目に入るようにするため。
+        // 登録日の新しい順に並ぶことを確かめるため、登録日の順を番号の順と違う順にする。
+        // いちばん古い12月1日の書籍を最初か最後にすると、番号の順に並べても1ページ目から外れて気づけないため、途中に置く。
         $booksByDay = collect([3, 10, 11, 7, 5, 9, 1, 2, 8, 4, 6])->take($bookCount)
             ->mapWithKeys($createBookOnDay);
 

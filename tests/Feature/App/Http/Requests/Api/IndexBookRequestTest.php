@@ -304,10 +304,10 @@ class IndexBookRequestTest extends TestCase
     }
 
     /**
-     * 送る値が指すジャンルを作り、書籍一覧の検索条件の規則を全部守った値に、渡した値を上書きして返す。
+     * ジャンルを作り、そのジャンルで絞り込む正しい検索条件を用意し、渡した値で上書きして返す。
      *
      * @param  array<string, mixed>  $overrides  規則を全部守った値から変える入力項目と値の組
-     * @param  bool  $hasGenre  送る値が指すジャンルを作るか
+     * @param  bool  $hasGenre  絞り込むジャンルをデータベースに作るか
      * @return array<string, mixed> `rules()` で確かめる値
      */
     private function prepareValues(array $overrides = [], bool $hasGenre = true): array
@@ -332,14 +332,14 @@ class IndexBookRequestTest extends TestCase
     /**
      * 渡された値を `rules()` の規則で確かめ、止まった入力項目ごとに止めた規則の名前を返す。
      *
-     * @param  array<string, mixed>  $values  確かめる送る値
-     * @return array<string, array<int, string>> 止まった入力項目ごとに止めた規則の名前の一覧
+     * @param  array<string, mixed>  $values  規則に合うかを確かめる値
+     * @return array<string, array<int, string>> 値を止めた規則の名前の一覧（キーは止まった入力項目の名前）
      */
     private function rejectingRules(array $values): array
     {
         $request = new IndexBookRequest;
         $validator = Validator::make($values, $request->rules());
-        // `failed()` は確かめを動かした後でないと空を返すので、結果を使わずに先に確かめを動かす。
+        // `failed()` は入力チェックを動かす前だと空を返すので、先に `fails()` で入力チェックを動かす。
         $validator->fails();
 
         return collect($validator->failed())->map(fn (array $rules) => array_keys($rules))

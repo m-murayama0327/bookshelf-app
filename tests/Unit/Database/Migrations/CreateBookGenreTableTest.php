@@ -235,7 +235,7 @@ class CreateBookGenreTableTest extends TestCase
     public function test_down_drops_table(): void
     {
         $migration = require database_path('migrations/2026_12_22_011425_create_book_genre_table.php');
-        // 消したテーブルはテストの後に自動では戻らないため、テストの後にテーブルを作り直す。
+        // 消したテーブルは `RefreshDatabase` では元に戻らないため、テストの後にテーブルを作り直す。
         $recreateTable = fn () => $migration->up();
         $this->beforeApplicationDestroyed($recreateTable);
 
@@ -245,10 +245,10 @@ class CreateBookGenreTableTest extends TestCase
     }
 
     /**
-     * 書籍とジャンルを2件ずつ入れ、1件目の書籍とジャンルの番号を入れた `book_genre` の1行に渡した値を上書きして、2件目の書籍とジャンルと一緒に返す。
+     * 書籍とジャンルを2件ずつ作り、1件目の番号で `book_genre` の1行の値を用意し、渡した値で上書きして、2件目の書籍とジャンルと一緒に返す。
      *
      * @param  array<string, mixed>  $overrides  決まりを全部守った1行から変えるカラムと値の組
-     * @return array{0: array<string, mixed>, 1: Book, 2: Genre} `book_genre` に入れる1行のカラムと値の組と、`book_genre` の行のない書籍とジャンル
+     * @return array{0: array<string, mixed>, 1: Book, 2: Genre} `book_genre` に入れる1行の値、ジャンルの紐付いていない書籍、書籍の紐付いていないジャンル
      */
     private function prepareRow(array $overrides = []): array
     {

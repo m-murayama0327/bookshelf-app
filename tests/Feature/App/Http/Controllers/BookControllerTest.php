@@ -37,7 +37,7 @@ class BookControllerTest extends TestCase
                 $day => $book,
             ];
         };
-        // 登録日の順を番号の順と関係のない順にするのは、並べ忘れと番号で並べる誤りを、新しい順に並べたかと見分けるため。
+        // 登録日の新しい順に並ぶことを確かめるため、登録日の順を番号の順と違う順にする。
         $booksByDay = collect([3, 10, 1, 7, 5, 9, 2, 8, 4, 6])->mapWithKeys($createBookOnDay);
         $ratedBook = $booksByDay[3];
         $lowerReviewValues = [
@@ -52,7 +52,7 @@ class BookControllerTest extends TestCase
         ];
         Review::factory()
             ->create($higherReviewValues);
-        // ほかの書籍にもレビューを書くのは、ほかの書籍のレビューまで混ぜて平均を出す誤りを見分けるため。
+        // 平均評価にほかの書籍のレビューが混ざらないことを確かめるため、ほかの書籍にもレビューを書く。
         $otherBookReviewValues = [
             'book_id' => $booksByDay[10]->id,
             'rating' => 5,
@@ -70,7 +70,7 @@ class BookControllerTest extends TestCase
         $shownBookIds = $shownBooks->pluck('id')
             ->all();
         $this->assertSame($expectedBookIds, $shownBookIds);
-        // MySQL は平均を小数の文字列（`3.5000`）で返すので、型をそろえずに値で比べる。
+        // PHP の PDO は MySQL の平均を小数の文字列（`3.5000`）で返すので、型をそろえずに値で比べる。
         $this->assertEquals(3.5, $shownBooks->firstWhere('id', $ratedBook->id)->reviews_avg_rating);
     }
 
@@ -92,7 +92,8 @@ class BookControllerTest extends TestCase
                 $day => $book,
             ];
         };
-        // いちばん古い書籍を途中で作るのは、並べ忘れか番号で並べる誤りのときに、いちばん古い書籍が1ページ目に入るようにするため。
+        // 1ページに10冊までしか出ないことを確かめるため、1冊多い11冊を作る。
+        // いちばん古い12月1日の書籍を最初か最後にすると、番号の順に並べても1ページ目から外れて気づけないため、途中に置く。
         $booksByDay = collect([3, 10, 11, 7, 5, 9, 1, 2, 8, 4, 6])->mapWithKeys($createBookOnDay);
 
         $response = $this->get('/books');
@@ -174,7 +175,7 @@ class BookControllerTest extends TestCase
     }
 
     /**
-     * 同時に登録された同じ ISBN の書籍にデータベースで拒まれると、`store()` が ISBN の欄の誤りにして書籍登録の画面に戻すことを確かめる。
+     * 会員が書籍を登録し、入力チェックの後、保存する前に同じ ISBN の書籍が登録されると、`store()` が ISBN の欄の誤りにして書籍登録の画面に戻すことを確かめる。
      *
      * @return void 返す値はない
      */
@@ -197,7 +198,7 @@ class BookControllerTest extends TestCase
     }
 
     /**
-     * 確かめの後に選んだジャンルが先に消されたときに、会員が書籍を登録すると、`store()` がジャンルの欄の誤りにして書籍登録の画面に戻すことを確かめる。
+     * 会員が書籍を登録し、入力チェックの後、保存する前に、選んだジャンルが消されると、`store()` がジャンルの欄の誤りにして書籍登録の画面に戻すことを確かめる。
      *
      * @return void 返す値はない
      */
@@ -233,7 +234,7 @@ class BookControllerTest extends TestCase
         $member = User::factory()
             ->create();
         $values = $this->prepareValues();
-        // どの例外でもジャンルが見つからないと伝える誤りがあるとテストが落ちるため、外部キーの制約の違反でない例外を投げさせる。
+        // ジャンルが見つからないと伝えるのはジャンルが消されたときだけなので、それ以外のエラー（1213）では 500 になることを確かめる。
         $exception = $this->prepareQueryException(1213, 'Deadlock found when trying to get lock');
         $this->mock(BookService::class)
             ->shouldReceive('create')
@@ -257,7 +258,8 @@ class BookControllerTest extends TestCase
             ->create();
         $genre = Genre::factory()->create();
         $book->genres()->attach($genre);
-        // レビューを2件にするのは、2件以上をまとめて読んだときだけ止まる遅延読み込みで、レビューの会員といいねの読み忘れを見つけるため。
+        // レビューの投稿者といいねを先にまとめて読んでいることを確かめるため、レビューを2件書く。
+        // 1件だけだと、投稿者やいいねを読み忘れても `AppServiceProvider` の設定のエラーにならず、気づけない。
         $reviewValues = [
             'book_id' => $book->id,
         ];
@@ -396,7 +398,7 @@ class BookControllerTest extends TestCase
     }
 
     /**
-     * 同時に登録された同じ ISBN の書籍にデータベースで拒まれると、`update()` が ISBN の欄の誤りにして書籍編集の画面に戻すことを確かめる。
+     * 登録者が書籍を更新し、入力チェックの後、保存する前に同じ ISBN の書籍が登録されると、`update()` が ISBN の欄の誤りにして書籍編集の画面に戻すことを確かめる。
      *
      * @return void 返す値はない
      */
@@ -418,7 +420,7 @@ class BookControllerTest extends TestCase
     }
 
     /**
-     * 確かめの後に選んだジャンルが先に消されたときに、登録者が書籍を更新すると、`update()` がジャンルの欄の誤りにして書籍編集の画面に戻すことを確かめる。
+     * 登録者が書籍を更新し、入力チェックの後、保存する前に、選んだジャンルが消されると、`update()` がジャンルの欄の誤りにして書籍編集の画面に戻すことを確かめる。
      *
      * @return void 返す値はない
      */
@@ -450,7 +452,7 @@ class BookControllerTest extends TestCase
     public function test_update_rethrows_other_query_exception(): void
     {
         [$book, $values] = $this->prepareBookAndValues();
-        // どの例外でもジャンルが見つからないと伝える誤りがあるとテストが落ちるため、外部キーの制約の違反でない例外を投げさせる。
+        // ジャンルが見つからないと伝えるのはジャンルが消されたときだけなので、それ以外のエラー（1213）では 500 になることを確かめる。
         $exception = $this->prepareQueryException(1213, 'Deadlock found when trying to get lock');
         $this->mock(BookService::class)
             ->shouldReceive('update')
@@ -471,7 +473,7 @@ class BookControllerTest extends TestCase
     public function test_destroy_redirects_owner_to_index(): void
     {
         $book = $this->prepareBookWithGenre();
-        // アプリがほかの書籍まで消したらこのテストが失敗するようにするため、消さない書籍を1件用意する。
+        // ほかの書籍は消えないことを確かめるため、消さない書籍を1件用意する。
         $otherBook = Book::factory()
             ->create();
 
@@ -510,14 +512,14 @@ class BookControllerTest extends TestCase
     }
 
     /**
-     * 送る値が選ぶジャンルを作り、書籍の入力の規則を全部守った値に、渡した値を上書きして返す。
+     * ジャンルを作り、そのジャンルを選んだ正しい書籍の値を用意し、渡した値で上書きして返す。
      *
      * @param  array<string, mixed>  $overrides  規則を全部守った値から変える入力項目と値の組
      * @return array<string, mixed> 書籍の登録で送る値
      */
     private function prepareValues(array $overrides = []): array
     {
-        // テストごとにどの項目も止まらない状態から1つだけ変えて試せるように、送る値が選ぶジャンルも値と一緒にここで作る。
+        // 規則を全部守った値の `genres` には実際にあるジャンルの番号が要るので、ジャンルもここで作る。
         $genreValues = [
             'id' => 1,
         ];
@@ -547,10 +549,10 @@ class BookControllerTest extends TestCase
     }
 
     /**
-     * 更新する書籍と、その書籍の更新で送る値を作って返す。
+     * 更新する書籍とその書籍の更新で送る値を作って返す。
      *
      * @param  array<string, mixed>  $overrides  規則を全部守った値から変える入力項目と値の組
-     * @return array{0: Book, 1: array<string, mixed>} 更新する書籍と、書籍の更新で送る値
+     * @return array{0: Book, 1: array<string, mixed>} 更新する書籍とその更新で送る値
      */
     private function prepareBookAndValues(array $overrides = []): array
     {
@@ -564,14 +566,14 @@ class BookControllerTest extends TestCase
     }
 
     /**
-     * 会員が登録し、ジャンルを1つ紐付けた書籍を作って返す。
+     * ジャンルが1つ紐付いた書籍を作って返す。
      *
      * @return Book 作った書籍
      */
     private function prepareBookWithGenre(): Book
     {
         $book = $this->prepareOwnedBook();
-        // 紐付いた行があっても書籍を消せるかを試すため、ジャンルを1つ紐付ける。
+        // ジャンルが紐付いた書籍も消せることを確かめるため、ジャンルを1つ紐付ける。
         $genre = Genre::factory()
             ->create();
         $book->genres()
@@ -581,7 +583,7 @@ class BookControllerTest extends TestCase
     }
 
     /**
-     * データベースが書き込みを止めたときの例外を、MySQL のエラー番号を付けて作って返す。
+     * 渡したエラー番号と文を使って、データベースが保存を止めたときの例外を作って返す。
      *
      * @param  int  $errorCode  MySQL のエラー番号
      * @param  string  $message  MySQL のエラーの文

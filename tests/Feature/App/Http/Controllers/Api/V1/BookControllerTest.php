@@ -27,7 +27,7 @@ class BookControllerTest extends TestCase
      */
     public function test_index_returns_all_books_when_ten_exist(): void
     {
-        // 1ページの件数を10件より少なくする誤りがあると1冊が次のページに回ってテストが落ちるため、10冊を作る。
+        // 10冊が全部1ページ目に出ることを確かめるため、1ページの件数と同じ10冊を作る。
         $books = Book::factory()
             ->count(10)
             ->create();
@@ -40,7 +40,7 @@ class BookControllerTest extends TestCase
             'book_id' => $ratedBook->id,
             'rating' => 4,
         ];
-        // 全部の書籍のレビューをまとめて数える誤りがあると1冊目の平均評価と件数が変わってテストが落ちるため、ほかの書籍にもレビューを書く。
+        // 平均評価と件数にほかの書籍のレビューが混ざらないことを確かめるため、ほかの書籍にもレビューを書く。
         $otherBookReviewValues = [
             'book_id' => $otherRatedBook->id,
             'rating' => 5,
@@ -68,11 +68,11 @@ class BookControllerTest extends TestCase
      */
     public function test_index_returns_ten_books_when_eleven_exist(): void
     {
-        // 新しい順に並べ忘れる誤りがあると、番号の順に読んでいちばん古い書籍が1ページ目に入りテストが落ちるため、その書籍を11冊の途中に作る。
+        // いちばん古い書籍を最後に作ると、新しい順に並べ忘れても1ページ目から外れて気づけないため、11冊の途中に作る。
         $createdAt = fn (Sequence $sequence) => [
             'created_at' => $sequence->index === 5 ? '2026-12-01 10:00:00' : '2026-12-02 10:00:00',
         ];
-        // 1ページの件数を10件より多くする誤りがあると11冊とも1ページに入ってテストが落ちるため、11冊を作る。
+        // 1ページに10冊までしか出ないことを確かめるため、1冊多い11冊を作る。
         $books = Book::factory()
             ->count(11)
             ->sequence($createdAt)
@@ -99,7 +99,7 @@ class BookControllerTest extends TestCase
         ];
         $matchingBook = Book::factory()
             ->create($matchingBookValues);
-        // タイトルにキーワードを含まない書籍まで返す誤りがあるとテストが落ちるため、ほかの9冊はファクトリーの値のまま作る。
+        // キーワードを含まない書籍は返らないことを確かめるため、キーワードを含まない書籍も9冊作る。
         Book::factory()
             ->count(9)
             ->create();
@@ -125,7 +125,7 @@ class BookControllerTest extends TestCase
         ];
         $matchingBook = Book::factory()
             ->create($matchingBookValues);
-        // 著者にキーワードを含まない書籍まで返す誤りがあるとテストが落ちるため、ほかの9冊はファクトリーの値のまま作る。
+        // キーワードを含まない書籍は返らないことを確かめるため、キーワードを含まない書籍も9冊作る。
         Book::factory()
             ->count(9)
             ->create();
@@ -151,7 +151,7 @@ class BookControllerTest extends TestCase
         ];
         $matchingBook = Book::factory()
             ->create($matchingBookValues);
-        // キーワードをそのまま `when()` に渡す誤りがあると `0` で検索せずに全部の書籍が返ってテストが落ちるため、`0` を含まない書籍も作る。
+        // キーワードが `0` のときも `0` を含む書籍だけが返ることを確かめるため、`0` を含まない書籍も作る。
         $otherBookValues = [
             'title' => '吾輩は猫である',
             'author' => '夏目漱石',
@@ -246,7 +246,7 @@ class BookControllerTest extends TestCase
         $matchingBook = Book::factory()
             ->hasAttached($novelGenre)
             ->create($catBookValues);
-        // ジャンルの条件が効かない誤りがあるとこの書籍が混ざってテストが落ちるため、タイトルに「猫」を含む技術書も作る。
+        // キーワードを含んでいても、選んだジャンルでない書籍は返らないことを確かめるため、タイトルに「猫」を含む技術書も作る。
         Book::factory()
             ->hasAttached($technicalGenre)
             ->create($catBookValues);
@@ -296,7 +296,8 @@ class BookControllerTest extends TestCase
             'book_id' => $book->id,
             'rating' => 4,
         ];
-        // レビューの投稿者を一緒に読み忘れる誤りがあると、2件以上を読んだレビューでは `AppServiceProvider` が止めた遅延読み込みのエラーになってテストが落ちるため、レビューを2件書く。
+        // レビューの投稿者を先にまとめて読んでいることを確かめるため、レビューを2件書く。
+        // 1件だけだと、投稿者を読み忘れても `AppServiceProvider` の設定のエラーにならず、気づけない。
         $reviews = Review::factory()
             ->count(2)
             ->sequence($lowerReviewValues, $higherReviewValues)
@@ -323,7 +324,7 @@ class BookControllerTest extends TestCase
     }
 
     /**
-     * 会員がいるときに、その会員の番号を `user_id` にした正しい値を公開 API の書籍登録に送ると、`store()` がその会員を登録者にして書籍を作り、201 で返すことを確かめる。
+     * 会員の番号を `user_id` に入れた正しい値を公開 API の書籍登録に送ると、`store()` がその会員を登録者にして書籍を作り、作った書籍を返すことを確かめる。
      *
      * @return void 返す値はない
      */
@@ -343,7 +344,7 @@ class BookControllerTest extends TestCase
     }
 
     /**
-     * 確かめの後に同じ ISBN の書籍が先に登録されたときに、公開 API の書籍登録に送ると、`store()` が ISBN の誤りの文言で 422 を返すことを確かめる。
+     * 正しい値を公開 API の書籍登録に送り、入力チェックの後、保存する前に同じ ISBN の書籍が登録されると、`store()` が ISBN の入力の誤りを返すことを確かめる。
      *
      * @return void 返す値はない
      */
@@ -364,7 +365,7 @@ class BookControllerTest extends TestCase
     }
 
     /**
-     * 確かめの後に選んだジャンルが先に消されたときに、公開 API の書籍登録に送ると、`store()` がジャンルの誤りの文言を入力の誤りとして返すことを確かめる。
+     * 正しい値を公開 API の書籍登録に送り、入力チェックの後、保存する前に、選んだジャンルが消されると、`store()` がジャンルの入力の誤りを返すことを確かめる。
      *
      * @return void 返す値はない
      */
@@ -395,7 +396,7 @@ class BookControllerTest extends TestCase
         $owner = User::factory()
             ->create();
         $values = $this->prepareStoreValues($owner);
-        // どの例外でもジャンルが見つからないと伝える誤りがあるとテストが落ちるため、外部キーの制約の違反でない例外を投げさせる。
+        // ジャンルが見つからないと伝えるのはジャンルが消されたときだけなので、それ以外のエラー（1213）では 500 になることを確かめる。
         $exception = $this->prepareQueryException(1213, 'Deadlock found when trying to get lock');
         $this->mock(BookService::class)
             ->shouldReceive('create')
@@ -407,7 +408,7 @@ class BookControllerTest extends TestCase
     }
 
     /**
-     * タイトルを空にした値を公開 API の書籍登録に送ると、`store()` が書籍を作らずに 422 を返すことを確かめる。
+     * タイトルを空にした値を公開 API の書籍登録に送ると、`store()` が書籍を作らずに入力の誤りを返すことを確かめる。
      *
      * @return void 返す値はない
      */
@@ -427,7 +428,7 @@ class BookControllerTest extends TestCase
     }
 
     /**
-     * ★3 と★4 のレビューがある書籍の番号に正しい値を公開 API の書籍更新で送ると、`update()` が書籍を更新し、平均評価と件数と一緒に返すことを確かめる。
+     * レビューのある書籍を更新する正しい値を公開 API の書籍更新に送ると、`update()` が書籍を更新し、平均評価と件数を付けて返すことを確かめる。
      *
      * @return void 返す値はない
      */
@@ -461,7 +462,7 @@ class BookControllerTest extends TestCase
     }
 
     /**
-     * 確かめの後に同じ ISBN の書籍が先に登録されたときに、公開 API の書籍更新に送ると、`update()` が ISBN の誤りの文言で 422 を返すことを確かめる。
+     * 正しい値を公開 API の書籍更新に送り、入力チェックの後、保存する前に同じ ISBN の書籍が登録されると、`update()` が ISBN の入力の誤りを返すことを確かめる。
      *
      * @return void 返す値はない
      */
@@ -482,7 +483,7 @@ class BookControllerTest extends TestCase
     }
 
     /**
-     * 確かめの後に選んだジャンルが先に消されたときに、公開 API の書籍更新に送ると、`update()` がジャンルの誤りの文言を入力の誤りとして返すことを確かめる。
+     * 正しい値を公開 API の書籍更新に送り、入力チェックの後、保存する前に、選んだジャンルが消されると、`update()` がジャンルの入力の誤りを返すことを確かめる。
      *
      * @return void 返す値はない
      */
@@ -513,7 +514,7 @@ class BookControllerTest extends TestCase
         $book = Book::factory()
             ->create();
         $values = $this->prepareUpdateValues($book);
-        // どの例外でもジャンルが見つからないと伝える誤りがあるとテストが落ちるため、外部キーの制約の違反でない例外を投げさせる。
+        // ジャンルが見つからないと伝えるのはジャンルが消されたときだけなので、それ以外のエラー（1213）では 500 になることを確かめる。
         $exception = $this->prepareQueryException(1213, 'Deadlock found when trying to get lock');
         $this->mock(BookService::class)
             ->shouldReceive('update')
@@ -525,7 +526,7 @@ class BookControllerTest extends TestCase
     }
 
     /**
-     * タイトルを空にした値を公開 API の書籍更新に送ると、`update()` が書籍を変えずに 422 を返すことを確かめる。
+     * タイトルを空にした値を公開 API の書籍更新に送ると、`update()` が書籍を変えずに入力の誤りを返すことを確かめる。
      *
      * @return void 返す値はない
      */
@@ -545,7 +546,7 @@ class BookControllerTest extends TestCase
     }
 
     /**
-     * 書籍の番号を公開 API の書籍削除に送ると、`destroy()` が書籍を消して 204 を返すことを確かめる。
+     * 書籍の番号を公開 API の書籍削除に送ると、`destroy()` が書籍を消して中身のない応答を返すことを確かめる。
      *
      * @return void 返す値はない
      */
@@ -553,7 +554,7 @@ class BookControllerTest extends TestCase
     {
         $book = Book::factory()
             ->create();
-        // アプリがほかの書籍まで消したらこのテストが失敗するようにするため、消さない書籍を1件用意する。
+        // ほかの書籍は消えないことを確かめるため、消さない書籍を1件用意する。
         $otherBook = Book::factory()
             ->create();
 
@@ -592,7 +593,7 @@ class BookControllerTest extends TestCase
     }
 
     /**
-     * 公開 API の書籍一覧が返した `data` に入った書籍の番号を入った順に返す。
+     * 公開 API の書籍一覧の応答から書籍の番号を取り出し、入った順に返す。
      *
      * @param  TestResponse  $response  公開 API の書籍一覧の応答
      * @return array<int, int> 応答に入った書籍の番号
@@ -604,7 +605,7 @@ class BookControllerTest extends TestCase
     }
 
     /**
-     * 送る値が選ぶジャンルを作り、渡した会員を登録者にした公開 API の書籍登録の規則を全部守った値に、渡した値を上書きして返す。
+     * ジャンルを作り、そのジャンルと渡した会員を入れた正しい書籍登録の値を用意し、渡した値で上書きして返す。
      *
      * @param  User  $owner  `user_id` に番号を入れる会員
      * @param  array<string, mixed>  $overrides  規則を全部守った値から変える入力項目と値の組
@@ -627,7 +628,7 @@ class BookControllerTest extends TestCase
     }
 
     /**
-     * 渡した書籍の ISBN と登録者のまま、公開 API の書籍更新の規則を全部守った値に、渡した値を上書きして返す。
+     * 渡した書籍の ISBN と登録者を変えずに更新する正しい値を用意し、渡した値で上書きして返す。
      *
      * @param  Book  $book  更新する書籍
      * @param  array<string, mixed>  $overrides  規則を全部守った値から変える入力項目と値の組
@@ -643,7 +644,7 @@ class BookControllerTest extends TestCase
     }
 
     /**
-     * データベースが書き込みを止めたときの例外を、MySQL のエラー番号を付けて作って返す。
+     * 渡したエラー番号と文を使って、データベースが保存を止めたときの例外を作って返す。
      *
      * @param  int  $errorCode  MySQL のエラー番号
      * @param  string  $message  MySQL のエラーの文

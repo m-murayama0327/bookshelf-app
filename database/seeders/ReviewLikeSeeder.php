@@ -10,10 +10,7 @@ use Illuminate\Support\Facades\DB;
 class ReviewLikeSeeder extends Seeder
 {
     /**
-     * 会員とレビューの初期データに、レビューごとに0〜3人の会員のいいねを、レビューを書いた会員を除き、すでにある紐付けを消さずに足す。
-     *
-     * いいねの数は、0〜3人のレビューが画面で見えるように、レビューを番号の順に並べて0、1、2、3人の順に繰り返して決める。
-     * いいねする会員は、書いた会員を選ばないように、会員を山田、鈴木、田中、佐藤、高橋の順に並べた輪の中で、書いた会員の次の会員から順に選ぶ。
+     * すでにあるいいねを残したまま、レビューごとに決めた会員のいいねを足す。
      *
      * @return void 返す値はない
      */
@@ -25,7 +22,9 @@ class ReviewLikeSeeder extends Seeder
         $reviews = Review::orderBy('id')
             ->get();
         $addLikes = function (Review $review, int $index) use ($userIds) {
+            // いいねが0人、1人、2人、3人のレビューを全部画面で見られるように、番号の順に並べたレビューのいいねの数を0、1、2、3人の順で繰り返す。
             $likerIds = collect([1, 2, 3])->take($index % 4)
+                // レビューを書いた会員のいいねを付けないように、`$userIds` の中で書いた会員の次の会員から順に選び、最後まで来たら先頭に戻る。
                 ->map(fn (int $step) => $userIds[($userIds->search($review->user_id) + $step) % $userIds->count()]);
             $review->likedByUsers()
                 ->syncWithoutDetaching($likerIds);

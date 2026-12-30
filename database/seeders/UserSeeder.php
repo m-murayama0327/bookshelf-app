@@ -10,9 +10,7 @@ use Illuminate\Support\Facades\Hash;
 class UserSeeder extends Seeder
 {
     /**
-     * 要件で決まった5人の会員を入れる。
-     *
-     * 何度動かしても同じ会員が2人にならないように、メールアドレスで探して、なければ作る。
+     * 要件で決まった会員を入れる。
      *
      * @return void 返す値はない
      */
@@ -48,6 +46,7 @@ class UserSeeder extends Seeder
                 'name' => $user['name'],
                 'password' => Hash::make('password'),
             ];
+            // 何度動かしても同じ会員が2人にならないように、メールアドレスで探して、なければ作る。
             User::firstOrCreate($emailValues, $otherValues);
         };
 

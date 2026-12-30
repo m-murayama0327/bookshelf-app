@@ -5,7 +5,7 @@ namespace App\Http\Requests\Concerns;
 trait ValidatesReview
 {
     /**
-     * レビューの投稿と更新の入力の規則を返す。
+     * レビューの投稿と更新で使う入力規則を返す。
      *
      * @return array<string, array<int, string>> 入力項目の名前と規則の組
      */
@@ -18,9 +18,9 @@ trait ValidatesReview
     }
 
     /**
-     * レビューの投稿と更新の入力の誤りの文言を返す。
+     * レビューの投稿と更新で、入力の誤りがあるときに出す文言を返す。
      *
-     * @return array<string, string> 入力項目と規則の組と文言
+     * @return array<string, string> 入力項目と規則の組ごとの文言
      */
     protected function reviewMessages(): array
     {

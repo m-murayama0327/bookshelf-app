@@ -11,13 +11,13 @@ use Illuminate\Support\Facades\DB;
 class BookService
 {
     /**
-     * 受けた会員を登録者にして書籍を作り、ジャンルを紐付けて返す。
+     * 渡された会員を登録者にして書籍を作り、ジャンルを紐付けて返す。
      *
      * @param  User  $owner  書籍を登録する会員
-     * @param  array<string, mixed>  $values  確かめた入力（ジャンルの番号の配列 `genres` を含む）
+     * @param  array<string, mixed>  $values  入力チェックを通った値（ジャンルの番号の配列 `genres` を含む）
      * @return Book 作った書籍
      *
-     * @throws QueryException 確かめの後に選んだジャンルが消され、データベースの外部キーの制約に止められたとき
+     * @throws QueryException 選んだジャンルが消されているなどの理由でデータベースが保存を止めたとき
      */
     public function create(User $owner, array $values): Book
     {
@@ -33,14 +33,14 @@ class BookService
     }
 
     /**
-     * 確かめた値で書籍を更新し、ジャンルの紐付けを送られたジャンルに置き換えて返す。
+     * 渡された値で書籍を更新してジャンルの紐付けを置き換え、更新した書籍を返す。
      *
      * @param  Book  $book  更新する書籍
-     * @param  array<string, mixed>  $values  確かめた入力（ジャンルの番号の配列 `genres` を含む）
+     * @param  array<string, mixed>  $values  入力チェックを通った値（ジャンルの番号の配列 `genres` を含む）
      * @return Book 更新した書籍
      *
-     * @throws ModelNotFoundException 確かめの後に更新する書籍が消されたとき
-     * @throws QueryException 確かめの後に選んだジャンルが消され、データベースの外部キーの制約に止められたとき
+     * @throws ModelNotFoundException 入力チェックの後、保存する前に、更新する書籍が消されたとき
+     * @throws QueryException 選んだジャンルが消されているなどの理由でデータベースが保存を止めたとき
      */
     public function update(Book $book, array $values): Book
     {

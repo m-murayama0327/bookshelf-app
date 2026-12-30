@@ -40,7 +40,7 @@ class ReviewControllerTest extends TestCase
     }
 
     /**
-     * 会員が★3 のレビューを書いた書籍があるときに、その会員がその書籍に★5 のレビューを投稿すると、`store()` が2件目を作らないまま評価の欄の誤りにして書籍詳細の画面に戻すことを確かめる。
+     * 会員がレビューを書いた書籍があるときに、その会員がその書籍にもう一度レビューを投稿すると、`store()` が2件目を作らないまま評価の欄の誤りにして書籍詳細の画面に戻すことを確かめる。
      *
      * @return void 返す値はない
      */
@@ -93,7 +93,7 @@ class ReviewControllerTest extends TestCase
     }
 
     /**
-     * 書籍を見つけた後にその書籍が消されたときに、会員がその書籍にレビューを投稿すると、`store()` がレビューを作らないまま、書籍一覧から探し直すよう知らせる 404 の画面を返すことを確かめる。
+     * 会員が書籍にレビューを投稿し、保存する前に書籍が消されると、`store()` がレビューを作らないまま、書籍一覧から探し直すよう知らせるエラーの画面を返すことを確かめる。
      *
      * @return void 返す値はない
      */
@@ -102,7 +102,7 @@ class ReviewControllerTest extends TestCase
         $member = User::factory()->create();
         $book = Book::factory()->create();
         $values = $this->prepareValues();
-        // 同時に送られた書籍の削除をテストで起こせないので、書籍を見つけた後でレビューを書き込む直前に書籍を消す。
+        // 同時に送られた書籍の削除をテストで起こせないので、書籍を読み込んだ後、レビューを保存する直前に書籍を消す。
         $deleteBook = fn (Review $review) => Book::whereKey($review->book_id)
             ->delete();
         Review::creating($deleteBook);
@@ -126,7 +126,7 @@ class ReviewControllerTest extends TestCase
         $book = Book::factory()
             ->create();
         $values = $this->prepareValues();
-        // どの例外でも 404 の画面を返す誤りがあるとテストが落ちるため、外部キーの制約の違反でない例外を投げさせる。
+        // 404 の画面を返すのは書籍が消されたときだけなので、それ以外のエラー（1213）では 500 になることを確かめる。
         $message = 'Deadlock found when trying to get lock';
         $previous = new PDOException($message);
         $previous->errorInfo = ['40001', 1213, $message];
@@ -259,7 +259,7 @@ class ReviewControllerTest extends TestCase
     public function test_destroy_redirects_reviewer_to_book(): void
     {
         $review = Review::factory()->create();
-        // アプリがほかのレビューまで消したらこのテストが失敗するようにするため、消さないレビューを1件用意する。
+        // ほかのレビューは消えないことを確かめるため、消さないレビューを1件用意する。
         $otherReview = Review::factory()
             ->create();
 
@@ -298,7 +298,7 @@ class ReviewControllerTest extends TestCase
     }
 
     /**
-     * レビューの入力の規則を全部守った値を作り、渡した値で上書きして返す。
+     * レビューの入力規則を全部守った値を作り、渡した値で上書きして返す。
      *
      * @param  array<string, mixed>  $overrides  規則を全部守った値から変える入力項目と値の組
      * @return array<string, mixed> レビューの投稿か更新で送る値

@@ -15,7 +15,7 @@ class UpdateBookRequestTest extends TestCase
     use RefreshDatabase;
 
     /**
-     * `authorize()` を呼ぶと、公開 API の書籍の更新を送ってよいという答えを返すことを確かめる。
+     * `authorize()` を呼ぶと、公開 API の書籍更新を送ってよいという答えを返すことを確かめる。
      *
      * @return void 返す値はない
      */
@@ -29,7 +29,7 @@ class UpdateBookRequestTest extends TestCase
     }
 
     /**
-     * 書籍を自分の ISBN のまま、上限ちょうどの文字数のタイトルと会員の番号で更新すると、`rules()` のどの規則でも止まらないことを確かめる。
+     * 書籍の ISBN を変えずに、会員の番号と上限ちょうどの文字数のタイトルで更新すると、`rules()` のどの規則でも止まらないことを確かめる。
      *
      * @return void 返す値はない
      */
@@ -62,14 +62,14 @@ class UpdateBookRequestTest extends TestCase
     }
 
     /**
-     * 会員のいない番号を登録者の番号に渡すと、`user_id` が `rules()` の `exists` で止まることを確かめる。
+     * データベースにない会員の番号を登録者の番号に渡すと、`user_id` が `rules()` の `exists` で止まることを確かめる。
      *
      * @return void 返す値はない
      */
     public function test_missing_user_gets_user_id_error(): void
     {
         [$book, $values] = $this->prepareBookAndValues();
-        // 会員は書籍の登録者の1人だけなので、その次の番号の会員はいない。
+        // いない会員の番号は誤りになることを確かめるため、1人だけいる会員の次の番号を `user_id` に入れる。
         $values['user_id'] = $book->user_id + 1;
 
         $rejectingRules = $this->rejectingRules($book, $values);
@@ -161,7 +161,7 @@ class UpdateBookRequestTest extends TestCase
     }
 
     /**
-     * `messages()` が、`bookMessages()` の文言と登録者の番号の文言を返すことを確かめる。
+     * `messages()` を呼ぶと、`bookMessages()` の文言と登録者の番号の文言を返すことを確かめる。
      *
      * @return void 返す値はない
      */
@@ -171,7 +171,7 @@ class UpdateBookRequestTest extends TestCase
 
         $messages = $request->messages();
 
-        // 書籍の文言の中身は `ValidatesBookTest` で確かめるので、ここでは1つが入っているかで、`bookMessages()` の返し忘れを見分ける。
+        // 書籍の文言の中身は `ValidatesBookTest` で確かめるので、ここでは `bookMessages()` の文言のうち1つだけを見て、返し忘れていないかを確かめる。
         $this->assertSame('タイトルを入力してください。', $messages['title.required'] ?? null);
         $expectedUserIdMessages = [
             'user_id.required' => '登録者IDを入力してください。',
@@ -182,10 +182,10 @@ class UpdateBookRequestTest extends TestCase
     }
 
     /**
-     * 送る値が選ぶジャンルと更新する書籍を作り、その書籍の登録者を `user_id` にした公開 API の書籍の更新の規則を全部守った値に、渡した値を上書きして返す。
+     * 更新する書籍とジャンルを作り、その書籍を更新する正しい値を用意し、渡した値で上書きして、書籍と一緒に返す。
      *
      * @param  array<string, mixed>  $overrides  規則を全部守った値から変える入力項目と値の組
-     * @return array{0: Book, 1: array<string, mixed>} 更新する書籍と、公開 API の書籍の更新で送る値
+     * @return array{0: Book, 1: array<string, mixed>} 更新する書籍と公開 API の書籍更新で送る値
      */
     private function prepareBookAndValues(array $overrides = []): array
     {
@@ -215,16 +215,16 @@ class UpdateBookRequestTest extends TestCase
      * 渡された書籍を更新する場面の `rules()` の規則で値を確かめ、止まった入力項目ごとに止めた規則の名前を返す。
      *
      * @param  Book  $book  更新する書籍
-     * @param  array<string, mixed>  $values  確かめる送る値
-     * @return array<string, array<int, string>> 止まった入力項目と、止めた規則の名前の一覧
+     * @param  array<string, mixed>  $values  規則に合うかを確かめる値
+     * @return array<string, array<int, string>> 値を止めた規則の名前の一覧（キーは止まった入力項目の名前）
      */
     private function rejectingRules(Book $book, array $values): array
     {
         $request = UpdateBookRequest::create("/api/v1/books/{$book->id}", 'PUT');
-        // 公開 API に送ったときと同じく `$this->route('book')` で更新する書籍の番号を読めるように、`/api/v1/books/{book}` のルートと突き合わせた結果を渡す。
+        // 公開 API に送ったときと同じく `$this->route('book')` で更新する書籍の番号を読めるように、`/api/v1/books/{book}` のルートをリクエストに結び付ける。
         $request->setRouteResolver(fn () => (new Route('PUT', '/api/v1/books/{book}', []))->bind($request));
         $validator = Validator::make($values, $request->rules());
-        // `failed()` は確かめを動かした後でないと空を返すので、結果を使わずに先に確かめを動かす。
+        // `failed()` は入力チェックを動かす前だと空を返すので、先に `fails()` で入力チェックを動かす。
         $validator->fails();
 
         return collect($validator->failed())->map(fn (array $rules) => array_keys($rules))

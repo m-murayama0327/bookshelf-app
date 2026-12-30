@@ -14,7 +14,7 @@ class UserSeederTest extends TestCase
     use RefreshDatabase;
 
     /**
-     * `users` が空の状態で `run()` を呼ぶと、要件で決まった5人の会員が入ることを確かめる。
+     * `users` が空の状態で `run()` を呼ぶと、要件で決まった会員が入ることを確かめる。
      *
      * @return void 返す値はない
      */
@@ -51,7 +51,7 @@ class UserSeederTest extends TestCase
     }
 
     /**
-     * `run()` を2回呼んでも、同じメールアドレスの会員が増えず、`users` が1回目の後の件数のままになることを確かめる。
+     * `run()` を2回呼んでも、会員の件数が増えないことを確かめる。
      *
      * @return void 返す値はない
      */

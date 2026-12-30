@@ -16,7 +16,7 @@ class ReviewLikeServiceTest extends TestCase
     use RefreshDatabase;
 
     /**
-     * いいねがないときに、会員がレビューにいいねすると、`toggle()` がいいねを足して追加したと返すことを確かめる。
+     * いいねしていないレビューで `toggle()` を呼ぶと、いいねを足して `true` を返すことを確かめる。
      *
      * @return void 返す値はない
      */
@@ -36,7 +36,7 @@ class ReviewLikeServiceTest extends TestCase
     }
 
     /**
-     * 会員がいいねしたレビューに、その会員がもう一度いいねすると、`toggle()` がいいねを外して解除したと返すことを確かめる。
+     * いいねしているレビューで `toggle()` を呼ぶと、いいねを外して `false` を返すことを確かめる。
      *
      * @return void 返す値はない
      */
@@ -57,7 +57,7 @@ class ReviewLikeServiceTest extends TestCase
     }
 
     /**
-     * 会員が別のレビューにだけいいねしているときに、その会員がレビューにいいねすると、`toggle()` が別のレビューのいいねを残したまま足すことを確かめる。
+     * 同じ会員が別のレビューだけにいいねしているときに、`toggle()` を呼ぶと、別のレビューのいいねを残したまま、渡したレビューにいいねを足すことを確かめる。
      *
      * @return void 返す値はない
      */
@@ -84,7 +84,7 @@ class ReviewLikeServiceTest extends TestCase
     }
 
     /**
-     * ほかの会員だけが同じレビューにいいねしているときに、会員がそのレビューにいいねすると、`toggle()` がほかの会員のいいねを残したまま足すことを確かめる。
+     * ほかの会員だけが同じレビューにいいねしているときに、`toggle()` を呼ぶと、ほかの会員のいいねを残したまま、渡した会員のいいねを足すことを確かめる。
      *
      * @return void 返す値はない
      */
@@ -111,7 +111,7 @@ class ReviewLikeServiceTest extends TestCase
     }
 
     /**
-     * いいねがないと確かめた直後に同じいいねが入ったときに、会員がレビューにいいねすると、`toggle()` が一意の制約の違反を受け止めて追加したと返すことを確かめる。
+     * `toggle()` の中でいいねがないと確かめた後、保存する前に同じいいねが足されても、例外を投げずに `true` を返すことを確かめる。
      *
      * @return void 返す値はない
      */
@@ -123,7 +123,7 @@ class ReviewLikeServiceTest extends TestCase
             'user_id' => $liker->id,
             'review_id' => $review->id,
         ];
-        // 同時に押された2回目のいいねをテストで起こせないので、いいねの行を書き込む直前に同じ行を1回だけ入れる。
+        // 同時に押された2回目のいいねをテストで起こせないので、いいねの行を保存する直前に同じ行を1回だけ入れる。
         $insertSameLikeOnce = function (string $query) use ($like, &$isInserted) {
             if (! $isInserted && str_starts_with($query, 'insert into `review_likes`')) {
                 $isInserted = true;
@@ -151,7 +151,7 @@ class ReviewLikeServiceTest extends TestCase
     }
 
     /**
-     * いいねがないと確かめた直後にレビューが消されたときに、会員がそのレビューにいいねすると、`toggle()` が外部キーの制約の違反を受け止めずに投げることを確かめる。
+     * `toggle()` の中でいいねがないと確かめた後、保存する前にレビューが消されると、データベースの例外をそのまま投げることを確かめる。
      *
      * @return void 返す値はない
      */
@@ -160,7 +160,7 @@ class ReviewLikeServiceTest extends TestCase
         [$liker, $review] = $this->prepareLikerAndReview();
         $service = new ReviewLikeService;
         $exception = null;
-        // 同時に送られたレビューの削除をテストで起こせないので、いいねの行を書き込む直前にレビューを消す。
+        // 同時に送られたレビューの削除をテストで起こせないので、いいねの行を保存する直前にレビューを消す。
         $deleteReviewBeforeInsert = function (string $query) use ($review) {
             if (str_starts_with($query, 'insert into `review_likes`')) {
                 Review::whereKey($review->id)->delete();
@@ -182,7 +182,7 @@ class ReviewLikeServiceTest extends TestCase
     /**
      * いいねする会員といいねされるレビューを1件ずつ作って返す。
      *
-     * @return array{0: User, 1: Review} いいねする会員と、いいねされるレビュー
+     * @return array{0: User, 1: Review} いいねする会員といいねされるレビュー
      */
     private function prepareLikerAndReview(): array
     {

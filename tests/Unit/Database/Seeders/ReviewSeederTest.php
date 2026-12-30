@@ -16,13 +16,14 @@ class ReviewSeederTest extends TestCase
     use RefreshDatabase;
 
     /**
-     * 会員、ジャンル、書籍の初期データを入れた後に `run()` を呼ぶと、32件のレビューが、同じ会員と書籍の組を重ねずに、どの書籍にも2〜4件、評価は3〜5、コメントは空でない形で入ることを確かめる。
+     * 会員、ジャンル、書籍の初期データを入れた後に `run()` を呼ぶと、要件の決まりに合うレビューが入ることを確かめる。
      *
      * @return void 返す値はない
      */
     public function test_reviews_are_seeded(): void
     {
-        // 先に会員、ジャンル、書籍を入れるのは、`run()` が会員をメールアドレスで、書籍を ISBN で探し、書籍の初期データがジャンルを使うため。
+        // `run()` が会員をメールアドレスで、書籍を ISBN で探すため、先に会員と書籍を入れる。
+        // 書籍の初期データがジャンルを使うため、書籍より先にジャンルを入れる。
         $this->seed([UserSeeder::class, GenreSeeder::class, BookSeeder::class]);
 
         $this->seed(ReviewSeeder::class);

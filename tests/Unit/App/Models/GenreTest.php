@@ -27,14 +27,14 @@ class GenreTest extends TestCase
     }
 
     /**
-     * 書籍を結んだジャンルの `books` を読むと、結んだ書籍が返ることを確かめる。
+     * 書籍を紐付けたジャンルの `books` を読むと、紐付けた書籍が返ることを確かめる。
      *
      * @return void 返す値はない
      */
     public function test_books_returns_attached_books(): void
     {
         $genre = Genre::factory()->create();
-        // 書籍の番号をジャンルの番号と違う値にするのは、`books()` が `book_genre` の `book_id` と `genre_id` を取り違える誤りを見分けるため。
+        // ジャンルと書籍の番号が同じだと、`books()` が2つを取り違えても気づけないため、違う番号にする。
         $bookValues = [
             'id' => $genre->id + 1,
         ];
@@ -56,7 +56,7 @@ class GenreTest extends TestCase
     }
 
     /**
-     * 書籍を他のジャンルにだけ結んだとき、書籍を結んでいないジャンルの `books` を読むと、書籍が返らないことを確かめる。
+     * 書籍をほかのジャンルにだけ紐付けたとき、書籍を紐付けていないジャンルの `books` を読むと、書籍が返らないことを確かめる。
      *
      * @return void 返す値はない
      */
@@ -80,7 +80,7 @@ class GenreTest extends TestCase
     }
 
     /**
-     * 書籍を1冊結んだジャンルがあるときに、そのジャンルの `hasBooks()` を呼ぶと、`true` を返すことを確かめる。
+     * 書籍を1冊紐付けたジャンルがあるときに、そのジャンルの `hasBooks()` を呼ぶと、`true` を返すことを確かめる。
      *
      * @return void 返す値はない
      */
@@ -102,7 +102,7 @@ class GenreTest extends TestCase
     }
 
     /**
-     * 書籍を他のジャンルにだけ結んだときに、書籍を結んでいないジャンルの `hasBooks()` を呼ぶと、`false` を返すことを確かめる。
+     * 書籍をほかのジャンルにだけ紐付けたときに、書籍を紐付けていないジャンルの `hasBooks()` を呼ぶと、`false` を返すことを確かめる。
      *
      * @return void 返す値はない
      */

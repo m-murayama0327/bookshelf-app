@@ -15,7 +15,7 @@ class BookTest extends TestCase
     use RefreshDatabase;
 
     /**
-     * `new Book()` に `$fillable` の全部のキーの配列を渡すと、どのキーにも渡した値が入ることを確かめる。
+     * `new Book()` に `$fillable` のキーを全部入れた配列を渡すと、どのキーにも渡した値が入ることを確かめる。
      *
      * @return void 返す値はない
      */
@@ -61,7 +61,7 @@ class BookTest extends TestCase
      */
     public function test_user_returns_registering_user(): void
     {
-        // 登録者でない1人目の会員も作るのは、`user()` が登録した会員と違う会員を返す誤りを見分けるため。
+        // `user()` が最初に作った会員ではなく登録者を返すことを確かめるため、登録者より先にほかの会員を1人作る。
         $owner = User::factory()->count(2)->create()->last();
         $bookValues = [
             'user_id' => $owner->id,
@@ -75,7 +75,7 @@ class BookTest extends TestCase
     }
 
     /**
-     * ジャンルを結んだ書籍の `genres` を読むと、結んだジャンルが返ることを確かめる。
+     * ジャンルを紐付けた書籍の `genres` を読むと、紐付けたジャンルが返ることを確かめる。
      *
      * @return void 返す値はない
      */
@@ -83,7 +83,7 @@ class BookTest extends TestCase
     {
         $book = Book::factory()
             ->create();
-        // ジャンルの番号を書籍の番号と違う値にするのは、`genres()` が `book_genre` の `book_id` と `genre_id` を取り違える誤りを見分けるため。
+        // 書籍とジャンルの番号が同じだと、`genres()` が2つを取り違えても気づけないため、違う番号にする。
         $createGenre = function (int $gap) use ($book) {
             $genreValues = [
                 'id' => $book->id + $gap,
@@ -120,7 +120,7 @@ class BookTest extends TestCase
     }
 
     /**
-     * ジャンルを他の書籍にだけ結んだとき、ジャンルを結んでいない書籍の `genres` を読むと、ジャンルが返らないことを確かめる。
+     * ジャンルをほかの書籍にだけ紐付けたとき、ジャンルを紐付けていない書籍の `genres` を読むと、ジャンルが返らないことを確かめる。
      *
      * @return void 返す値はない
      */
@@ -152,7 +152,7 @@ class BookTest extends TestCase
     public function test_reviews_returns_book_reviews(): void
     {
         $owner = User::factory()->create();
-        // 書籍の番号を会員の番号と違う値にするのは、`reviews()` が書籍の番号と会員の番号を取り違えて探す誤りを見分けるため。
+        // 書籍とその登録者の番号が同じだと、`reviews()` が2つを取り違えても気づけないため、違う番号にする。
         $bookValues = [
             'user_id' => $owner->id,
             'id' => $owner->id + 1,
@@ -187,7 +187,7 @@ class BookTest extends TestCase
     }
 
     /**
-     * レビューを他の書籍にだけ書いたとき、レビューのない書籍の `reviews` を読むと、レビューが返らないことを確かめる。
+     * レビューをほかの書籍にだけ書いたとき、レビューのない書籍の `reviews` を読むと、レビューが返らないことを確かめる。
      *
      * @return void 返す値はない
      */
@@ -216,7 +216,7 @@ class BookTest extends TestCase
      */
     public function test_latest_first_orders_by_newer_created_at(): void
     {
-        // 登録日時の順を番号の順と関係のない順にするのは、並べ忘れと番号で並べる誤りを、登録日時で並べたかと見分けるため。
+        // 登録日時の新しい順に並ぶことを確かめるため、登録日時の順を番号の順と違う順にする。
         $middleBookValues = [
             'created_at' => '2026-12-02 10:00:00',
         ];
@@ -268,7 +268,7 @@ class BookTest extends TestCase
      */
     public function test_ranked_orders_books_with_reviews_by_higher_average_rating(): void
     {
-        // 平均評価で並べ忘れる誤りがあると、番号の小さい順に返って平均評価の低い書籍が先に来てテストが落ちるため、平均評価の高い書籍を後に作る。
+        // 平均評価の高い書籍を先に作ると、平均評価の順に並べ忘れても先に返って気づけないため、後に作る。
         [$lowerRatedBook, $higherRatedBook] = $this->prepareRatedBooks([2, 4]);
 
         $books = Book::ranked()
@@ -295,7 +295,7 @@ class BookTest extends TestCase
      */
     public function test_ranked_excludes_books_without_reviews(): void
     {
-        // レビューのない書籍だけを作るのは、`ranked()` がレビューのない書籍を返す誤りがあるとテストが落ちるようにするため。
+        // レビューのない書籍は返らないことを確かめるため、レビューのない書籍だけを作る。
         $this->prepareRatedBooks([null]);
 
         $books = Book::ranked()
@@ -337,7 +337,7 @@ class BookTest extends TestCase
     public function test_with_rating_summary_adds_average_rating_and_review_count(): void
     {
         [$reviewedBook, $unreviewedBook] = $this->prepareRatedBooks([2, null]);
-        // 平均でなく1件目か最大の評価を付ける誤りがあるとテストが落ちるため、1冊に評価の違うレビューを2件付ける。
+        // レビューの評価を平均した値が付くことを確かめるため、1冊に評価の違うレビューを2件付ける。
         $secondReviewValues = [
             'book_id' => $reviewedBook->id,
             'rating' => 4,
@@ -412,13 +412,13 @@ class BookTest extends TestCase
     }
 
     /**
-     * `%` を含むキーワードで `search()` を呼ぶと、`%` を文字として含む書籍だけが返ることを確かめる。
+     * 「何文字でもよい」を表す LIKE の記号を含むキーワードで `search()` を呼ぶと、その記号を文字として含む書籍だけが返ることを確かめる。
      *
      * @return void 返す値はない
      */
     public function test_search_treats_percent_as_character(): void
     {
-        // `%` を何でもよい文字として読む誤りがあると `500円で作る弁当` も返ってテストが落ちるため、その書籍も作る。
+        // `%` を「何文字でもよい」という記号として読むと `500円で作る弁当` も見つかるため、文字として探すことをこの書籍で確かめる。
         [$matchedBook] = $this->prepareTitledBooks(['50%オフで学ぶ節約術', '500円で作る弁当']);
 
         $books = Book::search('50%')
@@ -430,13 +430,13 @@ class BookTest extends TestCase
     }
 
     /**
-     * `_` を含むキーワードで `search()` を呼ぶと、`_` を文字として含む書籍だけが返ることを確かめる。
+     * 「どの1文字でもよい」を表す LIKE の記号を含むキーワードで `search()` を呼ぶと、その記号を文字として含む書籍だけが返ることを確かめる。
      *
      * @return void 返す値はない
      */
     public function test_search_treats_underscore_as_character(): void
     {
-        // `_` を何でもよい1文字として読む誤りがあると `C#言語入門` も返ってテストが落ちるため、その書籍も作る。
+        // `_` を「どの1文字でもよい」という記号として読むと `C#言語入門` も見つかるため、文字として探すことをこの書籍で確かめる。
         [$matchedBook] = $this->prepareTitledBooks(['C_言語入門', 'C#言語入門']);
 
         $books = Book::search('C_言語')
@@ -448,13 +448,13 @@ class BookTest extends TestCase
     }
 
     /**
-     * `\` だけのキーワードで `search()` を呼ぶと、`\` を文字として含む書籍だけが返ることを確かめる。
+     * LIKE のエスケープに使う記号だけのキーワードで `search()` を呼ぶと、その記号を文字として含む書籍だけが返ることを確かめる。
      *
      * @return void 返す値はない
      */
     public function test_search_treats_backslash_as_character(): void
     {
-        // `\` の前に `\` を付け忘れる誤りがあると `\` を含む書籍が返らず、`\` を消す誤りがあるとほかの書籍も返ってテストが落ちるため、`\` を含む書籍と含まない書籍を作る。
+        // `\` を含む書籍だけが返ることを確かめるため、`\` を含む書籍と含まない書籍を1冊ずつ作る。
         [$matchedBook] = $this->prepareTitledBooks(['C:\\Users の使い方', 'Mac の使い方']);
 
         $books = Book::search('\\')
@@ -466,7 +466,7 @@ class BookTest extends TestCase
     }
 
     /**
-     * 2つのジャンルのうち1つ目だけを結んだ書籍があるときに、1つ目のジャンルの番号で `inGenre()` を呼ぶと、その書籍が返ることを確かめる。
+     * 2つのジャンルのうち1つ目だけを紐付けた書籍があるときに、1つ目のジャンルの番号で `inGenre()` を呼ぶと、その書籍が返ることを確かめる。
      *
      * @return void 返す値はない
      */
@@ -483,7 +483,7 @@ class BookTest extends TestCase
     }
 
     /**
-     * 2つのジャンルのうち1つ目だけを結んだ書籍があるときに、結んでいない2つ目のジャンルの番号で `inGenre()` を呼ぶと、書籍が返らないことを確かめる。
+     * 2つのジャンルのうち1つ目だけを紐付けた書籍があるときに、紐付けていない2つ目のジャンルの番号で `inGenre()` を呼ぶと、書籍が返らないことを確かめる。
      *
      * @return void 返す値はない
      */
@@ -502,7 +502,7 @@ class BookTest extends TestCase
     /**
      * 渡した評価ごとに書籍を作り、評価が数のときはその評価のレビューを1件付けて、作った順に返す。
      *
-     * @param  array<int, int|null>  $ratings  書籍ごとのレビューの評価で、null はレビューを付けない書籍
+     * @param  array<int, int|null>  $ratings  書籍ごとのレビューの評価（`null` の書籍にはレビューを付けない）
      * @return array<int, Book> 作った書籍
      */
     private function prepareRatedBooks(array $ratings): array
@@ -564,7 +564,7 @@ class BookTest extends TestCase
     }
 
     /**
-     * ジャンルを2つ作って1つ目のジャンルだけを結んだ書籍を作り、書籍、1つ目のジャンル、2つ目のジャンルの順に返す。
+     * ジャンルを2つ作って1つ目のジャンルだけを紐付けた書籍を作り、書籍、1つ目のジャンル、2つ目のジャンルの順に返す。
      *
      * @return array{0: Book, 1: Genre, 2: Genre} 作った書籍と2つのジャンル
      */
@@ -572,7 +572,7 @@ class BookTest extends TestCase
     {
         $book = Book::factory()
             ->create();
-        // `book_genre` の `book_id` と `genre_id` を取り違える誤りがあるとテストが落ちるため、ジャンルの番号を書籍の番号と違う値にする。
+        // 書籍とジャンルの番号が同じだと、`inGenre()` が2つを取り違えても気づけないため、違う番号にする。
         $genreValues = [
             'id' => $book->id + 1,
         ];

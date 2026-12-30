@@ -66,26 +66,24 @@ class User extends Authenticatable
     }
 
     /**
-     * 会員がお気に入りにした書籍を、お気に入りに足した日時と一緒に返す。
-     *
-     * 中間のテーブルの名前を `favorites` と渡すのは、Laravel が名前から決める `book_user` ではなく、要件で決まったテーブルを使うため。
+     * 会員がお気に入りにした書籍を返す。
      *
      * @return BelongsToMany 会員がお気に入りにした書籍の一覧
      */
     public function favoriteBooks(): BelongsToMany
     {
+        // Laravel が名前から決める `book_user` ではなく要件で決まった `favorites` のテーブルを使うため、中間のテーブルの名前を渡す。
         return $this->belongsToMany(Book::class, 'favorites')->withTimestamps();
     }
 
     /**
      * 会員がいいねしたレビューを返す。
      *
-     * 中間のテーブルの名前を `review_likes` と渡すのは、Laravel が名前から決める `review_user` ではなく、要件で決まったテーブルを使うため。
-     *
      * @return BelongsToMany 会員がいいねしたレビューの一覧
      */
     public function likedReviews(): BelongsToMany
     {
+        // Laravel が名前から決める `review_user` ではなく要件で決まった `review_likes` のテーブルを使うため、中間のテーブルの名前を渡す。
         return $this->belongsToMany(Review::class, 'review_likes');
     }
 }

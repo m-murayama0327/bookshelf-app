@@ -13,7 +13,7 @@ class GenreSeederTest extends TestCase
     use RefreshDatabase;
 
     /**
-     * `genres` が空の状態で `run()` を呼ぶと、要件で決まった10件のジャンルが入ることを確かめる。
+     * `genres` が空の状態で `run()` を呼ぶと、要件で決まったジャンルが入ることを確かめる。
      *
      * @return void 返す値はない
      */
@@ -29,7 +29,7 @@ class GenreSeederTest extends TestCase
     }
 
     /**
-     * `run()` を2回呼んでも、同じ名前のジャンルが増えず、`genres` が1回目の後の件数のままになることを確かめる。
+     * `run()` を2回呼んでも、ジャンルの件数が増えないことを確かめる。
      *
      * @return void 返す値はない
      */

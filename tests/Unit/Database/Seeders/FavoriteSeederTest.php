@@ -17,13 +17,14 @@ class FavoriteSeederTest extends TestCase
     use RefreshDatabase;
 
     /**
-     * 会員、ジャンル、書籍の初期データを入れ、お気に入りの行がない状態で `run()` を呼ぶと、どの会員にも3〜5冊のお気に入りの行が入ることを確かめる。
+     * 会員、ジャンル、書籍の初期データを入れた後に `run()` を呼ぶと、どの会員にも要件で決まった範囲の冊数のお気に入りが入ることを確かめる。
      *
      * @return void 返す値はない
      */
     public function test_favorites_are_seeded_for_each_user(): void
     {
-        // 先に会員、ジャンル、書籍を入れるのは、`run()` が会員をメールアドレスで、書籍を ISBN で探し、書籍の初期データがジャンルを使うため。
+        // `run()` が会員をメールアドレスで、書籍を ISBN で探すため、先に会員と書籍を入れる。
+        // 書籍の初期データがジャンルを使うため、書籍より先にジャンルを入れる。
         $this->seed([UserSeeder::class, GenreSeeder::class, BookSeeder::class]);
 
         $this->seed(FavoriteSeeder::class);
@@ -46,7 +47,7 @@ class FavoriteSeederTest extends TestCase
         $this->seed([UserSeeder::class, GenreSeeder::class, BookSeeder::class]);
         $userId = User::where('email', 'yamada@example.com')
             ->value('id');
-        // 前から入れる書籍を火花にするのは、`run()` が最初の会員（山田）に入れる5冊に入っていない書籍で、`run()` が入れ直した行と見分けるため。
+        // 前からあるお気に入りが `run()` の後も残ることを確かめるため、`run()` が入れないお気に入り（山田の火花）を先に入れておく。
         $bookId = Book::where('isbn', '9784163902302')
             ->value('id');
         $row = [

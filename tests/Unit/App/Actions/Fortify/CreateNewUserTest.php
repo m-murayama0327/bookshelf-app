@@ -49,6 +49,39 @@ class CreateNewUserTest extends TestCase
 
         $this->assertInstanceOf(ValidationException::class, $exception);
         $this->assertContains('このメールアドレスはすでに登録されているため、別のメールアドレスを入力してください。', $exception->errors()['email']);
+        // 一意の制約の違反を受け止めたときも同じ文言になるので、確かめの `unique` で止まったかを規則の名前で見分ける。
+        $this->assertArrayHasKey('Unique', $exception->validator->failed()['email'] ?? []);
+    }
+
+    /**
+     * 確かめの後に同じメールアドレスの会員が先に登録されると、`create()` が `email` の重なりの文言で止めることを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_create_shows_message_when_email_is_taken_after_validation(): void
+    {
+        $createNewUser = new CreateNewUser;
+        $input = $this->validInput();
+        // 一意の制約の違反を受け止めない誤りがあるとテストが落ちるため、確かめの後で会員を書き込む直前に同じメールアドレスの会員を入れる。
+        $registerSameEmail = function (User $user): void {
+            $takenEmail = [
+                'email' => $user->email,
+            ];
+            $otherUser = User::factory()
+                ->make($takenEmail);
+            $otherUser->saveQuietly();
+        };
+        User::creating($registerSameEmail);
+        $exception = null;
+
+        try {
+            $createNewUser->create($input);
+        } catch (Throwable $caught) {
+            $exception = $caught;
+        }
+
+        $this->assertInstanceOf(ValidationException::class, $exception);
+        $this->assertContains('このメールアドレスはすでに登録されているため、別のメールアドレスを入力してください。', $exception->errors()['email']);
     }
 
     /**

@@ -108,6 +108,91 @@ class BookControllerTest extends TestCase
     }
 
     /**
+     * キーワードを送ると、`index()` がキーワードを含む書籍だけを渡すことを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_index_filters_by_keyword(): void
+    {
+        $matchingBookValues = [
+            'title' => '吾輩は猫である',
+        ];
+        $matchingBook = Book::factory()
+            ->create($matchingBookValues);
+        $otherBookValues = [
+            'title' => '坊っちゃん',
+            'author' => '夏目漱石',
+        ];
+        Book::factory()
+            ->create($otherBookValues);
+        $query = [
+            'keyword' => '猫',
+        ];
+
+        $response = $this->get('/books?'.http_build_query($query));
+
+        $response->assertOk();
+        $response->assertViewIs('books.index');
+        $shownBooks = $response->viewData('books');
+        $shownBookIds = $shownBooks->pluck('id')
+            ->all();
+        $this->assertSame([$matchingBook->id], $shownBookIds);
+    }
+
+    /**
+     * PHP が偽と見なす文字のキーワードを送っても、`index()` がそのキーワードを含む書籍だけを渡すことを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_index_filters_by_falsy_keyword(): void
+    {
+        $matchingBookValues = [
+            'title' => '0から始める家計簿',
+        ];
+        $matchingBook = Book::factory()
+            ->create($matchingBookValues);
+        // キーワードが `0` のときも `0` を含む書籍だけが渡ることを確かめるため、`0` を含まない書籍も作る。
+        $otherBookValues = [
+            'title' => '吾輩は猫である',
+            'author' => '夏目漱石',
+        ];
+        Book::factory()
+            ->create($otherBookValues);
+        $query = [
+            'keyword' => '0',
+        ];
+
+        $response = $this->get('/books?'.http_build_query($query));
+
+        $response->assertOk();
+        $response->assertViewIs('books.index');
+        $shownBooks = $response->viewData('books');
+        $shownBookIds = $shownBooks->pluck('id')
+            ->all();
+        $this->assertSame([$matchingBook->id], $shownBookIds);
+    }
+
+    /**
+     * 文字でないキーワードを送ると、`index()` が入力の誤りとして書籍一覧の画面に戻すことを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_index_rejects_invalid_keyword(): void
+    {
+        Book::factory()
+            ->count(10)
+            ->create();
+        $query = [
+            'keyword' => ['猫'],
+        ];
+
+        $response = $this->get('/books?'.http_build_query($query));
+
+        $response->assertStatus(302);
+        $response->assertRedirect('/books');
+    }
+
+    /**
      * 会員が書籍登録の画面を開くと、`create()` が全部のジャンルを画面に渡すことを確かめる。
      *
      * @return void 返す値はない

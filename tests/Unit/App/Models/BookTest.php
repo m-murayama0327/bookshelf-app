@@ -236,6 +236,111 @@ class BookTest extends TestCase
     }
 
     /**
+     * タイトルにキーワードを含む書籍があるときに、そのキーワードで `search()` を呼ぶと、その書籍が返ることを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_search_matches_title(): void
+    {
+        $book = $this->prepareSearchedBook();
+
+        $books = Book::search('猫')
+            ->get();
+
+        $bookIds = $books->pluck('id')
+            ->all();
+        $this->assertSame([$book->id], $bookIds);
+    }
+
+    /**
+     * 著者にキーワードを含む書籍があるときに、そのキーワードで `search()` を呼ぶと、その書籍が返ることを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_search_matches_author(): void
+    {
+        $book = $this->prepareSearchedBook();
+
+        $books = Book::search('漱石')
+            ->get();
+
+        $bookIds = $books->pluck('id')
+            ->all();
+        $this->assertSame([$book->id], $bookIds);
+    }
+
+    /**
+     * タイトルにも著者にもキーワードを含まない書籍だけがあるときに、そのキーワードで `search()` を呼ぶと、書籍が返らないことを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_search_excludes_unmatched_books(): void
+    {
+        $this->prepareSearchedBook();
+
+        $books = Book::search('坊っちゃん')
+            ->get();
+
+        $bookIds = $books->pluck('id')
+            ->all();
+        $this->assertSame([], $bookIds);
+    }
+
+    /**
+     * 「何文字でもよい」を表す LIKE の記号を含むキーワードで `search()` を呼ぶと、その記号を文字として含む書籍だけが返ることを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_search_treats_percent_as_character(): void
+    {
+        // `%` を「何文字でもよい」という記号として読むと `500円で作る弁当` も見つかるため、文字として探すことをこの書籍で確かめる。
+        [$matchedBook] = $this->prepareTitledBooks(['50%オフで学ぶ節約術', '500円で作る弁当']);
+
+        $books = Book::search('50%')
+            ->get();
+
+        $bookIds = $books->pluck('id')
+            ->all();
+        $this->assertSame([$matchedBook->id], $bookIds);
+    }
+
+    /**
+     * 「どの1文字でもよい」を表す LIKE の記号を含むキーワードで `search()` を呼ぶと、その記号を文字として含む書籍だけが返ることを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_search_treats_underscore_as_character(): void
+    {
+        // `_` を「どの1文字でもよい」という記号として読むと `C#言語入門` も見つかるため、文字として探すことをこの書籍で確かめる。
+        [$matchedBook] = $this->prepareTitledBooks(['C_言語入門', 'C#言語入門']);
+
+        $books = Book::search('C_言語')
+            ->get();
+
+        $bookIds = $books->pluck('id')
+            ->all();
+        $this->assertSame([$matchedBook->id], $bookIds);
+    }
+
+    /**
+     * LIKE のエスケープに使う記号だけのキーワードで `search()` を呼ぶと、その記号を文字として含む書籍だけが返ることを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_search_treats_backslash_as_character(): void
+    {
+        // `\` を含む書籍だけが返ることを確かめるため、`\` を含む書籍と含まない書籍を1冊ずつ作る。
+        [$matchedBook] = $this->prepareTitledBooks(['C:\\Users の使い方', 'Mac の使い方']);
+
+        $books = Book::search('\\')
+            ->get();
+
+        $bookIds = $books->pluck('id')
+            ->all();
+        $this->assertSame([$matchedBook->id], $bookIds);
+    }
+
+    /**
      * 登録日時の違う書籍を `latestFirst()` で読むと、新しい書籍が先に並ぶことを確かめる。
      *
      * @return void 返す値はない
@@ -389,111 +494,6 @@ class BookTest extends TestCase
     }
 
     /**
-     * タイトルにキーワードを含む書籍があるときに、そのキーワードで `search()` を呼ぶと、その書籍が返ることを確かめる。
-     *
-     * @return void 返す値はない
-     */
-    public function test_search_matches_title(): void
-    {
-        $book = $this->prepareSearchedBook();
-
-        $books = Book::search('猫')
-            ->get();
-
-        $bookIds = $books->pluck('id')
-            ->all();
-        $this->assertSame([$book->id], $bookIds);
-    }
-
-    /**
-     * 著者にキーワードを含む書籍があるときに、そのキーワードで `search()` を呼ぶと、その書籍が返ることを確かめる。
-     *
-     * @return void 返す値はない
-     */
-    public function test_search_matches_author(): void
-    {
-        $book = $this->prepareSearchedBook();
-
-        $books = Book::search('漱石')
-            ->get();
-
-        $bookIds = $books->pluck('id')
-            ->all();
-        $this->assertSame([$book->id], $bookIds);
-    }
-
-    /**
-     * タイトルにも著者にもキーワードを含まない書籍だけがあるときに、そのキーワードで `search()` を呼ぶと、書籍が返らないことを確かめる。
-     *
-     * @return void 返す値はない
-     */
-    public function test_search_excludes_unmatched_books(): void
-    {
-        $this->prepareSearchedBook();
-
-        $books = Book::search('坊っちゃん')
-            ->get();
-
-        $bookIds = $books->pluck('id')
-            ->all();
-        $this->assertSame([], $bookIds);
-    }
-
-    /**
-     * 「何文字でもよい」を表す LIKE の記号を含むキーワードで `search()` を呼ぶと、その記号を文字として含む書籍だけが返ることを確かめる。
-     *
-     * @return void 返す値はない
-     */
-    public function test_search_treats_percent_as_character(): void
-    {
-        // `%` を「何文字でもよい」という記号として読むと `500円で作る弁当` も見つかるため、文字として探すことをこの書籍で確かめる。
-        [$matchedBook] = $this->prepareTitledBooks(['50%オフで学ぶ節約術', '500円で作る弁当']);
-
-        $books = Book::search('50%')
-            ->get();
-
-        $bookIds = $books->pluck('id')
-            ->all();
-        $this->assertSame([$matchedBook->id], $bookIds);
-    }
-
-    /**
-     * 「どの1文字でもよい」を表す LIKE の記号を含むキーワードで `search()` を呼ぶと、その記号を文字として含む書籍だけが返ることを確かめる。
-     *
-     * @return void 返す値はない
-     */
-    public function test_search_treats_underscore_as_character(): void
-    {
-        // `_` を「どの1文字でもよい」という記号として読むと `C#言語入門` も見つかるため、文字として探すことをこの書籍で確かめる。
-        [$matchedBook] = $this->prepareTitledBooks(['C_言語入門', 'C#言語入門']);
-
-        $books = Book::search('C_言語')
-            ->get();
-
-        $bookIds = $books->pluck('id')
-            ->all();
-        $this->assertSame([$matchedBook->id], $bookIds);
-    }
-
-    /**
-     * LIKE のエスケープに使う記号だけのキーワードで `search()` を呼ぶと、その記号を文字として含む書籍だけが返ることを確かめる。
-     *
-     * @return void 返す値はない
-     */
-    public function test_search_treats_backslash_as_character(): void
-    {
-        // `\` を含む書籍だけが返ることを確かめるため、`\` を含む書籍と含まない書籍を1冊ずつ作る。
-        [$matchedBook] = $this->prepareTitledBooks(['C:\\Users の使い方', 'Mac の使い方']);
-
-        $books = Book::search('\\')
-            ->get();
-
-        $bookIds = $books->pluck('id')
-            ->all();
-        $this->assertSame([$matchedBook->id], $bookIds);
-    }
-
-    /**
      * 2つのジャンルのうち1つ目だけを紐付けた書籍があるときに、1つ目のジャンルの番号で `inGenre()` を呼ぶと、その書籍が返ることを確かめる。
      *
      * @return void 返す値はない
@@ -525,33 +525,6 @@ class BookTest extends TestCase
         $bookIds = $books->pluck('id')
             ->all();
         $this->assertSame([], $bookIds);
-    }
-
-    /**
-     * 渡した評価ごとに書籍を作り、評価が数のときはその評価のレビューを1件付けて、作った順に返す。
-     *
-     * @param  array<int, int|null>  $ratings  書籍ごとのレビューの評価（`null` の書籍にはレビューを付けない）
-     * @return array<int, Book> 作った書籍
-     */
-    private function prepareRatedBooks(array $ratings): array
-    {
-        $createRatedBook = function (?int $rating) {
-            $book = Book::factory()
-                ->create();
-            if ($rating !== null) {
-                $reviewValues = [
-                    'book_id' => $book->id,
-                    'rating' => $rating,
-                ];
-                Review::factory()
-                    ->create($reviewValues);
-            }
-
-            return $book;
-        };
-
-        return collect($ratings)->map($createRatedBook)
-            ->all();
     }
 
     /**
@@ -588,6 +561,33 @@ class BookTest extends TestCase
         };
 
         return collect($titles)->map($createTitledBook)
+            ->all();
+    }
+
+    /**
+     * 渡した評価ごとに書籍を作り、評価が数のときはその評価のレビューを1件付けて、作った順に返す。
+     *
+     * @param  array<int, int|null>  $ratings  書籍ごとのレビューの評価（`null` の書籍にはレビューを付けない）
+     * @return array<int, Book> 作った書籍
+     */
+    private function prepareRatedBooks(array $ratings): array
+    {
+        $createRatedBook = function (?int $rating) {
+            $book = Book::factory()
+                ->create();
+            if ($rating !== null) {
+                $reviewValues = [
+                    'book_id' => $book->id,
+                    'rating' => $rating,
+                ];
+                Review::factory()
+                    ->create($reviewValues);
+            }
+
+            return $book;
+        };
+
+        return collect($ratings)->map($createRatedBook)
             ->all();
     }
 

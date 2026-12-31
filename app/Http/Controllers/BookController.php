@@ -2,11 +2,13 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\IndexBookRequest;
 use App\Http\Requests\StoreBookRequest;
 use App\Http\Requests\UpdateBookRequest;
 use App\Models\Book;
 use App\Models\Genre;
 use App\Services\BookService;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Database\QueryException;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -20,14 +22,18 @@ class BookController extends Controller
     private const PER_PAGE = 10;
 
     /**
-     * 書籍を1ページ分読んで、書籍一覧の画面を返す。
+     * 検索条件に合う書籍を1ページ分読んで、書籍一覧の画面を返す。
      *
+     * @param  IndexBookRequest  $request  入力チェックを通った書籍一覧の検索条件
      * @return View 書籍一覧の画面
      */
-    public function index(): View
+    public function index(IndexBookRequest $request): View
     {
+        $keyword = $request->validated('keyword');
         $books = Book::with('genres')
             ->withAvg('reviews', 'rating')
+            // `when()` に値をそのまま渡すと、PHP が偽と見なす文字の `0` のキーワードで検索しなくなるため、`null` でないかを渡す。
+            ->when($keyword !== null, fn (Builder $query) => $query->search($keyword))
             ->latestFirst()
             ->paginate(self::PER_PAGE);
         $viewData = [

@@ -54,6 +54,23 @@ class Book extends Model
     }
 
     /**
+     * キーワードがタイトルか著者に含まれる書籍に絞る。
+     *
+     * @param  Builder  $query  絞る書籍を読むクエリ
+     * @param  string  $keyword  タイトルか著者に含まれるかを探す語
+     * @return void 返す値はない
+     */
+    public function scopeSearch(Builder $query, string $keyword): void
+    {
+        // `LIKE` は `%` を「何文字でもよい」、`_` を「どの1文字でもよい」という記号として読むため、キーワードの `%` と `_` を文字のまま探すように、前に `\` を付ける。
+        // `LIKE` は `\` を次の記号を文字のまま読ませる印として使うため、キーワードの `\` も文字のまま探すように、前に `\` を付ける。
+        $escapedKeyword = addcslashes($keyword, '\\%_');
+        $pattern = "%{$escapedKeyword}%";
+        $query->where('title', 'like', $pattern)
+            ->orWhere('author', 'like', $pattern);
+    }
+
+    /**
      * 書籍を登録した日時の新しい順に並べる。
      *
      * @param  Builder  $query  並べる書籍を読むクエリ
@@ -94,23 +111,6 @@ class Book extends Model
     {
         $query->withAvg('reviews', 'rating')
             ->withCount('reviews');
-    }
-
-    /**
-     * キーワードがタイトルか著者に含まれる書籍に絞る。
-     *
-     * @param  Builder  $query  絞る書籍を読むクエリ
-     * @param  string  $keyword  タイトルか著者に含まれるかを探す語
-     * @return void 返す値はない
-     */
-    public function scopeSearch(Builder $query, string $keyword): void
-    {
-        // `LIKE` は `%` を「何文字でもよい」、`_` を「どの1文字でもよい」という記号として読むため、キーワードの `%` と `_` を文字のまま探すように、前に `\` を付ける。
-        // `LIKE` は `\` を次の記号を文字のまま読ませる印として使うため、キーワードの `\` も文字のまま探すように、前に `\` を付ける。
-        $escapedKeyword = addcslashes($keyword, '\\%_');
-        $pattern = "%{$escapedKeyword}%";
-        $query->where('title', 'like', $pattern)
-            ->orWhere('author', 'like', $pattern);
     }
 
     /**

@@ -71,6 +71,18 @@ class Book extends Model
     }
 
     /**
+     * 指定されたジャンルに紐付く書籍に絞る。
+     *
+     * @param  Builder  $query  絞る書籍を読むクエリ
+     * @param  int  $genreId  絞るジャンルの番号
+     * @return void 返す値はない
+     */
+    public function scopeInGenre(Builder $query, int $genreId): void
+    {
+        $query->whereHas('genres', fn (Builder $genreQuery) => $genreQuery->whereKey($genreId));
+    }
+
+    /**
      * 書籍を登録した日時の新しい順に並べる。
      *
      * @param  Builder  $query  並べる書籍を読むクエリ
@@ -111,17 +123,5 @@ class Book extends Model
     {
         $query->withAvg('reviews', 'rating')
             ->withCount('reviews');
-    }
-
-    /**
-     * 指定されたジャンルに紐付く書籍に絞る。
-     *
-     * @param  Builder  $query  絞る書籍を読むクエリ
-     * @param  int  $genreId  絞るジャンルの番号
-     * @return void 返す値はない
-     */
-    public function scopeInGenre(Builder $query, int $genreId): void
-    {
-        $query->whereHas('genres', fn (Builder $genreQuery) => $genreQuery->whereKey($genreId));
     }
 }

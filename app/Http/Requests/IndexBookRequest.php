@@ -5,6 +5,7 @@ namespace App\Http\Requests;
 use Illuminate\Contracts\Validation\Validator;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Http\Exceptions\HttpResponseException;
+use Illuminate\Support\Arr;
 
 class IndexBookRequest extends FormRequest
 {
@@ -20,6 +21,20 @@ class IndexBookRequest extends FormRequest
     }
 
     /**
+     * 選択肢にないジャンルの値を検索条件から外す。
+     *
+     * @return void 返す値はない
+     */
+    protected function prepareForValidation(): void
+    {
+        $optionRules = Arr::only($this->rules(), 'genre');
+        $invalidFields = validator($this->all(), $optionRules)->errors()
+            ->keys();
+        // ジャンルは選択肢から選ぶ項目で、選択肢にない値が送られても利用者に入力し直してもらう欄がないため、入力の誤りとして戻さずに、その値を検索条件から外す。
+        $this->replace($this->except($invalidFields));
+    }
+
+    /**
      * 書籍一覧の検索で使う入力規則を返す。
      *
      * @return array<string, array<int, mixed>> 入力項目の名前と規則の組
@@ -29,6 +44,7 @@ class IndexBookRequest extends FormRequest
         return [
             // 探す先の書籍のタイトルと著者は255文字までで、それより長いキーワードには当たる書籍がないため、キーワードを255文字までにする。
             'keyword' => ['nullable', 'string', 'max:255'],
+            'genre' => ['nullable', 'integer', 'exists:genres,id'],
         ];
     }
 

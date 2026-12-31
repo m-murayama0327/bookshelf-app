@@ -22,7 +22,7 @@ class BookController extends Controller
     private const PER_PAGE = 10;
 
     /**
-     * 検索条件に合う書籍を1ページ分読んで、書籍一覧の画面を返す。
+     * 検索条件に合う書籍の1ページ分と全部のジャンルを読んで、書籍一覧の画面を返す。
      *
      * @param  IndexBookRequest  $request  入力チェックを通った書籍一覧の検索条件
      * @return View 書籍一覧の画面
@@ -30,14 +30,20 @@ class BookController extends Controller
     public function index(IndexBookRequest $request): View
     {
         $keyword = $request->validated('keyword');
+        $genreId = $request->validated('genre');
         $books = Book::with('genres')
             ->withAvg('reviews', 'rating')
             // `when()` に値をそのまま渡すと、PHP が偽と見なす文字の `0` のキーワードで検索しなくなるため、`null` でないかを渡す。
             ->when($keyword !== null, fn (Builder $query) => $query->search($keyword))
+            ->when($genreId !== null, fn (Builder $query) => $query->inGenre($genreId))
             ->latestFirst()
             ->paginate(self::PER_PAGE);
+        // データベースは並べ方を指定しない行の順を決めないため、開くたびに同じ並びになるようにジャンルを番号の小さい順に並べる。
+        $genres = Genre::orderBy('id')
+            ->get();
         $viewData = [
             'books' => $books,
+            'genres' => $genres,
         ];
 
         return view('books.index', $viewData);

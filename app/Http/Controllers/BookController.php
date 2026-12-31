@@ -41,7 +41,8 @@ class BookController extends Controller
             ->when($keyword !== null, fn (Builder $query) => $query->search($keyword))
             ->when($genreId !== null, fn (Builder $query) => $query->inGenre($genreId))
             ->sortBy($sort)
-            ->paginate(self::PER_PAGE);
+            ->paginate(self::PER_PAGE)
+            ->withQueryString();
         // データベースは並べ方を指定しない行の順を決めないため、開くたびに同じ並びになるようにジャンルを番号の小さい順に並べる。
         $genres = Genre::orderBy('id')
             ->get();

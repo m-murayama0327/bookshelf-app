@@ -83,6 +83,29 @@ class Book extends Model
     }
 
     /**
+     * 選ばれた並び順に書籍を並べる。
+     *
+     * @param  Builder  $query  並べる書籍を読むクエリ
+     * @param  string  $sort  並び順の値（`newest`、`oldest`、`title`、`rating` のどれか）
+     * @return void 返す値はない
+     */
+    public function scopeSortBy(Builder $query, string $sort): void
+    {
+        // データベースは並べる値が同じ行の順を決めないため、開くたびに同じ並びになるように番号でも並べる。
+        match ($sort) {
+            'newest' => $query->latestFirst(),
+            'oldest' => $query->oldest()
+                ->orderBy('id'),
+            'title' => $query->orderBy('title')
+                ->orderBy('id'),
+            // レビューのない書籍は平均評価が `null` で、MySQL は大きい順に並べると `null` を最後に置くため、最後に回す指定は付けない。
+            'rating' => $query->withAvg('reviews', 'rating')
+                ->orderByDesc('reviews_avg_rating')
+                ->orderBy('id'),
+        };
+    }
+
+    /**
      * 書籍を登録した日時の新しい順に並べる。
      *
      * @param  Builder  $query  並べる書籍を読むクエリ

@@ -21,8 +21,11 @@ class BookController extends Controller
     // 要件の書籍一覧の「10件/ページ」のとおりにするため、1ページに出す書籍を10件にする。
     private const PER_PAGE = 10;
 
+    // 要件が登録日の新しい順を初めの並び順と決めているため、並び順が選ばれていないときは新しい順にする。
+    private const DEFAULT_SORT = 'newest';
+
     /**
-     * 検索条件に合う書籍の1ページ分と全部のジャンルを読んで、書籍一覧の画面を返す。
+     * 検索条件に合う書籍を選ばれた順に並べて1ページ分を読み、全部のジャンルも読んで、書籍一覧の画面を返す。
      *
      * @param  IndexBookRequest  $request  入力チェックを通った書籍一覧の検索条件
      * @return View 書籍一覧の画面
@@ -31,12 +34,13 @@ class BookController extends Controller
     {
         $keyword = $request->validated('keyword');
         $genreId = $request->validated('genre');
+        $sort = $request->validated('sort') ?? self::DEFAULT_SORT;
         $books = Book::with('genres')
             ->withAvg('reviews', 'rating')
             // `when()` に値をそのまま渡すと、PHP が偽と見なす文字の `0` のキーワードで検索しなくなるため、`null` でないかを渡す。
             ->when($keyword !== null, fn (Builder $query) => $query->search($keyword))
             ->when($genreId !== null, fn (Builder $query) => $query->inGenre($genreId))
-            ->latestFirst()
+            ->sortBy($sort)
             ->paginate(self::PER_PAGE);
         // データベースは並べ方を指定しない行の順を決めないため、開くたびに同じ並びになるようにジャンルを番号の小さい順に並べる。
         $genres = Genre::orderBy('id')

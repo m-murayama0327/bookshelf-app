@@ -21,16 +21,16 @@ class IndexBookRequest extends FormRequest
     }
 
     /**
-     * 選択肢にないジャンルの値を検索条件から外す。
+     * 選択肢にないジャンルと並び順の値を検索条件から外す。
      *
      * @return void 返す値はない
      */
     protected function prepareForValidation(): void
     {
-        $optionRules = Arr::only($this->rules(), 'genre');
+        $optionRules = Arr::only($this->rules(), ['genre', 'sort']);
         $invalidFields = validator($this->all(), $optionRules)->errors()
             ->keys();
-        // ジャンルは選択肢から選ぶ項目で、選択肢にない値が送られても利用者に入力し直してもらう欄がないため、入力の誤りとして戻さずに、その値を検索条件から外す。
+        // ジャンルと並び順は選択肢から選ぶ項目で、選択肢にない値が送られても利用者に入力し直してもらう欄がないため、入力の誤りとして戻さずに、その値を検索条件から外す。
         $this->replace($this->except($invalidFields));
     }
 
@@ -45,6 +45,7 @@ class IndexBookRequest extends FormRequest
             // 探す先の書籍のタイトルと著者は255文字までで、それより長いキーワードには当たる書籍がないため、キーワードを255文字までにする。
             'keyword' => ['nullable', 'string', 'max:255'],
             'genre' => ['nullable', 'integer', 'exists:genres,id'],
+            'sort' => ['nullable', 'in:newest,oldest,rating,title'],
         ];
     }
 

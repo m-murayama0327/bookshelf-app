@@ -15,6 +15,10 @@ class Book extends Model
 
     protected $fillable = ['title', 'author', 'isbn', 'published_date', 'description', 'image_url'];
 
+    protected $casts = [
+        'published_date' => 'date',
+    ];
+
     /**
      * 書籍を登録した会員を返す。
      *

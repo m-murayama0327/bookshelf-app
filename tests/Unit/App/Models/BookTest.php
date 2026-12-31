@@ -7,6 +7,7 @@ use App\Models\Genre;
 use App\Models\Review;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
@@ -35,7 +36,7 @@ class BookTest extends TestCase
         $this->assertSame('吾輩は猫である', $book->title);
         $this->assertSame('夏目漱石', $book->author);
         $this->assertSame('9784101010014', $book->isbn);
-        $this->assertSame('1905-01-01', $book->published_date);
+        $this->assertEquals(Carbon::parse('1905-01-01'), $book->published_date);
         $this->assertSame('名前のない猫が、人間たちの暮らしを語る小説。', $book->description);
         $this->assertSame('https://placehold.co/200x300/e2e8f0/475569?text=1', $book->image_url);
     }
@@ -54,6 +55,23 @@ class BookTest extends TestCase
         $book = new Book($values);
 
         $this->assertNull($book->user_id);
+    }
+
+    /**
+     * 文字の出版日を入れた書籍の `published_date` を読むと、`$casts` が日付に変えて返すことを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_published_date_is_cast_to_date(): void
+    {
+        $values = [
+            'published_date' => '2026-12-20',
+        ];
+        $book = new Book($values);
+
+        $publishedDate = $book->published_date;
+
+        $this->assertInstanceOf(Carbon::class, $publishedDate);
     }
 
     /**

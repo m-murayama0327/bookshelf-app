@@ -24,7 +24,7 @@ trait ValidatesBook
             // 文字列でない値を `digits:13` に渡すと例外になることがあるため、`bail` を付けて、`string` で誤りになったら後の規則を確かめない。
             'isbn' => ['bail', 'required', 'string', 'digits:13', new Isbn13, $uniqueRule],
             // `date` の規則はデータベースに入らない5桁の年なども通すため、画面の日付の欄が送る形だけを受け取る。
-            'published_date' => ['required', 'date_format:Y-m-d'],
+            'published_date' => ['nullable', 'date_format:Y-m-d'],
             'description' => ['nullable', 'string', 'max:10000'],
             'image_url' => ['nullable', 'url', 'max:2048'],
             'genres' => ['required', 'array', 'min:1'],
@@ -50,7 +50,6 @@ trait ValidatesBook
             'isbn.string' => 'ISBNは13桁の数字で入力してください。',
             'isbn.digits' => 'ISBNは13桁の数字で入力してください。',
             'isbn.unique' => 'このISBNはすでに登録されているため、別のISBNを入力してください。',
-            'published_date.required' => '出版日を入力してください。',
             'published_date.date_format' => '出版日は正しい日付で入力してください。',
             'description.string' => '説明は文字で入力してください。',
             'description.max' => '説明は10000文字以内で入力してください。',

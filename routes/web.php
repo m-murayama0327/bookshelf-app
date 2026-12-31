@@ -3,7 +3,10 @@
 use App\Http\Controllers\BookController;
 use App\Http\Controllers\FavoriteController;
 use App\Http\Controllers\GenreController;
+use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\RankingController;
+use App\Http\Controllers\ReadingPlanController;
+use App\Http\Controllers\ReportController;
 use App\Http\Controllers\ReviewController;
 use App\Http\Controllers\ReviewLikeController;
 use Illuminate\Support\Facades\Route;
@@ -69,8 +72,17 @@ Route::delete('/genres/{genre}', [GenreController::class, 'destroy'])
 Route::get('/genres/{genre}/edit', [GenreController::class, 'edit'])
     ->name('genres.edit')
     ->middleware('auth');
+Route::get('/notifications', [NotificationController::class, 'index'])
+    ->name('notifications.index')
+    ->middleware('auth');
 Route::get('/ranking', [RankingController::class, 'index'])
     ->name('ranking.index');
+Route::get('/reading-plans', [ReadingPlanController::class, 'index'])
+    ->name('reading-plans.index')
+    ->middleware('auth');
+Route::get('/reports', [ReportController::class, 'index'])
+    ->name('reports.index')
+    ->middleware('auth');
 Route::put('/reviews/{review}', [ReviewController::class, 'update'])
     ->name('reviews.update')
     ->middleware('auth');

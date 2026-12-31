@@ -270,6 +270,99 @@ class BookControllerTest extends TestCase
     }
 
     /**
+     * キーワードを含む書籍が1ページに収まらない数あるときに、そのキーワードを送ると、`index()` が2ページ目のリンクにそのキーワードを付けることを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_index_keeps_keyword_in_page_links(): void
+    {
+        $matchingBookValues = [
+            'title' => '吾輩は猫である',
+        ];
+        // 2ページ目のリンクが出るように、1ページの件数より1冊多く作る。
+        Book::factory()
+            ->count(11)
+            ->create($matchingBookValues);
+        $query = [
+            'keyword' => '猫',
+        ];
+
+        $response = $this->get('/books?'.http_build_query($query));
+
+        $response->assertOk();
+        $response->assertViewIs('books.index');
+        $shownBooks = $response->viewData('books');
+        $expectedLinkQuery = [
+            'keyword' => '猫',
+            'page' => 2,
+        ];
+        parse_str(parse_url($shownBooks->nextPageUrl(), PHP_URL_QUERY), $linkQuery);
+        // URL から取り出した番号は文字列（`2`）になるので、型をそろえずに値で比べる。
+        $this->assertEquals($expectedLinkQuery, $linkQuery);
+    }
+
+    /**
+     * ジャンルの書籍が1ページに収まらない数あるときに、そのジャンルを送ると、`index()` が2ページ目のリンクにそのジャンルの番号を付けることを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_index_keeps_genre_in_page_links(): void
+    {
+        $genre = Genre::factory()
+            ->create();
+        // 2ページ目のリンクが出るように、1ページの件数より1冊多く作る。
+        Book::factory()
+            ->count(11)
+            ->hasAttached($genre)
+            ->create();
+        $query = [
+            'genre' => $genre->id,
+        ];
+
+        $response = $this->get('/books?'.http_build_query($query));
+
+        $response->assertOk();
+        $response->assertViewIs('books.index');
+        $shownBooks = $response->viewData('books');
+        $expectedLinkQuery = [
+            'genre' => $genre->id,
+            'page' => 2,
+        ];
+        parse_str(parse_url($shownBooks->nextPageUrl(), PHP_URL_QUERY), $linkQuery);
+        // URL から取り出した番号は文字列（`2`）になるので、型をそろえずに値で比べる。
+        $this->assertEquals($expectedLinkQuery, $linkQuery);
+    }
+
+    /**
+     * 書籍が1ページに収まらない数あるときに、並び順を送ると、`index()` が2ページ目のリンクにその並び順を付けることを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_index_keeps_sort_in_page_links(): void
+    {
+        // 2ページ目のリンクが出るように、1ページの件数より1冊多く作る。
+        Book::factory()
+            ->count(11)
+            ->create();
+        $query = [
+            'sort' => 'title',
+        ];
+
+        $response = $this->get('/books?'.http_build_query($query));
+
+        $response->assertOk();
+        $response->assertViewIs('books.index');
+        $shownBooks = $response->viewData('books');
+        $expectedLinkQuery = [
+            'sort' => 'title',
+            'page' => 2,
+        ];
+        parse_str(parse_url($shownBooks->nextPageUrl(), PHP_URL_QUERY), $linkQuery);
+        // URL から取り出した番号は文字列（`2`）になるので、型をそろえずに値で比べる。
+        $this->assertEquals($expectedLinkQuery, $linkQuery);
+    }
+
+    /**
      * タイトルにキーワードを含む書籍が2つのジャンルにあるときに、キーワードとジャンルの番号を送ると、`index()` が両方に合う書籍だけを渡すことを確かめる。
      *
      * @return void 返す値はない

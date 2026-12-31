@@ -2,11 +2,13 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\IndexBookRequest;
 use App\Http\Requests\StoreBookRequest;
 use App\Http\Requests\UpdateBookRequest;
 use App\Models\Book;
 use App\Models\Genre;
 use App\Services\BookService;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Database\QueryException;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -19,19 +21,34 @@ class BookController extends Controller
     // 要件の書籍一覧の「10件/ページ」のとおりにするため、1ページに出す書籍を10件にする。
     private const PER_PAGE = 10;
 
+    // 要件が登録日の新しい順を初めの並び順と決めているため、並び順が選ばれていないときは新しい順にする。
+    private const DEFAULT_SORT = 'newest';
+
     /**
-     * 書籍を1ページ分読んで、書籍一覧の画面を返す。
+     * 検索条件に合う書籍を選ばれた順に並べて1ページ分を読み、全部のジャンルも読んで、書籍一覧の画面を返す。
      *
+     * @param  IndexBookRequest  $request  入力チェックを通った書籍一覧の検索条件
      * @return View 書籍一覧の画面
      */
-    public function index(): View
+    public function index(IndexBookRequest $request): View
     {
+        $keyword = $request->validated('keyword');
+        $genreId = $request->validated('genre');
+        $sort = $request->validated('sort') ?? self::DEFAULT_SORT;
         $books = Book::with('genres')
             ->withAvg('reviews', 'rating')
-            ->latestFirst()
-            ->paginate(self::PER_PAGE);
+            // `when()` に値をそのまま渡すと、PHP が偽と見なす文字の `0` のキーワードで検索しなくなるため、`null` でないかを渡す。
+            ->when($keyword !== null, fn (Builder $query) => $query->search($keyword))
+            ->when($genreId !== null, fn (Builder $query) => $query->inGenre($genreId))
+            ->sortBy($sort)
+            ->paginate(self::PER_PAGE)
+            ->withQueryString();
+        // データベースは並べ方を指定しない行の順を決めないため、開くたびに同じ並びになるようにジャンルを番号の小さい順に並べる。
+        $genres = Genre::orderBy('id')
+            ->get();
         $viewData = [
             'books' => $books,
+            'genres' => $genres,
         ];
 
         return view('books.index', $viewData);

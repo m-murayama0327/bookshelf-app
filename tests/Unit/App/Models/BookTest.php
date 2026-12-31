@@ -236,6 +236,238 @@ class BookTest extends TestCase
     }
 
     /**
+     * タイトルにキーワードを含む書籍があるときに、そのキーワードで `search()` を呼ぶと、その書籍が返ることを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_search_matches_title(): void
+    {
+        $book = $this->prepareSearchedBook();
+
+        $books = Book::search('猫')
+            ->get();
+
+        $bookIds = $books->pluck('id')
+            ->all();
+        $this->assertSame([$book->id], $bookIds);
+    }
+
+    /**
+     * 著者にキーワードを含む書籍があるときに、そのキーワードで `search()` を呼ぶと、その書籍が返ることを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_search_matches_author(): void
+    {
+        $book = $this->prepareSearchedBook();
+
+        $books = Book::search('漱石')
+            ->get();
+
+        $bookIds = $books->pluck('id')
+            ->all();
+        $this->assertSame([$book->id], $bookIds);
+    }
+
+    /**
+     * タイトルにも著者にもキーワードを含まない書籍だけがあるときに、そのキーワードで `search()` を呼ぶと、書籍が返らないことを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_search_excludes_unmatched_books(): void
+    {
+        $this->prepareSearchedBook();
+
+        $books = Book::search('坊っちゃん')
+            ->get();
+
+        $bookIds = $books->pluck('id')
+            ->all();
+        $this->assertSame([], $bookIds);
+    }
+
+    /**
+     * 「何文字でもよい」を表す LIKE の記号を含むキーワードで `search()` を呼ぶと、その記号を文字として含む書籍だけが返ることを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_search_treats_percent_as_character(): void
+    {
+        // `%` を「何文字でもよい」という記号として読むと `500円で作る弁当` も見つかるため、文字として探すことをこの書籍で確かめる。
+        [$matchedBook] = $this->prepareTitledBooks(['50%オフで学ぶ節約術', '500円で作る弁当']);
+
+        $books = Book::search('50%')
+            ->get();
+
+        $bookIds = $books->pluck('id')
+            ->all();
+        $this->assertSame([$matchedBook->id], $bookIds);
+    }
+
+    /**
+     * 「どの1文字でもよい」を表す LIKE の記号を含むキーワードで `search()` を呼ぶと、その記号を文字として含む書籍だけが返ることを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_search_treats_underscore_as_character(): void
+    {
+        // `_` を「どの1文字でもよい」という記号として読むと `C#言語入門` も見つかるため、文字として探すことをこの書籍で確かめる。
+        [$matchedBook] = $this->prepareTitledBooks(['C_言語入門', 'C#言語入門']);
+
+        $books = Book::search('C_言語')
+            ->get();
+
+        $bookIds = $books->pluck('id')
+            ->all();
+        $this->assertSame([$matchedBook->id], $bookIds);
+    }
+
+    /**
+     * LIKE のエスケープに使う記号だけのキーワードで `search()` を呼ぶと、その記号を文字として含む書籍だけが返ることを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_search_treats_backslash_as_character(): void
+    {
+        // `\` を含む書籍だけが返ることを確かめるため、`\` を含む書籍と含まない書籍を1冊ずつ作る。
+        [$matchedBook] = $this->prepareTitledBooks(['C:\\Users の使い方', 'Mac の使い方']);
+
+        $books = Book::search('\\')
+            ->get();
+
+        $bookIds = $books->pluck('id')
+            ->all();
+        $this->assertSame([$matchedBook->id], $bookIds);
+    }
+
+    /**
+     * 2つのジャンルのうち1つ目だけを紐付けた書籍があるときに、1つ目のジャンルの番号で `inGenre()` を呼ぶと、その書籍が返ることを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_in_genre_returns_books_of_genre(): void
+    {
+        [$book, $genre] = $this->prepareGenreBook();
+
+        $books = Book::inGenre($genre->id)
+            ->get();
+
+        $bookIds = $books->pluck('id')
+            ->all();
+        $this->assertSame([$book->id], $bookIds);
+    }
+
+    /**
+     * 2つのジャンルのうち1つ目だけを紐付けた書籍があるときに、紐付けていない2つ目のジャンルの番号で `inGenre()` を呼ぶと、書籍が返らないことを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_in_genre_excludes_books_of_other_genres(): void
+    {
+        [, , $otherGenre] = $this->prepareGenreBook();
+
+        $books = Book::inGenre($otherGenre->id)
+            ->get();
+
+        $bookIds = $books->pluck('id')
+            ->all();
+        $this->assertSame([], $bookIds);
+    }
+
+    /**
+     * 並び順に新しい順を選ぶと、`sortBy()` が書籍を登録日時の新しい順に並べることを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_sort_by_newest_orders_newer_books_first(): void
+    {
+        [$unreviewedBook, $highRatedBook, $lowRatedBook] = $this->prepareBooksInDifferentOrders();
+
+        $books = Book::sortBy('newest')
+            ->get();
+
+        $expectedBookIds = [$highRatedBook->id, $unreviewedBook->id, $lowRatedBook->id];
+        $bookIds = $books->pluck('id')
+            ->all();
+        $this->assertSame($expectedBookIds, $bookIds);
+    }
+
+    /**
+     * 並び順に古い順を選ぶと、`sortBy()` が書籍を登録日時の古い順に並べることを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_sort_by_oldest_orders_older_books_first(): void
+    {
+        [$unreviewedBook, $highRatedBook, $lowRatedBook] = $this->prepareBooksInDifferentOrders();
+        DB::enableQueryLog();
+
+        $books = Book::sortBy('oldest')
+            ->get();
+        $queries = DB::getQueryLog();
+
+        $expectedBookIds = [$lowRatedBook->id, $unreviewedBook->id, $highRatedBook->id];
+        $bookIds = $books->pluck('id')
+            ->all();
+        $this->assertSame($expectedBookIds, $bookIds);
+        $listQuery = collect($queries)->first(fn (array $query) => str_contains($query['query'], 'from `books`'));
+        $this->assertNotNull($listQuery);
+        $this->assertStringEndsWith('order by `created_at` asc, `id` asc', $listQuery['query']);
+    }
+
+    /**
+     * 並び順にタイトル順を選ぶと、`sortBy()` が書籍をタイトルの順に並べることを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_sort_by_title_orders_books_by_title(): void
+    {
+        [$unreviewedBook, $highRatedBook, $lowRatedBook] = $this->prepareBooksInDifferentOrders();
+        DB::enableQueryLog();
+
+        $books = Book::sortBy('title')
+            ->get();
+        $queries = DB::getQueryLog();
+
+        $expectedBookIds = [$unreviewedBook->id, $lowRatedBook->id, $highRatedBook->id];
+        $bookIds = $books->pluck('id')
+            ->all();
+        $this->assertSame($expectedBookIds, $bookIds);
+        $listQuery = collect($queries)->first(fn (array $query) => str_contains($query['query'], 'from `books`'));
+        $this->assertNotNull($listQuery);
+        $this->assertStringEndsWith('order by `title` asc, `id` asc', $listQuery['query']);
+    }
+
+    /**
+     * 並び順に評価順を選ぶと、`sortBy()` が書籍を平均評価の高い順に並べ、レビューのない書籍を最後に置くことを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_sort_by_rating_orders_higher_rated_books_first(): void
+    {
+        [$unreviewedBook, $highRatedBook, $lowRatedBook] = $this->prepareBooksInDifferentOrders();
+        DB::enableQueryLog();
+
+        $books = Book::sortBy('rating')
+            ->get();
+        $queries = DB::getQueryLog();
+
+        $expectedBookIds = [$highRatedBook->id, $lowRatedBook->id, $unreviewedBook->id];
+        $bookIds = $books->pluck('id')
+            ->all();
+        $this->assertSame($expectedBookIds, $bookIds);
+        $toFloat = fn ($rating) => (float) $rating;
+        $averageRatings = $books->take(2)
+            ->pluck('reviews_avg_rating')
+            ->map($toFloat)
+            ->all();
+        $this->assertSame([4.0, 3.0], $averageRatings);
+        $listQuery = collect($queries)->first(fn (array $query) => str_contains($query['query'], 'from `books`'));
+        $this->assertNotNull($listQuery);
+        $this->assertStringEndsWith('order by `reviews_avg_rating` desc, `id` asc', $listQuery['query']);
+    }
+
+    /**
      * 登録日時の違う書籍を `latestFirst()` で読むと、新しい書籍が先に並ぶことを確かめる。
      *
      * @return void 返す値はない
@@ -389,172 +621,6 @@ class BookTest extends TestCase
     }
 
     /**
-     * タイトルにキーワードを含む書籍があるときに、そのキーワードで `search()` を呼ぶと、その書籍が返ることを確かめる。
-     *
-     * @return void 返す値はない
-     */
-    public function test_search_matches_title(): void
-    {
-        $book = $this->prepareSearchedBook();
-
-        $books = Book::search('猫')
-            ->get();
-
-        $bookIds = $books->pluck('id')
-            ->all();
-        $this->assertSame([$book->id], $bookIds);
-    }
-
-    /**
-     * 著者にキーワードを含む書籍があるときに、そのキーワードで `search()` を呼ぶと、その書籍が返ることを確かめる。
-     *
-     * @return void 返す値はない
-     */
-    public function test_search_matches_author(): void
-    {
-        $book = $this->prepareSearchedBook();
-
-        $books = Book::search('漱石')
-            ->get();
-
-        $bookIds = $books->pluck('id')
-            ->all();
-        $this->assertSame([$book->id], $bookIds);
-    }
-
-    /**
-     * タイトルにも著者にもキーワードを含まない書籍だけがあるときに、そのキーワードで `search()` を呼ぶと、書籍が返らないことを確かめる。
-     *
-     * @return void 返す値はない
-     */
-    public function test_search_excludes_unmatched_books(): void
-    {
-        $this->prepareSearchedBook();
-
-        $books = Book::search('坊っちゃん')
-            ->get();
-
-        $bookIds = $books->pluck('id')
-            ->all();
-        $this->assertSame([], $bookIds);
-    }
-
-    /**
-     * 「何文字でもよい」を表す LIKE の記号を含むキーワードで `search()` を呼ぶと、その記号を文字として含む書籍だけが返ることを確かめる。
-     *
-     * @return void 返す値はない
-     */
-    public function test_search_treats_percent_as_character(): void
-    {
-        // `%` を「何文字でもよい」という記号として読むと `500円で作る弁当` も見つかるため、文字として探すことをこの書籍で確かめる。
-        [$matchedBook] = $this->prepareTitledBooks(['50%オフで学ぶ節約術', '500円で作る弁当']);
-
-        $books = Book::search('50%')
-            ->get();
-
-        $bookIds = $books->pluck('id')
-            ->all();
-        $this->assertSame([$matchedBook->id], $bookIds);
-    }
-
-    /**
-     * 「どの1文字でもよい」を表す LIKE の記号を含むキーワードで `search()` を呼ぶと、その記号を文字として含む書籍だけが返ることを確かめる。
-     *
-     * @return void 返す値はない
-     */
-    public function test_search_treats_underscore_as_character(): void
-    {
-        // `_` を「どの1文字でもよい」という記号として読むと `C#言語入門` も見つかるため、文字として探すことをこの書籍で確かめる。
-        [$matchedBook] = $this->prepareTitledBooks(['C_言語入門', 'C#言語入門']);
-
-        $books = Book::search('C_言語')
-            ->get();
-
-        $bookIds = $books->pluck('id')
-            ->all();
-        $this->assertSame([$matchedBook->id], $bookIds);
-    }
-
-    /**
-     * LIKE のエスケープに使う記号だけのキーワードで `search()` を呼ぶと、その記号を文字として含む書籍だけが返ることを確かめる。
-     *
-     * @return void 返す値はない
-     */
-    public function test_search_treats_backslash_as_character(): void
-    {
-        // `\` を含む書籍だけが返ることを確かめるため、`\` を含む書籍と含まない書籍を1冊ずつ作る。
-        [$matchedBook] = $this->prepareTitledBooks(['C:\\Users の使い方', 'Mac の使い方']);
-
-        $books = Book::search('\\')
-            ->get();
-
-        $bookIds = $books->pluck('id')
-            ->all();
-        $this->assertSame([$matchedBook->id], $bookIds);
-    }
-
-    /**
-     * 2つのジャンルのうち1つ目だけを紐付けた書籍があるときに、1つ目のジャンルの番号で `inGenre()` を呼ぶと、その書籍が返ることを確かめる。
-     *
-     * @return void 返す値はない
-     */
-    public function test_in_genre_returns_books_of_genre(): void
-    {
-        [$book, $genre] = $this->prepareGenreBook();
-
-        $books = Book::inGenre($genre->id)
-            ->get();
-
-        $bookIds = $books->pluck('id')
-            ->all();
-        $this->assertSame([$book->id], $bookIds);
-    }
-
-    /**
-     * 2つのジャンルのうち1つ目だけを紐付けた書籍があるときに、紐付けていない2つ目のジャンルの番号で `inGenre()` を呼ぶと、書籍が返らないことを確かめる。
-     *
-     * @return void 返す値はない
-     */
-    public function test_in_genre_excludes_books_of_other_genres(): void
-    {
-        [, , $otherGenre] = $this->prepareGenreBook();
-
-        $books = Book::inGenre($otherGenre->id)
-            ->get();
-
-        $bookIds = $books->pluck('id')
-            ->all();
-        $this->assertSame([], $bookIds);
-    }
-
-    /**
-     * 渡した評価ごとに書籍を作り、評価が数のときはその評価のレビューを1件付けて、作った順に返す。
-     *
-     * @param  array<int, int|null>  $ratings  書籍ごとのレビューの評価（`null` の書籍にはレビューを付けない）
-     * @return array<int, Book> 作った書籍
-     */
-    private function prepareRatedBooks(array $ratings): array
-    {
-        $createRatedBook = function (?int $rating) {
-            $book = Book::factory()
-                ->create();
-            if ($rating !== null) {
-                $reviewValues = [
-                    'book_id' => $book->id,
-                    'rating' => $rating,
-                ];
-                Review::factory()
-                    ->create($reviewValues);
-            }
-
-            return $book;
-        };
-
-        return collect($ratings)->map($createRatedBook)
-            ->all();
-    }
-
-    /**
      * タイトルが `吾輩は猫である` で著者が `夏目漱石` の書籍を作って返す。
      *
      * @return Book 作った書籍
@@ -616,5 +682,78 @@ class BookTest extends TestCase
             ->insert($bookGenre);
 
         return [$book, $genre, $otherGenre];
+    }
+
+    /**
+     * 登録日時、タイトル、平均評価の順がどれも違う3冊を作り、レビューのない書籍、平均評価の高い書籍、平均評価の低い書籍の順に返す。
+     *
+     * @return array{0: Book, 1: Book, 2: Book} 作った書籍
+     */
+    private function prepareBooksInDifferentOrders(): array
+    {
+        // 2つの並び順で同じ並びになると、並び順を取り違えても気づけないため、登録日時、タイトル、平均評価の順を全部違う順にする。
+        $unreviewedBookValues = [
+            'title' => 'あすなろ物語',
+            'created_at' => '2026-12-02 10:00:00',
+        ];
+        $unreviewedBook = Book::factory()
+            ->create($unreviewedBookValues);
+        $highRatedBookValues = [
+            'title' => 'それから',
+            'created_at' => '2026-12-03 10:00:00',
+        ];
+        $highRatedBook = Book::factory()
+            ->create($highRatedBookValues);
+        $lowRatedBookValues = [
+            'title' => 'こころ',
+            'created_at' => '2026-12-01 10:00:00',
+        ];
+        $lowRatedBook = Book::factory()
+            ->create($lowRatedBookValues);
+        $highReviewValues = [
+            'book_id' => $highRatedBook->id,
+            'rating' => 4,
+        ];
+        Review::factory()
+            ->create($highReviewValues);
+        // 評価の合計や最高の評価で並べる間違いに気づけるように、平均評価の低い書籍には評価5と評価1のレビューを付ける。
+        $createLowReview = function (int $rating) use ($lowRatedBook) {
+            $lowReviewValues = [
+                'book_id' => $lowRatedBook->id,
+                'rating' => $rating,
+            ];
+            Review::factory()
+                ->create($lowReviewValues);
+        };
+        collect([5, 1])->each($createLowReview);
+
+        return [$unreviewedBook, $highRatedBook, $lowRatedBook];
+    }
+
+    /**
+     * 渡した評価ごとに書籍を作り、評価が数のときはその評価のレビューを1件付けて、作った順に返す。
+     *
+     * @param  array<int, int|null>  $ratings  書籍ごとのレビューの評価（`null` の書籍にはレビューを付けない）
+     * @return array<int, Book> 作った書籍
+     */
+    private function prepareRatedBooks(array $ratings): array
+    {
+        $createRatedBook = function (?int $rating) {
+            $book = Book::factory()
+                ->create();
+            if ($rating !== null) {
+                $reviewValues = [
+                    'book_id' => $book->id,
+                    'rating' => $rating,
+                ];
+                Review::factory()
+                    ->create($reviewValues);
+            }
+
+            return $book;
+        };
+
+        return collect($ratings)->map($createRatedBook)
+            ->all();
     }
 }

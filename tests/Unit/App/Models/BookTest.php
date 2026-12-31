@@ -341,6 +341,40 @@ class BookTest extends TestCase
     }
 
     /**
+     * 2つのジャンルのうち1つ目だけを紐付けた書籍があるときに、1つ目のジャンルの番号で `inGenre()` を呼ぶと、その書籍が返ることを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_in_genre_returns_books_of_genre(): void
+    {
+        [$book, $genre] = $this->prepareGenreBook();
+
+        $books = Book::inGenre($genre->id)
+            ->get();
+
+        $bookIds = $books->pluck('id')
+            ->all();
+        $this->assertSame([$book->id], $bookIds);
+    }
+
+    /**
+     * 2つのジャンルのうち1つ目だけを紐付けた書籍があるときに、紐付けていない2つ目のジャンルの番号で `inGenre()` を呼ぶと、書籍が返らないことを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_in_genre_excludes_books_of_other_genres(): void
+    {
+        [, , $otherGenre] = $this->prepareGenreBook();
+
+        $books = Book::inGenre($otherGenre->id)
+            ->get();
+
+        $bookIds = $books->pluck('id')
+            ->all();
+        $this->assertSame([], $bookIds);
+    }
+
+    /**
      * 登録日時の違う書籍を `latestFirst()` で読むと、新しい書籍が先に並ぶことを確かめる。
      *
      * @return void 返す値はない
@@ -494,40 +528,6 @@ class BookTest extends TestCase
     }
 
     /**
-     * 2つのジャンルのうち1つ目だけを紐付けた書籍があるときに、1つ目のジャンルの番号で `inGenre()` を呼ぶと、その書籍が返ることを確かめる。
-     *
-     * @return void 返す値はない
-     */
-    public function test_in_genre_returns_books_of_genre(): void
-    {
-        [$book, $genre] = $this->prepareGenreBook();
-
-        $books = Book::inGenre($genre->id)
-            ->get();
-
-        $bookIds = $books->pluck('id')
-            ->all();
-        $this->assertSame([$book->id], $bookIds);
-    }
-
-    /**
-     * 2つのジャンルのうち1つ目だけを紐付けた書籍があるときに、紐付けていない2つ目のジャンルの番号で `inGenre()` を呼ぶと、書籍が返らないことを確かめる。
-     *
-     * @return void 返す値はない
-     */
-    public function test_in_genre_excludes_books_of_other_genres(): void
-    {
-        [, , $otherGenre] = $this->prepareGenreBook();
-
-        $books = Book::inGenre($otherGenre->id)
-            ->get();
-
-        $bookIds = $books->pluck('id')
-            ->all();
-        $this->assertSame([], $bookIds);
-    }
-
-    /**
      * タイトルが `吾輩は猫である` で著者が `夏目漱石` の書籍を作って返す。
      *
      * @return Book 作った書籍
@@ -565,33 +565,6 @@ class BookTest extends TestCase
     }
 
     /**
-     * 渡した評価ごとに書籍を作り、評価が数のときはその評価のレビューを1件付けて、作った順に返す。
-     *
-     * @param  array<int, int|null>  $ratings  書籍ごとのレビューの評価（`null` の書籍にはレビューを付けない）
-     * @return array<int, Book> 作った書籍
-     */
-    private function prepareRatedBooks(array $ratings): array
-    {
-        $createRatedBook = function (?int $rating) {
-            $book = Book::factory()
-                ->create();
-            if ($rating !== null) {
-                $reviewValues = [
-                    'book_id' => $book->id,
-                    'rating' => $rating,
-                ];
-                Review::factory()
-                    ->create($reviewValues);
-            }
-
-            return $book;
-        };
-
-        return collect($ratings)->map($createRatedBook)
-            ->all();
-    }
-
-    /**
      * ジャンルを2つ作って1つ目のジャンルだけを紐付けた書籍を作り、書籍、1つ目のジャンル、2つ目のジャンルの順に返す。
      *
      * @return array{0: Book, 1: Genre, 2: Genre} 作った書籍と2つのジャンル
@@ -616,5 +589,32 @@ class BookTest extends TestCase
             ->insert($bookGenre);
 
         return [$book, $genre, $otherGenre];
+    }
+
+    /**
+     * 渡した評価ごとに書籍を作り、評価が数のときはその評価のレビューを1件付けて、作った順に返す。
+     *
+     * @param  array<int, int|null>  $ratings  書籍ごとのレビューの評価（`null` の書籍にはレビューを付けない）
+     * @return array<int, Book> 作った書籍
+     */
+    private function prepareRatedBooks(array $ratings): array
+    {
+        $createRatedBook = function (?int $rating) {
+            $book = Book::factory()
+                ->create();
+            if ($rating !== null) {
+                $reviewValues = [
+                    'book_id' => $book->id,
+                    'rating' => $rating,
+                ];
+                Review::factory()
+                    ->create($reviewValues);
+            }
+
+            return $book;
+        };
+
+        return collect($ratings)->map($createRatedBook)
+            ->all();
     }
 }

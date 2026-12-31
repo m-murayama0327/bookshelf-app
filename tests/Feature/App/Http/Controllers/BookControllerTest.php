@@ -20,7 +20,7 @@ class BookControllerTest extends TestCase
     use RefreshDatabase;
 
     /**
-     * 書籍が1ページの件数ちょうどあるときに書籍一覧を開くと、`index()` が全部の書籍を新しい順に平均評価と一緒に渡すことを確かめる。
+     * 書籍が1ページの件数ちょうどあるときに書籍一覧を開くと、`index()` が平均評価の付いた全部の書籍を新しい順に、全部のジャンルを番号の小さい順に渡すことを確かめる。
      *
      * @return void 返す値はない
      */
@@ -59,8 +59,13 @@ class BookControllerTest extends TestCase
         ];
         Review::factory()
             ->create($otherBookReviewValues);
+        $genres = Genre::factory()
+            ->count(2)
+            ->create();
+        DB::enableQueryLog();
 
         $response = $this->get('/books');
+        $queries = DB::getQueryLog();
 
         $response->assertOk();
         $response->assertViewIs('books.index');
@@ -72,6 +77,16 @@ class BookControllerTest extends TestCase
         $this->assertSame($expectedBookIds, $shownBookIds);
         // PHP の PDO は MySQL の平均を小数の文字列（`3.5000`）で返すので、型をそろえずに値で比べる。
         $this->assertEquals(3.5, $shownBooks->firstWhere('id', $ratedBook->id)->reviews_avg_rating);
+        $genreIds = $genres->pluck('id')
+            ->all();
+        $shownGenreIds = $response->viewData('genres')
+            ->pluck('id')
+            ->all();
+        $this->assertSame($genreIds, $shownGenreIds);
+        // ジャンルを読む SQL には、書籍に付いたジャンルを読むものもあるため、`select *` で始まる、全部のジャンルを読むものを選ぶ。
+        $listQuery = collect($queries)->first(fn (array $query) => str_starts_with($query['query'], 'select * from `genres`'));
+        $this->assertNotNull($listQuery);
+        $this->assertStringEndsWith('order by `id` asc', $listQuery['query']);
     }
 
     /**
@@ -173,6 +188,34 @@ class BookControllerTest extends TestCase
     }
 
     /**
+     * 2つのジャンルの書籍があるときに、ジャンルの番号を送ると、`index()` がそのジャンルの書籍だけを渡すことを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_index_filters_by_genre(): void
+    {
+        [$novelGenre, $technicalGenre] = $this->prepareNovelAndTechnicalGenres();
+        $novelBook = Book::factory()
+            ->hasAttached($novelGenre)
+            ->create();
+        Book::factory()
+            ->hasAttached($technicalGenre)
+            ->create();
+        $query = [
+            'genre' => $novelGenre->id,
+        ];
+
+        $response = $this->get('/books?'.http_build_query($query));
+
+        $response->assertOk();
+        $response->assertViewIs('books.index');
+        $shownBooks = $response->viewData('books');
+        $shownBookIds = $shownBooks->pluck('id')
+            ->all();
+        $this->assertSame([$novelBook->id], $shownBookIds);
+    }
+
+    /**
      * 文字でないキーワードを送ると、`index()` が入力の誤りとして書籍一覧の画面に戻すことを確かめる。
      *
      * @return void 返す値はない
@@ -190,6 +233,39 @@ class BookControllerTest extends TestCase
 
         $response->assertStatus(302);
         $response->assertRedirect('/books');
+    }
+
+    /**
+     * タイトルにキーワードを含む書籍が2つのジャンルにあるときに、キーワードとジャンルの番号を送ると、`index()` が両方に合う書籍だけを渡すことを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_index_filters_by_keyword_and_genre(): void
+    {
+        [$novelGenre, $technicalGenre] = $this->prepareNovelAndTechnicalGenres();
+        $catBookValues = [
+            'title' => '吾輩は猫である',
+        ];
+        $matchingBook = Book::factory()
+            ->hasAttached($novelGenre)
+            ->create($catBookValues);
+        // キーワードを含んでいても、選んだジャンルでない書籍は渡らないことを確かめるため、タイトルに「猫」を含む技術書も作る。
+        Book::factory()
+            ->hasAttached($technicalGenre)
+            ->create($catBookValues);
+        $query = [
+            'keyword' => '猫',
+            'genre' => $novelGenre->id,
+        ];
+
+        $response = $this->get('/books?'.http_build_query($query));
+
+        $response->assertOk();
+        $response->assertViewIs('books.index');
+        $shownBooks = $response->viewData('books');
+        $shownBookIds = $shownBooks->pluck('id')
+            ->all();
+        $this->assertSame([$matchingBook->id], $shownBookIds);
     }
 
     /**
@@ -624,6 +700,27 @@ class BookControllerTest extends TestCase
         ];
         $response->assertForbidden();
         $this->assertDatabaseHas('books', $remainingBook);
+    }
+
+    /**
+     * 「小説」と「技術書」のジャンルを作り、この順に返す。
+     *
+     * @return array<int, Genre> 「小説」と「技術書」のジャンル
+     */
+    private function prepareNovelAndTechnicalGenres(): array
+    {
+        $novelGenreValues = [
+            'name' => '小説',
+        ];
+        $technicalGenreValues = [
+            'name' => '技術書',
+        ];
+        $novelGenre = Genre::factory()
+            ->create($novelGenreValues);
+        $technicalGenre = Genre::factory()
+            ->create($technicalGenreValues);
+
+        return [$novelGenre, $technicalGenre];
     }
 
     /**

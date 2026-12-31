@@ -6,6 +6,7 @@ use App\Http\Requests\IndexBookRequest;
 use App\Models\Genre;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Validator;
+use ReflectionMethod;
 use Tests\TestCase;
 
 class IndexBookRequestTest extends TestCase
@@ -27,7 +28,52 @@ class IndexBookRequestTest extends TestCase
     }
 
     /**
-     * 空のキーワードを渡すと、`rules()` のどの規則でも止まらないことを確かめる。
+     * 選択肢にあるジャンルの番号を送ると、`prepareForValidation()` がその番号を残すことを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_prepare_keeps_valid_values(): void
+    {
+        $values = $this->prepareValues();
+
+        $remainingConditions = $this->runPrepareForValidation($values);
+
+        $this->assertSame(1, $remainingConditions['genre'] ?? null);
+    }
+
+    /**
+     * ジャンルがないときに、ジャンルの番号を送ると、`prepareForValidation()` がその番号を外すことを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_missing_genre_is_dropped(): void
+    {
+        $values = $this->prepareValues(hasGenre: false);
+
+        $remainingConditions = $this->runPrepareForValidation($values);
+
+        $this->assertArrayNotHasKey('genre', $remainingConditions);
+    }
+
+    /**
+     * 数字でないジャンルの番号を送ると、`prepareForValidation()` がその値を外すことを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_non_numeric_genre_is_dropped(): void
+    {
+        $overrides = [
+            'genre' => 'abc',
+        ];
+        $values = $this->prepareValues($overrides);
+
+        $remainingConditions = $this->runPrepareForValidation($values);
+
+        $this->assertArrayNotHasKey('genre', $remainingConditions);
+    }
+
+    /**
+     * ジャンルがあるときに、その番号と空のキーワードを渡すと、`rules()` のどの規則でも止まらないことを確かめる。
      *
      * @return void 返す値はない
      */
@@ -37,7 +83,39 @@ class IndexBookRequestTest extends TestCase
 
         $rejectingRules = $this->validateWithRules($values);
 
+        $this->assertArrayNotHasKey('genre', $rejectingRules);
         $this->assertArrayNotHasKey('keyword', $rejectingRules);
+    }
+
+    /**
+     * ジャンルがないときに、ジャンルの番号を渡すと、`genre` が `rules()` の `exists` で止まることを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_missing_genre_is_stopped_by_rules(): void
+    {
+        $values = $this->prepareValues(hasGenre: false);
+
+        $rejectingRules = $this->validateWithRules($values);
+
+        $this->assertContains('Exists', $rejectingRules['genre'] ?? []);
+    }
+
+    /**
+     * 空のジャンルの番号を渡すと、`genre` が `rules()` のどの規則でも止まらないことを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_empty_genre_passes(): void
+    {
+        $overrides = [
+            'genre' => null,
+        ];
+        $values = $this->prepareValues($overrides);
+
+        $rejectingRules = $this->validateWithRules($values);
+
+        $this->assertArrayNotHasKey('genre', $rejectingRules);
     }
 
     /**
@@ -55,6 +133,23 @@ class IndexBookRequestTest extends TestCase
         $rejectingRules = $this->validateWithRules($values);
 
         $this->assertArrayNotHasKey('keyword', $rejectingRules);
+    }
+
+    /**
+     * 数字でないジャンルの番号を渡すと、`genre` が `rules()` の `integer` で止まることを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_non_numeric_genre_is_stopped_by_rules(): void
+    {
+        $overrides = [
+            'genre' => 'abc',
+        ];
+        $values = $this->prepareValues($overrides);
+
+        $rejectingRules = $this->validateWithRules($values);
+
+        $this->assertContains('Integer', $rejectingRules['genre'] ?? []);
     }
 
     /**
@@ -162,14 +257,38 @@ class IndexBookRequestTest extends TestCase
     }
 
     /**
-     * 規則を全部守った検索条件を用意し、渡した値で上書きして返す。
+     * 渡した検索条件を `prepareForValidation()` に通し、残った検索条件を返す。
+     *
+     * @param  array<string, mixed>  $values  URL に付ける検索条件
+     * @return array<string, mixed> `prepareForValidation()` を通した後に残った検索条件
+     */
+    private function runPrepareForValidation(array $values): array
+    {
+        $request = IndexBookRequest::create('/books', 'GET', $values);
+        $prepareMethod = new ReflectionMethod($request, 'prepareForValidation');
+        $prepareMethod->invoke($request);
+
+        return $request->all();
+    }
+
+    /**
+     * ジャンルを作り、そのジャンルで絞り込む正しい検索条件を用意し、渡した値で上書きして返す。
      *
      * @param  array<string, mixed>  $overrides  規則を全部守った値から変える入力項目と値の組
-     * @return array<string, mixed> `rules()` で確かめる値
+     * @param  bool  $hasGenre  絞り込むジャンルをデータベースに作るか
+     * @return array<string, mixed> URL に付ける検索条件
      */
-    private function prepareValues(array $overrides = []): array
+    private function prepareValues(array $overrides = [], bool $hasGenre = true): array
     {
+        if ($hasGenre) {
+            $genreValues = [
+                'id' => 1,
+            ];
+            Genre::factory()
+                ->create($genreValues);
+        }
         $values = [
+            'genre' => 1,
             'keyword' => null,
         ];
 

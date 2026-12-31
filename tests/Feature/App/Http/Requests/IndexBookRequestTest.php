@@ -28,7 +28,7 @@ class IndexBookRequestTest extends TestCase
     }
 
     /**
-     * 選択肢にあるジャンルの番号を送ると、`prepareForValidation()` がその番号を残すことを確かめる。
+     * 選択肢にあるジャンルの番号と並び順を送ると、`prepareForValidation()` がどちらの値も残すことを確かめる。
      *
      * @return void 返す値はない
      */
@@ -39,6 +39,7 @@ class IndexBookRequestTest extends TestCase
         $remainingConditions = $this->runPrepareForValidation($values);
 
         $this->assertSame(1, $remainingConditions['genre'] ?? null);
+        $this->assertSame('title', $remainingConditions['sort'] ?? null);
     }
 
     /**
@@ -73,7 +74,24 @@ class IndexBookRequestTest extends TestCase
     }
 
     /**
-     * ジャンルがあるときに、その番号と空のキーワードを渡すと、`rules()` のどの規則でも止まらないことを確かめる。
+     * 選択肢にない並び順を送ると、`prepareForValidation()` がその値を外すことを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_sort_not_in_options_is_dropped(): void
+    {
+        $overrides = [
+            'sort' => 'price',
+        ];
+        $values = $this->prepareValues($overrides);
+
+        $remainingConditions = $this->runPrepareForValidation($values);
+
+        $this->assertArrayNotHasKey('sort', $remainingConditions);
+    }
+
+    /**
+     * ジャンルがあるときに、その番号、選択肢にある並び順、空のキーワードを渡すと、`rules()` のどの規則でも止まらないことを確かめる。
      *
      * @return void 返す値はない
      */
@@ -84,6 +102,7 @@ class IndexBookRequestTest extends TestCase
         $rejectingRules = $this->validateWithRules($values);
 
         $this->assertArrayNotHasKey('genre', $rejectingRules);
+        $this->assertArrayNotHasKey('sort', $rejectingRules);
         $this->assertArrayNotHasKey('keyword', $rejectingRules);
     }
 
@@ -119,6 +138,23 @@ class IndexBookRequestTest extends TestCase
     }
 
     /**
+     * 空の並び順を渡すと、`sort` が `rules()` のどの規則でも止まらないことを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_empty_sort_passes(): void
+    {
+        $overrides = [
+            'sort' => null,
+        ];
+        $values = $this->prepareValues($overrides);
+
+        $rejectingRules = $this->validateWithRules($values);
+
+        $this->assertArrayNotHasKey('sort', $rejectingRules);
+    }
+
+    /**
      * 上限ちょうどの文字数のキーワードを渡すと、`keyword` が `rules()` のどの規則でも止まらないことを確かめる。
      *
      * @return void 返す値はない
@@ -150,6 +186,23 @@ class IndexBookRequestTest extends TestCase
         $rejectingRules = $this->validateWithRules($values);
 
         $this->assertContains('Integer', $rejectingRules['genre'] ?? []);
+    }
+
+    /**
+     * 選択肢にない並び順を渡すと、`sort` が `rules()` の `in` で止まることを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_sort_not_in_options_is_stopped_by_rules(): void
+    {
+        $overrides = [
+            'sort' => 'price',
+        ];
+        $values = $this->prepareValues($overrides);
+
+        $rejectingRules = $this->validateWithRules($values);
+
+        $this->assertContains('In', $rejectingRules['sort'] ?? []);
     }
 
     /**
@@ -272,7 +325,7 @@ class IndexBookRequestTest extends TestCase
     }
 
     /**
-     * ジャンルを作り、そのジャンルで絞り込む正しい検索条件を用意し、渡した値で上書きして返す。
+     * ジャンルを作り、そのジャンルで絞り込んでタイトルの順に並べる正しい検索条件を用意し、渡した値で上書きして返す。
      *
      * @param  array<string, mixed>  $overrides  規則を全部守った値から変える入力項目と値の組
      * @param  bool  $hasGenre  絞り込むジャンルをデータベースに作るか
@@ -289,6 +342,7 @@ class IndexBookRequestTest extends TestCase
         }
         $values = [
             'genre' => 1,
+            'sort' => 'title',
             'keyword' => null,
         ];
 

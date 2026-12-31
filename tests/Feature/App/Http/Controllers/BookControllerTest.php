@@ -216,6 +216,40 @@ class BookControllerTest extends TestCase
     }
 
     /**
+     * 登録日時の順とタイトルの順が違う書籍があるときに、並び順を選んで書籍一覧の画面を開くと、`index()` が選んだ順に書籍を並べることを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_index_sorts_by_sent_order(): void
+    {
+        // 新しい順とタイトルの順が同じだと、選んだ並び順を使い忘れても気づけないため、タイトルの順で後になる書籍を新しくする。
+        $olderBookValues = [
+            'title' => 'こころ',
+            'created_at' => '2026-12-01 10:00:00',
+        ];
+        $olderBook = Book::factory()
+            ->create($olderBookValues);
+        $newerBookValues = [
+            'title' => 'それから',
+            'created_at' => '2026-12-02 10:00:00',
+        ];
+        $newerBook = Book::factory()
+            ->create($newerBookValues);
+        $query = [
+            'sort' => 'title',
+        ];
+
+        $response = $this->get('/books?'.http_build_query($query));
+
+        $response->assertOk();
+        $response->assertViewIs('books.index');
+        $shownBooks = $response->viewData('books');
+        $shownBookIds = $shownBooks->pluck('id')
+            ->all();
+        $this->assertSame([$olderBook->id, $newerBook->id], $shownBookIds);
+    }
+
+    /**
      * 文字でないキーワードを送ると、`index()` が入力の誤りとして書籍一覧の画面に戻すことを確かめる。
      *
      * @return void 返す値はない

@@ -97,9 +97,12 @@ class BookSeederTest extends TestCase
             'published_date' => '2007-01-18',
         ];
         $expectedBooks = [$iAmACat, $howToWinFriends, $readableCode, $sevenHabits, $botchan, $sapiens, $cleanCode, $courageToBeDisliked, $spark, $factfulness, $theBox];
-        $books = Book::orderBy('id')
+        // `Book` で読むと出版日が日付の型に変わり、要件の文字の出版日と比べられないため、`books` の行をそのまま読む。
+        $books = DB::table('books')
+            ->orderBy('id')
             ->get(['title', 'author', 'isbn', 'published_date'])
-            ->toArray();
+            ->map(fn (object $row) => (array) $row)
+            ->all();
         $ownerIds = Book::distinct()
             ->pluck('user_id')
             ->all();

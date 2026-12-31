@@ -576,6 +576,18 @@ class WebTest extends TestCase
     }
 
     /**
+     * ログインしていない人が通知一覧を開こうとすると、`index()` に届かないまま、ログインの画面に移ることを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_guest_cannot_reach_notifications_index(): void
+    {
+        $response = $this->get('/notifications');
+
+        $response->assertRedirect('/login');
+    }
+
+    /**
      * ログインしていない人がランキングを開くと、`index()` に届くことを確かめる。
      *
      * @return void 返す値はない
@@ -586,6 +598,30 @@ class WebTest extends TestCase
 
         $response->assertOk();
         $response->assertViewIs('ranking.index');
+    }
+
+    /**
+     * ログインしていない人が読書計画一覧を開こうとすると、`index()` に届かないまま、ログインの画面に移ることを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_guest_cannot_reach_reading_plans_index(): void
+    {
+        $response = $this->get('/reading-plans');
+
+        $response->assertRedirect('/login');
+    }
+
+    /**
+     * ログインしていない人がマイ読書レポートを開こうとすると、`index()` に届かないまま、ログインの画面に移ることを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_guest_cannot_reach_reports_index(): void
+    {
+        $response = $this->get('/reports');
+
+        $response->assertRedirect('/login');
     }
 
     /**

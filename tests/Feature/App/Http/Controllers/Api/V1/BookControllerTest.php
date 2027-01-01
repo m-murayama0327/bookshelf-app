@@ -542,6 +542,31 @@ class BookControllerTest extends TestCase
     }
 
     /**
+     * 登録者でない会員がトークンを付けて、正しい値を公開 API の書籍更新に送ると、`update()` が書籍を変えないまま更新を拒むことを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_update_forbids_other_user(): void
+    {
+        $book = Book::factory()
+            ->create();
+        $otherUser = User::factory()
+            ->create();
+        $token = $otherUser->createToken('api');
+        $values = $this->prepareUpdateValues($book);
+
+        $response = $this->withToken($token->plainTextToken)
+            ->putJson("/api/v1/books/{$book->id}", $values);
+
+        $response->assertForbidden();
+        $expectedBook = [
+            'id' => $book->id,
+            'title' => $book->title,
+        ];
+        $this->assertDatabaseHas('books', $expectedBook);
+    }
+
+    /**
      * 登録者がトークンを付けて、タイトルを空にした値を公開 API の書籍更新に送ると、`update()` が入力の誤りを返すことを確かめる。
      *
      * @return void 返す値はない
@@ -586,6 +611,29 @@ class BookControllerTest extends TestCase
         $this->assertDatabaseMissing('books', $deletedBook);
         $remainingBook = [
             'id' => $otherBook->id,
+        ];
+        $this->assertDatabaseHas('books', $remainingBook);
+    }
+
+    /**
+     * 登録者でない会員がトークンを付けて、書籍の番号を公開 API の書籍削除に送ると、`destroy()` が書籍を残したまま削除を拒むことを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_destroy_forbids_other_user(): void
+    {
+        $book = Book::factory()
+            ->create();
+        $otherUser = User::factory()
+            ->create();
+        $token = $otherUser->createToken('api');
+
+        $response = $this->withToken($token->plainTextToken)
+            ->deleteJson("/api/v1/books/{$book->id}");
+
+        $response->assertForbidden();
+        $remainingBook = [
+            'id' => $book->id,
         ];
         $this->assertDatabaseHas('books', $remainingBook);
     }

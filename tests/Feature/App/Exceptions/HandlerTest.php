@@ -2,6 +2,9 @@
 
 namespace Tests\Feature\App\Exceptions;
 
+use App\Models\Book;
+use App\Models\Genre;
+use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -34,6 +37,54 @@ class HandlerTest extends TestCase
         $response = $this->get('/books/create');
 
         $response->assertHeader('Content-Type', 'text/html; charset=utf-8');
+    }
+
+    /**
+     * 登録者でない会員がトークンを付けて、正しい値を公開 API の書籍更新に送ると、書籍を操作する権限がないと伝える文言を `register()` が JSON で返すことを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_api_access_denied_gets_japanese_message(): void
+    {
+        $book = Book::factory()
+            ->create();
+        $genre = Genre::factory()
+            ->create();
+        $otherUser = User::factory()
+            ->create();
+        $token = $otherUser->createToken('api');
+        $values = [
+            'title' => '坊っちゃん',
+            'author' => '夏目漱石',
+            'isbn' => $book->isbn,
+            'genres' => [$genre->id],
+        ];
+
+        $response = $this->withToken($token->plainTextToken)
+            ->put("/api/v1/books/{$book->id}", $values);
+
+        $response->assertForbidden();
+        $response->assertHeader('Content-Type', 'application/json');
+        $response->assertJsonPath('message', 'この書籍を操作する権限がありません。');
+    }
+
+    /**
+     * 登録者でない会員が書籍編集の画面を開こうとすると、`register()` が JSON に変えずに HTML で返すことを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_web_access_denied_gets_html(): void
+    {
+        $book = Book::factory()
+            ->create();
+        $otherUser = User::factory()
+            ->create();
+
+        // `api/` で始まらない URL では JSON が返らないことを確かめるため、`/books/{book}/edit` に送る。
+        $response = $this->actingAs($otherUser)
+            ->get("/books/{$book->id}/edit");
+
+        $response->assertHeader('Content-Type', 'text/html; charset=UTF-8');
     }
 
     /**

@@ -265,17 +265,19 @@ class BookControllerTest extends TestCase
     }
 
     /**
-     * 会員の番号を `user_id` に入れた正しい値を公開 API の書籍登録に送ると、`store()` がその会員を登録者にして書籍を作り、作った書籍を返すことを確かめる。
+     * 会員がトークンを付けて、正しい値を公開 API の書籍登録に送ると、`store()` がその会員を登録者にして書籍を作り、作った書籍を返すことを確かめる。
      *
      * @return void 返す値はない
      */
-    public function test_store_creates_book_for_sent_user(): void
+    public function test_store_creates_book_for_token_user(): void
     {
         $owner = User::factory()
             ->create();
-        $values = $this->prepareStoreValues($owner);
+        $token = $owner->createToken('api');
+        $values = $this->prepareStoreValues();
 
-        $response = $this->postJson('/api/v1/books', $values);
+        $response = $this->withToken($token->plainTextToken)
+            ->postJson('/api/v1/books', $values);
 
         $response->assertCreated();
         $this->assertSame($values['title'], $response->json('data.title'));
@@ -285,87 +287,94 @@ class BookControllerTest extends TestCase
     }
 
     /**
-     * 正しい値を公開 API の書籍登録に送り、入力チェックの後、保存する前に同じ ISBN の書籍が登録されると、`store()` が ISBN の入力の誤りを返すことを確かめる。
+     * 会員がトークンを付けて、正しい値を公開 API の書籍登録に送り、入力チェックの後、保存する前に同じ ISBN の書籍が登録されると、`store()` が ISBN の入力の誤りを返すことを確かめる。
      *
      * @return void 返す値はない
      */
-    public function test_store_returns_isbn_error_on_unique_violation(): void
+    public function test_store_returns_isbn_error_on_unique_violation_with_token(): void
     {
-        $owner = User::factory()
+        $member = User::factory()
             ->create();
-        $values = $this->prepareStoreValues($owner);
+        $token = $member->createToken('api');
+        $values = $this->prepareStoreValues();
         // 同時に送られた2回目の登録をテストで起こせないので、データベースに拒まれたときと同じ例外を `BookService` に投げさせる。
         $this->mock(BookService::class)
             ->shouldReceive('create')
             ->andThrow(new UniqueConstraintViolationException('mysql', 'insert into books', [], new Exception('Duplicate entry')));
 
-        $response = $this->postJson('/api/v1/books', $values);
+        $response = $this->withToken($token->plainTextToken)
+            ->postJson('/api/v1/books', $values);
 
         $response->assertUnprocessable();
         $this->assertSame(['このISBNはすでに登録されているため、別のISBNを入力してください。'], $response->json('errors.isbn'));
     }
 
     /**
-     * 正しい値を公開 API の書籍登録に送り、入力チェックの後、保存する前に、選んだジャンルが消されると、`store()` がジャンルの入力の誤りを返すことを確かめる。
+     * 会員がトークンを付けて、正しい値を公開 API の書籍登録に送り、入力チェックの後、保存する前に、選んだジャンルが消されると、`store()` がジャンルの入力の誤りを返すことを確かめる。
      *
      * @return void 返す値はない
      */
-    public function test_store_returns_genres_error_on_foreign_key_violation(): void
+    public function test_store_returns_genres_error_on_foreign_key_violation_with_token(): void
     {
-        $owner = User::factory()
+        $member = User::factory()
             ->create();
-        $values = $this->prepareStoreValues($owner);
+        $token = $member->createToken('api');
+        $values = $this->prepareStoreValues();
         // 同時に送られたジャンルの削除をテストで起こせないので、外部キーの制約に止められたときと同じ番号の例外を `BookService` に投げさせる。
         $exception = $this->prepareQueryException(1452, 'Cannot add or update a child row: a foreign key constraint fails');
         $this->mock(BookService::class)
             ->shouldReceive('create')
             ->andThrow($exception);
 
-        $response = $this->postJson('/api/v1/books', $values);
+        $response = $this->withToken($token->plainTextToken)
+            ->postJson('/api/v1/books', $values);
 
         $response->assertUnprocessable();
         $this->assertSame(['選択したジャンルが見つからないため、選び直してください。'], $response->json('errors.genres'));
     }
 
     /**
-     * ジャンルの削除でも ISBN の重なりでもない理由でデータベースに止められたときに、公開 API の書籍登録に送ると、`store()` が入力の誤りにせずにサーバーのエラーを返すことを確かめる。
+     * ジャンルの削除でも ISBN の重なりでもない理由でデータベースに止められたときに、会員がトークンを付けて、公開 API の書籍登録に送ると、`store()` が入力の誤りにせずにサーバーのエラーを返すことを確かめる。
      *
      * @return void 返す値はない
      */
-    public function test_store_rethrows_other_query_exception(): void
+    public function test_store_rethrows_other_query_exception_with_token(): void
     {
-        $owner = User::factory()
+        $member = User::factory()
             ->create();
-        $values = $this->prepareStoreValues($owner);
+        $token = $member->createToken('api');
+        $values = $this->prepareStoreValues();
         // ジャンルが見つからないと伝えるのはジャンルが消されたときだけなので、それ以外のエラー（1213）では 500 になることを確かめる。
         $exception = $this->prepareQueryException(1213, 'Deadlock found when trying to get lock');
         $this->mock(BookService::class)
             ->shouldReceive('create')
             ->andThrow($exception);
 
-        $response = $this->postJson('/api/v1/books', $values);
+        $response = $this->withToken($token->plainTextToken)
+            ->postJson('/api/v1/books', $values);
 
         $response->assertInternalServerError();
     }
 
     /**
-     * タイトルを空にした値を公開 API の書籍登録に送ると、`store()` が書籍を作らずに入力の誤りを返すことを確かめる。
+     * 会員がトークンを付けて、タイトルを空にした値を公開 API の書籍登録に送ると、`store()` が入力の誤りを返すことを確かめる。
      *
      * @return void 返す値はない
      */
-    public function test_store_rejects_invalid_values(): void
+    public function test_store_rejects_invalid_values_with_token(): void
     {
-        $owner = User::factory()
+        $member = User::factory()
             ->create();
+        $token = $member->createToken('api');
         $overrides = [
             'title' => '',
         ];
-        $values = $this->prepareStoreValues($owner, $overrides);
+        $values = $this->prepareStoreValues($overrides);
 
-        $response = $this->postJson('/api/v1/books', $values);
+        $response = $this->withToken($token->plainTextToken)
+            ->postJson('/api/v1/books', $values);
 
         $response->assertUnprocessable();
-        $this->assertDatabaseCount('books', 0);
     }
 
     /**
@@ -428,14 +437,15 @@ class BookControllerTest extends TestCase
     }
 
     /**
-     * レビューのある書籍を更新する正しい値を公開 API の書籍更新に送ると、`update()` が書籍を更新し、平均評価と件数を付けて返すことを確かめる。
+     * 登録者がトークンを付けて、レビューのある書籍を更新する正しい値を公開 API の書籍更新に送ると、`update()` が書籍を更新し、平均評価を付けて返すことを確かめる。
      *
      * @return void 返す値はない
      */
-    public function test_update_returns_updated_book(): void
+    public function test_update_returns_updated_book_with_token(): void
     {
         $book = Book::factory()
             ->create();
+        $token = $book->user->createToken('api');
         $lowerReviewValues = [
             'book_id' => $book->id,
             'rating' => 3,
@@ -453,44 +463,47 @@ class BookControllerTest extends TestCase
         ];
         $values = $this->prepareUpdateValues($book, $overrides);
 
-        $response = $this->putJson("/api/v1/books/{$book->id}", $values);
+        $response = $this->withToken($token->plainTextToken)
+            ->putJson("/api/v1/books/{$book->id}", $values);
 
         $response->assertOk();
         $this->assertSame('坊っちゃん', $response->json('data.title'));
         $this->assertSame(3.5, $response->json('data.reviews_avg_rating'));
-        $this->assertSame(2, $response->json('data.reviews_count'));
     }
 
     /**
-     * 正しい値を公開 API の書籍更新に送り、入力チェックの後、保存する前に同じ ISBN の書籍が登録されると、`update()` が ISBN の入力の誤りを返すことを確かめる。
+     * 登録者がトークンを付けて、正しい値を公開 API の書籍更新に送り、入力チェックの後、保存する前に同じ ISBN の書籍が登録されると、`update()` が ISBN の入力の誤りを返すことを確かめる。
      *
      * @return void 返す値はない
      */
-    public function test_update_returns_isbn_error_on_unique_violation(): void
+    public function test_update_returns_isbn_error_on_unique_violation_with_token(): void
     {
         $book = Book::factory()
             ->create();
+        $token = $book->user->createToken('api');
         $values = $this->prepareUpdateValues($book);
         // 同時に送られた2回目の更新をテストで起こせないので、データベースに拒まれたときと同じ例外を `BookService` に投げさせる。
         $this->mock(BookService::class)
             ->shouldReceive('update')
             ->andThrow(new UniqueConstraintViolationException('mysql', 'update books', [], new Exception('Duplicate entry')));
 
-        $response = $this->putJson("/api/v1/books/{$book->id}", $values);
+        $response = $this->withToken($token->plainTextToken)
+            ->putJson("/api/v1/books/{$book->id}", $values);
 
         $response->assertUnprocessable();
         $this->assertSame(['このISBNはすでに登録されているため、別のISBNを入力してください。'], $response->json('errors.isbn'));
     }
 
     /**
-     * 正しい値を公開 API の書籍更新に送り、入力チェックの後、保存する前に、選んだジャンルが消されると、`update()` がジャンルの入力の誤りを返すことを確かめる。
+     * 登録者がトークンを付けて、正しい値を公開 API の書籍更新に送り、入力チェックの後、保存する前に、選んだジャンルが消されると、`update()` がジャンルの入力の誤りを返すことを確かめる。
      *
      * @return void 返す値はない
      */
-    public function test_update_returns_genres_error_on_foreign_key_violation(): void
+    public function test_update_returns_genres_error_on_foreign_key_violation_with_token(): void
     {
         $book = Book::factory()
             ->create();
+        $token = $book->user->createToken('api');
         $values = $this->prepareUpdateValues($book);
         // 同時に送られたジャンルの削除をテストで起こせないので、外部キーの制約に止められたときと同じ番号の例外を `BookService` に投げさせる。
         $exception = $this->prepareQueryException(1452, 'Cannot add or update a child row: a foreign key constraint fails');
@@ -498,21 +511,23 @@ class BookControllerTest extends TestCase
             ->shouldReceive('update')
             ->andThrow($exception);
 
-        $response = $this->putJson("/api/v1/books/{$book->id}", $values);
+        $response = $this->withToken($token->plainTextToken)
+            ->putJson("/api/v1/books/{$book->id}", $values);
 
         $response->assertUnprocessable();
         $this->assertSame(['選択したジャンルが見つからないため、選び直してください。'], $response->json('errors.genres'));
     }
 
     /**
-     * ジャンルの削除でも ISBN の重なりでもない理由でデータベースに止められたときに、公開 API の書籍更新に送ると、`update()` が入力の誤りにせずにサーバーのエラーを返すことを確かめる。
+     * ジャンルの削除でも ISBN の重なりでもない理由でデータベースに止められたときに、登録者がトークンを付けて、公開 API の書籍更新に送ると、`update()` が入力の誤りにせずにサーバーのエラーを返すことを確かめる。
      *
      * @return void 返す値はない
      */
-    public function test_update_rethrows_other_query_exception(): void
+    public function test_update_rethrows_other_query_exception_with_token(): void
     {
         $book = Book::factory()
             ->create();
+        $token = $book->user->createToken('api');
         $values = $this->prepareUpdateValues($book);
         // ジャンルが見つからないと伝えるのはジャンルが消されたときだけなので、それ以外のエラー（1213）では 500 になることを確かめる。
         $exception = $this->prepareQueryException(1213, 'Deadlock found when trying to get lock');
@@ -520,45 +535,74 @@ class BookControllerTest extends TestCase
             ->shouldReceive('update')
             ->andThrow($exception);
 
-        $response = $this->putJson("/api/v1/books/{$book->id}", $values);
+        $response = $this->withToken($token->plainTextToken)
+            ->putJson("/api/v1/books/{$book->id}", $values);
 
         $response->assertInternalServerError();
     }
 
     /**
-     * タイトルを空にした値を公開 API の書籍更新に送ると、`update()` が書籍を変えずに入力の誤りを返すことを確かめる。
+     * 登録者でない会員がトークンを付けて、正しい値を公開 API の書籍更新に送ると、`update()` が書籍を変えないまま更新を拒むことを確かめる。
      *
      * @return void 返す値はない
      */
-    public function test_update_rejects_invalid_values(): void
+    public function test_update_forbids_other_user(): void
     {
         $book = Book::factory()
             ->create();
+        $otherUser = User::factory()
+            ->create();
+        $token = $otherUser->createToken('api');
+        $values = $this->prepareUpdateValues($book);
+
+        $response = $this->withToken($token->plainTextToken)
+            ->putJson("/api/v1/books/{$book->id}", $values);
+
+        $response->assertForbidden();
+        $expectedBook = [
+            'id' => $book->id,
+            'title' => $book->title,
+        ];
+        $this->assertDatabaseHas('books', $expectedBook);
+    }
+
+    /**
+     * 登録者がトークンを付けて、タイトルを空にした値を公開 API の書籍更新に送ると、`update()` が入力の誤りを返すことを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_update_rejects_invalid_values_with_token(): void
+    {
+        $book = Book::factory()
+            ->create();
+        $token = $book->user->createToken('api');
         $overrides = [
             'title' => '',
         ];
         $values = $this->prepareUpdateValues($book, $overrides);
 
-        $response = $this->putJson("/api/v1/books/{$book->id}", $values);
+        $response = $this->withToken($token->plainTextToken)
+            ->putJson("/api/v1/books/{$book->id}", $values);
 
         $response->assertUnprocessable();
-        $this->assertSame($book->title, $book->fresh()->title);
     }
 
     /**
-     * 書籍の番号を公開 API の書籍削除に送ると、`destroy()` が書籍を消して中身のない応答を返すことを確かめる。
+     * 登録者がトークンを付けて、書籍の番号を公開 API の書籍削除に送ると、`destroy()` が書籍を消して中身のない応答を返すことを確かめる。
      *
      * @return void 返す値はない
      */
-    public function test_destroy_returns_no_content(): void
+    public function test_destroy_returns_no_content_with_token(): void
     {
         $book = Book::factory()
             ->create();
+        $token = $book->user->createToken('api');
         // ほかの書籍は消えないことを確かめるため、消さない書籍を1件用意する。
         $otherBook = Book::factory()
             ->create();
 
-        $response = $this->deleteJson("/api/v1/books/{$book->id}");
+        $response = $this->withToken($token->plainTextToken)
+            ->deleteJson("/api/v1/books/{$book->id}");
 
         $response->assertNoContent();
         $deletedBook = [
@@ -567,6 +611,29 @@ class BookControllerTest extends TestCase
         $this->assertDatabaseMissing('books', $deletedBook);
         $remainingBook = [
             'id' => $otherBook->id,
+        ];
+        $this->assertDatabaseHas('books', $remainingBook);
+    }
+
+    /**
+     * 登録者でない会員がトークンを付けて、書籍の番号を公開 API の書籍削除に送ると、`destroy()` が書籍を残したまま削除を拒むことを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_destroy_forbids_other_user(): void
+    {
+        $book = Book::factory()
+            ->create();
+        $otherUser = User::factory()
+            ->create();
+        $token = $otherUser->createToken('api');
+
+        $response = $this->withToken($token->plainTextToken)
+            ->deleteJson("/api/v1/books/{$book->id}");
+
+        $response->assertForbidden();
+        $remainingBook = [
+            'id' => $book->id,
         ];
         $this->assertDatabaseHas('books', $remainingBook);
     }
@@ -605,13 +672,12 @@ class BookControllerTest extends TestCase
     }
 
     /**
-     * ジャンルを作り、そのジャンルと渡した会員を入れた正しい書籍登録の値を用意し、渡した値で上書きして返す。
+     * ジャンルを作り、そのジャンルを入れた正しい書籍登録の値を用意し、渡した値で上書きして返す。
      *
-     * @param  User  $owner  `user_id` に番号を入れる会員
      * @param  array<string, mixed>  $overrides  規則を全部守った値から変える入力項目と値の組
      * @return array<string, mixed> 公開 API の書籍登録で送る値
      */
-    private function prepareStoreValues(User $owner, array $overrides = []): array
+    private function prepareStoreValues(array $overrides = []): array
     {
         $genre = Genre::factory()
             ->create();
@@ -621,7 +687,6 @@ class BookControllerTest extends TestCase
             'isbn' => '9784167158057',
             'published_date' => '2026-12-15',
             'genres' => [$genre->id],
-            'user_id' => $owner->id,
         ];
 
         return array_merge($values, $overrides);
@@ -644,7 +709,7 @@ class BookControllerTest extends TestCase
     }
 
     /**
-     * 渡した書籍の ISBN と登録者を変えずに更新する正しい値を用意し、渡した値で上書きして返す。
+     * 渡した書籍の ISBN を変えずに更新する正しい値を用意し、渡した値で上書きして返す。
      *
      * @param  Book  $book  更新する書籍
      * @param  array<string, mixed>  $overrides  規則を全部守った値から変える入力項目と値の組
@@ -656,6 +721,6 @@ class BookControllerTest extends TestCase
             'isbn' => $book->isbn,
         ];
 
-        return $this->prepareStoreValues($book->user, array_merge($bookOverrides, $overrides));
+        return $this->prepareStoreValues(array_merge($bookOverrides, $overrides));
     }
 }

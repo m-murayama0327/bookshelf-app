@@ -2,8 +2,11 @@
 
 namespace App\Exceptions;
 
+use Illuminate\Auth\AuthenticationException;
 use Illuminate\Foundation\Exceptions\Handler as ExceptionHandler;
+use Illuminate\Http\Exceptions\ThrottleRequestsException;
 use Illuminate\Http\Request;
+use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Throwable;
 
@@ -21,7 +24,7 @@ class Handler extends ExceptionHandler
     ];
 
     /**
-     * 公開 API で書籍や URL が見つからないときに返す応答を登録する。
+     * 公開 API でトークンがないとき、書籍を操作する権限がないとき、書籍か URL が見つからないとき、送る回数が多すぎるときに返す応答を登録する。
      *
      * @return void 返す値はない
      */
@@ -30,6 +33,28 @@ class Handler extends ExceptionHandler
         $this->reportable(function (Throwable $e) {
             //
         });
+
+        $renderApiUnauthenticated = function (AuthenticationException $exception, Request $request) {
+            if ($request->is('api/*')) {
+                $body = [
+                    'message' => 'トークンを付けて送ってください。',
+                ];
+
+                return response()->json($body, 401);
+            }
+        };
+        $this->renderable($renderApiUnauthenticated);
+
+        $renderApiAccessDenied = function (AccessDeniedHttpException $exception, Request $request) {
+            if ($request->is('api/*')) {
+                $body = [
+                    'message' => 'この書籍を操作する権限がありません。',
+                ];
+
+                return response()->json($body, 403);
+            }
+        };
+        $this->renderable($renderApiAccessDenied);
 
         $renderApiNotFound = function (NotFoundHttpException $exception, Request $request) {
             if ($request->is('api/v1/books/*')) {
@@ -48,6 +73,18 @@ class Handler extends ExceptionHandler
             }
         };
         $this->renderable($renderApiNotFound);
+
+        $renderApiThrottled = function (ThrottleRequestsException $exception, Request $request) {
+            if ($request->is('api/*')) {
+                $body = [
+                    'message' => '試行回数が多すぎるため、1分ほど待ってからもう一度お試しください。',
+                ];
+
+                // 送る側のプログラムが待つ秒数を読めるように、Laravel が例外に付けた `Retry-After` を含むヘッダーをそのまま返す。
+                return response()->json($body, 429, $exception->getHeaders());
+            }
+        };
+        $this->renderable($renderApiThrottled);
     }
 
     /**

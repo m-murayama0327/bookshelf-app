@@ -8,7 +8,6 @@ use App\Http\Requests\Api\StoreBookRequest;
 use App\Http\Requests\Api\UpdateBookRequest;
 use App\Http\Resources\BookResource;
 use App\Models\Book;
-use App\Models\User;
 use App\Services\BookService;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
@@ -47,22 +46,19 @@ class BookController extends Controller
     }
 
     /**
-     * 送られた番号の会員を登録者にして書籍を作り、作った書籍の JSON を返す。
+     * トークンの会員を登録者にして書籍を作り、作った書籍の JSON を返す。
      *
      * @param  StoreBookRequest  $request  入力チェックを通った公開 API の書籍登録の入力
      * @param  BookService  $bookService  書籍を作ってジャンルを紐付けるサービス
      * @return JsonResponse 作った書籍の JSON（ステータスコードは 201）
      *
      * @throws ValidationException 入力チェックの後、保存する前に、同じ ISBN の書籍が登録されたか選んだジャンルが消されたとき
-     * @throws ModelNotFoundException 入力チェックの後、保存する前に、登録者にする会員が消されたとき
      * @throws QueryException 一意の制約でも外部キーの制約でもない理由でデータベースが保存を止めたとき
      */
     public function store(StoreBookRequest $request, BookService $bookService): JsonResponse
     {
-        $owner = User::findOrFail($request->validated('user_id'));
-
         try {
-            $book = $bookService->create($owner, $request->validated());
+            $book = $bookService->create($request->user(), $request->validated());
         } catch (UniqueConstraintViolationException) {
             // 入力チェックの後、保存する前に同じ ISBN が登録されても 500 のエラーにしないため、入力チェックの `unique` と同じ文言で 422 を返す。
             $errors = [
@@ -112,7 +108,7 @@ class BookController extends Controller
     }
 
     /**
-     * 書籍を更新し、更新した書籍の JSON を返す。
+     * 登録者の更新だけを受け付けて書籍を更新し、更新した書籍の JSON を返す。
      *
      * @param  UpdateBookRequest  $request  入力チェックを通った公開 API の書籍更新の入力
      * @param  Book  $book  URL の番号で引いた書籍
@@ -125,8 +121,9 @@ class BookController extends Controller
      */
     public function update(UpdateBookRequest $request, Book $book, BookService $bookService): BookResource
     {
+        $this->authorize('update', $book);
+
         try {
-            // 送られた `user_id` は `Book` の `$fillable` にないので書かれず、登録者は変わらない。
             $bookService->update($book, $request->validated());
         } catch (UniqueConstraintViolationException) {
             // 入力チェックの後、保存する前に同じ ISBN が登録されても 500 のエラーにしないため、入力チェックの `unique` と同じ文言で 422 を返す。
@@ -158,13 +155,15 @@ class BookController extends Controller
     }
 
     /**
-     * 書籍を消し、中身のない応答を返す。
+     * 登録者の削除だけを受け付けて書籍を消し、中身のない応答を返す。
      *
      * @param  Book  $book  URL の番号で引いた書籍
      * @return Response 中身のない応答（ステータスコードは 204）
      */
     public function destroy(Book $book): Response
     {
+        $this->authorize('delete', $book);
+
         // ジャンルの紐付け、レビュー、お気に入りは、外部キーの決まりで書籍と一緒に消えるので、ここでは書籍だけを消す。
         $book->delete();
 

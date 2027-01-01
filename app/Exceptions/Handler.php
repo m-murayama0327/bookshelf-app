@@ -6,6 +6,7 @@ use Illuminate\Auth\AuthenticationException;
 use Illuminate\Foundation\Exceptions\Handler as ExceptionHandler;
 use Illuminate\Http\Exceptions\ThrottleRequestsException;
 use Illuminate\Http\Request;
+use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Throwable;
 
@@ -23,7 +24,7 @@ class Handler extends ExceptionHandler
     ];
 
     /**
-     * 公開 API でトークンがないとき、書籍か URL が見つからないとき、送る回数が多すぎるときに返す応答を登録する。
+     * 公開 API でトークンがないとき、書籍を操作する権限がないとき、書籍か URL が見つからないとき、送る回数が多すぎるときに返す応答を登録する。
      *
      * @return void 返す値はない
      */
@@ -43,6 +44,17 @@ class Handler extends ExceptionHandler
             }
         };
         $this->renderable($renderApiUnauthenticated);
+
+        $renderApiAccessDenied = function (AccessDeniedHttpException $exception, Request $request) {
+            if ($request->is('api/*')) {
+                $body = [
+                    'message' => 'この書籍を操作する権限がありません。',
+                ];
+
+                return response()->json($body, 403);
+            }
+        };
+        $this->renderable($renderApiAccessDenied);
 
         $renderApiNotFound = function (NotFoundHttpException $exception, Request $request) {
             if ($request->is('api/v1/books/*')) {

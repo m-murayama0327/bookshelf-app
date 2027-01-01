@@ -108,7 +108,7 @@ class BookController extends Controller
     }
 
     /**
-     * 書籍を更新し、更新した書籍の JSON を返す。
+     * 登録者の更新だけを受け付けて書籍を更新し、更新した書籍の JSON を返す。
      *
      * @param  UpdateBookRequest  $request  入力チェックを通った公開 API の書籍更新の入力
      * @param  Book  $book  URL の番号で引いた書籍
@@ -121,6 +121,8 @@ class BookController extends Controller
      */
     public function update(UpdateBookRequest $request, Book $book, BookService $bookService): BookResource
     {
+        $this->authorize('update', $book);
+
         try {
             $bookService->update($book, $request->validated());
         } catch (UniqueConstraintViolationException) {
@@ -153,13 +155,15 @@ class BookController extends Controller
     }
 
     /**
-     * 書籍を消し、中身のない応答を返す。
+     * 登録者の削除だけを受け付けて書籍を消し、中身のない応答を返す。
      *
      * @param  Book  $book  URL の番号で引いた書籍
      * @return Response 中身のない応答（ステータスコードは 204）
      */
     public function destroy(Book $book): Response
     {
+        $this->authorize('delete', $book);
+
         // ジャンルの紐付け、レビュー、お気に入りは、外部キーの決まりで書籍と一緒に消えるので、ここでは書籍だけを消す。
         $book->delete();
 

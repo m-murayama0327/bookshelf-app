@@ -16,7 +16,7 @@ class UpdateBookRequest extends FormRequest
      */
     public function authorize(): bool
     {
-        // 有効なトークンが付いているかはルートの `auth:sanctum` で確かめるので、ここでは止めない。
+        // 有効なトークンが付いているかはルートの `auth:sanctum` で、登録者かはコントローラーから呼ぶポリシーで確かめるので、ここでは止めない。
         return true;
     }
 

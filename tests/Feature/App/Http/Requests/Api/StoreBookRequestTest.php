@@ -4,7 +4,6 @@ namespace Tests\Feature\App\Http\Requests\Api;
 
 use App\Http\Requests\Api\StoreBookRequest;
 use App\Models\Genre;
-use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Validator;
 use Tests\TestCase;
@@ -28,7 +27,7 @@ class StoreBookRequestTest extends TestCase
     }
 
     /**
-     * 会員がいるときに、上限ちょうどの文字数のタイトルとその会員の番号を渡すと、`rules()` のどの規則でも止まらないことを確かめる。
+     * 登録者の番号を入れずに、上限ちょうどの文字数のタイトルを渡すと、`rules()` のどの規則でも止まらないことを確かめる。
      *
      * @return void 返す値はない
      */
@@ -39,20 +38,6 @@ class StoreBookRequestTest extends TestCase
         $rejectingRules = $this->rejectingRules($values);
 
         $this->assertSame([], $rejectingRules);
-    }
-
-    /**
-     * 会員がいないときに、会員の番号を渡すと、`user_id` が `rules()` の `exists` で止まることを確かめる。
-     *
-     * @return void 返す値はない
-     */
-    public function test_missing_user_gets_user_id_error(): void
-    {
-        $values = $this->prepareValues(hasOwner: false);
-
-        $rejectingRules = $this->rejectingRules($values);
-
-        $this->assertContains('Exists', $rejectingRules['user_id'] ?? []);
     }
 
     /**
@@ -107,35 +92,20 @@ class StoreBookRequestTest extends TestCase
     }
 
     /**
-     * 登録者の番号を送らないと、`user_id` が `rules()` の `required` で止まることを確かめる。
+     * 登録者の番号を送ると、`user_id` が `rules()` の `prohibited` で止まることを確かめる。
      *
      * @return void 返す値はない
      */
-    public function test_no_user_id_gets_user_id_error(): void
-    {
-        $values = $this->prepareValues();
-        unset($values['user_id']);
-
-        $rejectingRules = $this->rejectingRules($values);
-
-        $this->assertContains('Required', $rejectingRules['user_id'] ?? []);
-    }
-
-    /**
-     * 登録者の番号が数字でないと、`user_id` が `rules()` の `integer` で止まることを確かめる。
-     *
-     * @return void 返す値はない
-     */
-    public function test_non_numeric_user_id_gets_user_id_error(): void
+    public function test_user_id_gets_user_id_error(): void
     {
         $overrides = [
-            'user_id' => 'abc',
+            'user_id' => 1,
         ];
         $values = $this->prepareValues($overrides);
 
         $rejectingRules = $this->rejectingRules($values);
 
-        $this->assertContains('Integer', $rejectingRules['user_id'] ?? []);
+        $this->assertContains('Prohibited', $rejectingRules['user_id'] ?? []);
     }
 
     /**
@@ -151,42 +121,28 @@ class StoreBookRequestTest extends TestCase
 
         // 書籍の文言の中身は `ValidatesBookTest` で確かめるので、ここでは `bookMessages()` の文言のうち1つだけを見て、返し忘れていないかを確かめる。
         $this->assertSame('タイトルを入力してください。', $messages['title.required'] ?? null);
-        $expectedUserIdMessages = [
-            'user_id.required' => '登録者IDを入力してください。',
-            'user_id.integer' => '登録者IDは数字で入力してください。',
-            'user_id.exists' => '指定した登録者が見つからないため、登録者IDを確かめてください。',
-        ];
-        $this->assertSame($expectedUserIdMessages, array_intersect_key($messages, $expectedUserIdMessages));
+        $this->assertSame('登録者IDは送らないでください。', $messages['user_id.prohibited'] ?? null);
     }
 
     /**
-     * ジャンルと登録者にする会員を作り、その2つを入れた公開 API の正しい書籍登録の値を用意し、渡した値で上書きして返す。
+     * ジャンルを作り、そのジャンルを入れた公開 API の正しい書籍登録の値を用意し、渡した値で上書きして返す。
      *
      * @param  array<string, mixed>  $overrides  規則を全部守った値から変える入力項目と値の組
-     * @param  bool  $hasOwner  登録者にする会員をデータベースに作るか
      * @return array<string, mixed> 公開 API の書籍登録で送る値
      */
-    private function prepareValues(array $overrides = [], bool $hasOwner = true): array
+    private function prepareValues(array $overrides = []): array
     {
         $genreValues = [
             'id' => 1,
         ];
         Genre::factory()
             ->create($genreValues);
-        if ($hasOwner) {
-            $ownerValues = [
-                'id' => 1,
-            ];
-            User::factory()
-                ->create($ownerValues);
-        }
         $values = [
             'title' => str_repeat('あ', 255),
             'author' => '夏目漱石',
             'isbn' => '9784167158057',
             'published_date' => '2026-12-15',
             'genres' => [1],
-            'user_id' => 1,
         ];
 
         return array_merge($values, $overrides);

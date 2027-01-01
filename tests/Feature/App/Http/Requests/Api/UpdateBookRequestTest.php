@@ -29,7 +29,7 @@ class UpdateBookRequestTest extends TestCase
     }
 
     /**
-     * 書籍の ISBN を変えずに、会員の番号と上限ちょうどの文字数のタイトルで更新すると、`rules()` のどの規則でも止まらないことを確かめる。
+     * 登録者の番号を入れず、書籍の ISBN を変えずに、上限ちょうどの文字数のタイトルで更新すると、`rules()` のどの規則でも止まらないことを確かめる。
      *
      * @return void 返す値はない
      */
@@ -59,22 +59,6 @@ class UpdateBookRequestTest extends TestCase
         $rejectingRules = $this->rejectingRules($book, $values);
 
         $this->assertContains('Unique', $rejectingRules['isbn'] ?? []);
-    }
-
-    /**
-     * データベースにない会員の番号を登録者の番号に渡すと、`user_id` が `rules()` の `exists` で止まることを確かめる。
-     *
-     * @return void 返す値はない
-     */
-    public function test_missing_user_gets_user_id_error(): void
-    {
-        [$book, $values] = $this->prepareBookAndValues();
-        // いない会員の番号は誤りになることを確かめるため、1人だけいる会員の次の番号を `user_id` に入れる。
-        $values['user_id'] = $book->user_id + 1;
-
-        $rejectingRules = $this->rejectingRules($book, $values);
-
-        $this->assertContains('Exists', $rejectingRules['user_id'] ?? []);
     }
 
     /**
@@ -129,35 +113,20 @@ class UpdateBookRequestTest extends TestCase
     }
 
     /**
-     * 登録者の番号を送らないと、`user_id` が `rules()` の `required` で止まることを確かめる。
+     * 登録者の番号を送ると、`user_id` が `rules()` の `prohibited` で止まることを確かめる。
      *
      * @return void 返す値はない
      */
-    public function test_no_user_id_gets_user_id_error(): void
-    {
-        [$book, $values] = $this->prepareBookAndValues();
-        unset($values['user_id']);
-
-        $rejectingRules = $this->rejectingRules($book, $values);
-
-        $this->assertContains('Required', $rejectingRules['user_id'] ?? []);
-    }
-
-    /**
-     * 登録者の番号が数字でないと、`user_id` が `rules()` の `integer` で止まることを確かめる。
-     *
-     * @return void 返す値はない
-     */
-    public function test_non_numeric_user_id_gets_user_id_error(): void
+    public function test_user_id_gets_user_id_error(): void
     {
         $overrides = [
-            'user_id' => 'abc',
+            'user_id' => 1,
         ];
         [$book, $values] = $this->prepareBookAndValues($overrides);
 
         $rejectingRules = $this->rejectingRules($book, $values);
 
-        $this->assertContains('Integer', $rejectingRules['user_id'] ?? []);
+        $this->assertContains('Prohibited', $rejectingRules['user_id'] ?? []);
     }
 
     /**
@@ -173,12 +142,7 @@ class UpdateBookRequestTest extends TestCase
 
         // 書籍の文言の中身は `ValidatesBookTest` で確かめるので、ここでは `bookMessages()` の文言のうち1つだけを見て、返し忘れていないかを確かめる。
         $this->assertSame('タイトルを入力してください。', $messages['title.required'] ?? null);
-        $expectedUserIdMessages = [
-            'user_id.required' => '登録者IDを入力してください。',
-            'user_id.integer' => '登録者IDは数字で入力してください。',
-            'user_id.exists' => '指定した登録者が見つからないため、登録者IDを確かめてください。',
-        ];
-        $this->assertSame($expectedUserIdMessages, array_intersect_key($messages, $expectedUserIdMessages));
+        $this->assertSame('登録者IDは送らないでください。', $messages['user_id.prohibited'] ?? null);
     }
 
     /**
@@ -205,7 +169,6 @@ class UpdateBookRequestTest extends TestCase
             'isbn' => '9784167158057',
             'published_date' => '2026-12-15',
             'genres' => [1],
-            'user_id' => $book->user_id,
         ];
 
         return [$book, array_merge($values, $overrides)];

@@ -10,6 +10,33 @@ class HandlerTest extends TestCase
     use RefreshDatabase;
 
     /**
+     * 公開 API の会員だけの URL にトークンを付けずに送ると、`register()` がトークンを付けるように伝える文言を JSON で返すことを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_api_unauthenticated_gets_japanese_message(): void
+    {
+        $response = $this->get('/api/user');
+
+        $response->assertUnauthorized();
+        $response->assertHeader('Content-Type', 'application/json');
+        $response->assertJsonPath('message', 'トークンを付けて送ってください。');
+    }
+
+    /**
+     * ログインしていない人が書籍登録の画面を開こうとすると、`register()` が JSON に変えずに HTML で返すことを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_web_unauthenticated_gets_html(): void
+    {
+        // `api/` で始まらない URL では JSON が返らないことを確かめるため、`/books/create` に送る。
+        $response = $this->get('/books/create');
+
+        $response->assertHeader('Content-Type', 'text/html; charset=utf-8');
+    }
+
+    /**
      * 存在しない書籍の番号を公開 API の書籍詳細に送ると、`register()` が書籍の番号を確かめる文言を JSON で返すことを確かめる。
      *
      * @return void 返す値はない
@@ -46,6 +73,46 @@ class HandlerTest extends TestCase
     {
         // `api/` で始まらない URL では画面が返ることを確かめるため、`/unknown` に送る。
         $response = $this->get('/unknown');
+
+        $response->assertHeader('Content-Type', 'text/html; charset=UTF-8');
+    }
+
+    /**
+     * トークンの発行を上限の回数まで送った後にもう1回送ると、`register()` が待つように伝える文言を JSON で返し、待つ秒数のヘッダーも付けることを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_api_throttled_gets_japanese_message(): void
+    {
+        for ($count = 1; $count <= 5; $count++) {
+            $this->post('/api/v1/tokens');
+        }
+
+        $response = $this->post('/api/v1/tokens');
+
+        $response->assertTooManyRequests();
+        $response->assertHeader('Content-Type', 'application/json');
+        $response->assertJsonPath('message', '試行回数が多すぎるため、1分ほど待ってからもう一度お試しください。');
+        $response->assertHeader('Retry-After');
+    }
+
+    /**
+     * 誤ったパスワードで画面のログインを上限の回数まで送った後にもう1回送ると、`register()` が JSON に変えずに HTML で返すことを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_web_throttled_gets_html(): void
+    {
+        $values = [
+            'email' => 'taro@example.com',
+            'password' => 'wrong-password',
+        ];
+        for ($count = 1; $count <= 5; $count++) {
+            $this->post('/login', $values);
+        }
+
+        // `api/` で始まらない URL では画面が返ることを確かめるため、`/login` に送る。
+        $response = $this->post('/login', $values);
 
         $response->assertHeader('Content-Type', 'text/html; charset=UTF-8');
     }

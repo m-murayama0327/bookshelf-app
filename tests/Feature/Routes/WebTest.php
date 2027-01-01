@@ -7,6 +7,7 @@ use App\Models\Genre;
 use App\Models\Review;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
 
 class WebTest extends TestCase
@@ -100,6 +101,51 @@ class WebTest extends TestCase
         $response = $this->get('/books/create');
 
         $response->assertRedirect('/login');
+    }
+
+    /**
+     * 会員が ISBN で書籍の情報を探すと、`isbn()` に届くことを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_member_reaches_books_isbn(): void
+    {
+        $member = User::factory()
+            ->create();
+        $volumes = [
+            'items' => [
+                [
+                    'volumeInfo' => [
+                        'title' => 'リーダブルコード',
+                    ],
+                ],
+            ],
+        ];
+        $fakeResponses = [
+            'www.googleapis.com/books/v1/volumes*' => Http::response($volumes),
+        ];
+        Http::fake($fakeResponses);
+
+        $response = $this->actingAs($member)
+            ->get('/books/isbn/9784873115658');
+
+        $response->assertOk();
+        $response->assertJsonPath('title', 'リーダブルコード');
+    }
+
+    /**
+     * ログインしていない人が ISBN で書籍の情報を探そうとすると、`isbn()` に届かないまま、ログインの画面に移ることを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_guest_cannot_reach_books_isbn(): void
+    {
+        Http::fake();
+
+        $response = $this->get('/books/isbn/9784873115658');
+
+        $response->assertRedirect('/login');
+        Http::assertNothingSent();
     }
 
     /**

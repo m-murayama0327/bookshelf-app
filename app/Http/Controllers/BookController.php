@@ -3,15 +3,20 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\IndexBookRequest;
+use App\Http\Requests\ShowBookIsbnRequest;
 use App\Http\Requests\StoreBookRequest;
 use App\Http\Requests\UpdateBookRequest;
 use App\Models\Book;
 use App\Models\Genre;
 use App\Services\BookService;
+use App\Services\GoogleBooksService;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Database\QueryException;
 use Illuminate\Database\UniqueConstraintViolationException;
+use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Http\Client\RequestException;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
@@ -125,6 +130,36 @@ class BookController extends Controller
         ];
 
         return view('books.show', $viewData);
+    }
+
+    /**
+     * ISBN で Google Books の書籍を探し、書籍の情報か誤りの文言を JSON で返す。
+     *
+     * @param  ShowBookIsbnRequest  $request  入力チェックを通った ISBN
+     * @param  GoogleBooksService  $googleBooksService  Google Books で書籍を探すサービス
+     * @return JsonResponse 書籍の情報の JSON（見つからないか取得できなければ `error` に文言を入れた JSON）
+     */
+    public function isbn(ShowBookIsbnRequest $request, GoogleBooksService $googleBooksService): JsonResponse
+    {
+        try {
+            $bookInfo = $googleBooksService->findByIsbn($request->validated('isbn'));
+        } catch (ConnectionException|RequestException) {
+            $body = [
+                'error' => '書籍情報を取得できなかったため、時間をおいてもう一度お試しください。',
+            ];
+
+            return response()->json($body, 502);
+        }
+
+        if ($bookInfo === null) {
+            $body = [
+                'error' => 'このISBNの書籍が見つからないため、番号を確かめてください。',
+            ];
+
+            return response()->json($body, 404);
+        }
+
+        return response()->json($bookInfo);
     }
 
     /**

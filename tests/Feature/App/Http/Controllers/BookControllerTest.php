@@ -7,11 +7,15 @@ use App\Models\Genre;
 use App\Models\Review;
 use App\Models\User;
 use App\Services\BookService;
+use Closure;
 use Exception;
+use GuzzleHttp\Promise\PromiseInterface;
 use Illuminate\Database\QueryException;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
 use PDOException;
 use Tests\TestCase;
 
@@ -592,6 +596,110 @@ class BookControllerTest extends TestCase
     }
 
     /**
+     * Google Books に書籍がある ISBN で探すと、`isbn()` が書籍の情報を JSON で返すことを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_isbn_returns_book_fields_when_found(): void
+    {
+        $member = User::factory()
+            ->create();
+        $volumes = [
+            'items' => [
+                [
+                    'volumeInfo' => [
+                        'title' => 'こころ',
+                    ],
+                ],
+            ],
+        ];
+        $this->prepareGoogleBooks(Http::response($volumes));
+
+        $response = $this->actingAs($member)
+            ->get('/books/isbn/9784062937061');
+
+        $response->assertOk();
+        $response->assertJsonPath('title', 'こころ');
+    }
+
+    /**
+     * Google Books に書籍がない ISBN で探すと、`isbn()` が見つからない文言を JSON で返すことを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_isbn_returns_error_when_not_found(): void
+    {
+        $member = User::factory()
+            ->create();
+        $volumes = [
+            'totalItems' => 0,
+        ];
+        $this->prepareGoogleBooks(Http::response($volumes));
+
+        $response = $this->actingAs($member)
+            ->get('/books/isbn/9784062937061');
+
+        $response->assertNotFound();
+        $response->assertJsonPath('error', 'このISBNの書籍が見つからないため、番号を確かめてください。');
+    }
+
+    /**
+     * Google Books が時間内に答えないときに ISBN で探すと、`isbn()` が取得できなかった文言を JSON で返すことを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_isbn_returns_error_when_connection_fails(): void
+    {
+        $member = User::factory()
+            ->create();
+        $this->prepareGoogleBooks(fn () => throw new ConnectionException);
+
+        $response = $this->actingAs($member)
+            ->get('/books/isbn/9784062937061');
+
+        $response->assertStatus(502);
+        $response->assertJsonPath('error', '書籍情報を取得できなかったため、時間をおいてもう一度お試しください。');
+    }
+
+    /**
+     * Google Books がエラーを返したときに ISBN で探すと、`isbn()` が取得できなかった文言を JSON で返すことを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_isbn_returns_error_when_request_is_refused(): void
+    {
+        $member = User::factory()
+            ->create();
+        $this->prepareGoogleBooks(Http::response(status: 500));
+
+        $response = $this->actingAs($member)
+            ->get('/books/isbn/9784062937061');
+
+        $response->assertStatus(502);
+        $response->assertJsonPath('error', '書籍情報を取得できなかったため、時間をおいてもう一度お試しください。');
+    }
+
+    /**
+     * 数字でない文字を含む ISBN で探すと、`isbn()` が Google Books に問い合わせないことを確かめる。
+     *
+     * @return void 返す値はない
+     */
+    public function test_isbn_rejects_invalid_isbn(): void
+    {
+        $member = User::factory()
+            ->create();
+        $this->prepareGoogleBooks(Http::response());
+        $headers = [
+            'Accept' => 'application/json',
+        ];
+
+        $this->actingAs($member)
+            ->get('/books/isbn/978406293706A', $headers);
+
+        Http::assertNothingSent();
+    }
+
+    /**
      * 登録者が書籍編集の画面を開くと、`edit()` が書籍と全部のジャンルを画面に渡すことを確かめる。
      *
      * @return void 返す値はない
@@ -890,6 +998,20 @@ class BookControllerTest extends TestCase
         $previous->errorInfo = ['HY000', $errorCode, $message];
 
         return new QueryException('mysql', 'insert into `book_genre`', [], $previous);
+    }
+
+    /**
+     * Google Books に問い合わせたときに返る応答を決める。
+     *
+     * @param  Closure|PromiseInterface  $response  返す応答か、応答を作る関数
+     * @return void 返す値はない
+     */
+    private function prepareGoogleBooks(Closure|PromiseInterface $response): void
+    {
+        $fakeResponses = [
+            'www.googleapis.com/books/v1/volumes*' => $response,
+        ];
+        Http::fake($fakeResponses);
     }
 
     /**

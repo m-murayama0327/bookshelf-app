@@ -16,7 +16,7 @@ class UpdateBookRequest extends FormRequest
      */
     public function authorize(): bool
     {
-        // 基本の段階の公開 API の書籍の更新は認証が不要なので、だれが送っても止めない。
+        // 有効なトークンが付いているかはルートの `auth:sanctum` で確かめるので、ここでは止めない。
         return true;
     }
 
@@ -28,7 +28,7 @@ class UpdateBookRequest extends FormRequest
     public function rules(): array
     {
         $userIdRules = [
-            'user_id' => ['required', 'integer', 'exists:users,id'],
+            'user_id' => ['prohibited'],
         ];
 
         return array_merge($this->bookRules(), $userIdRules);
@@ -42,9 +42,7 @@ class UpdateBookRequest extends FormRequest
     public function messages(): array
     {
         $userIdMessages = [
-            'user_id.required' => '登録者IDを入力してください。',
-            'user_id.integer' => '登録者IDは数字で入力してください。',
-            'user_id.exists' => '指定した登録者が見つからないため、登録者IDを確かめてください。',
+            'user_id.prohibited' => '登録者IDは送らないでください。',
         ];
 
         return array_merge($this->bookMessages(), $userIdMessages);

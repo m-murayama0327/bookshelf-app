@@ -31,6 +31,9 @@ Route::post('/books', [BookController::class, 'store'])
 Route::get('/books/create', [BookController::class, 'create'])
     ->name('books.create')
     ->middleware('auth');
+Route::get('/books/isbn/{isbn}', [BookController::class, 'isbn'])
+    ->name('books.isbn')
+    ->middleware('auth');
 Route::get('/books/{book}', [BookController::class, 'show'])
     ->name('books.show');
 Route::put('/books/{book}', [BookController::class, 'update'])
